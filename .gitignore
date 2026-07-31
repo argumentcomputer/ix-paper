@@ -1,0 +1,26 @@
+# TeX / latexmk build artifacts
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz
+*.toc
+*.bcf
+*.run.xml
+/paper.pdf
+/whitepaper.pdf
+/build/
+
+# Local drafting notes
+plans/
+
+# Local archive of the superseded book/whitepaper project
+/archive/
+
+# Nix and direnv
+result
+result-*
+.direnv/

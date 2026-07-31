@@ -1,0 +1,1412 @@
+% Ix research paper. Content and page budget: outline.md.
+% Build: nix build path:.  or  latexmk -pdf paper.tex
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage{mathpazo}
+\usepackage[textwidth=6in,textheight=9in,centering]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,graphicx,longtable,array}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\graphicspath{{figures/}}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage[backend=biber,style=numeric,sorting=none]{biblatex}
+\addbibresource{references.bib}
+\usepackage{hyperref}
+\usepackage{bookmark}
+\definecolor{linkblue}{RGB}{28,66,120}
+\definecolor{draftblue}{RGB}{55,80,105}
+\hypersetup{
+  pdftitle={Ix: But It Does Fit in the Margin! Practical zkSNARKs of Formal Proofs},
+  pdfauthor={G.A. Barreto, J.C. Burnham, S.B. Burnham, A.L. Paulino},
+  colorlinks=true,
+  linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue,
+}
+
+% Draft notes are visible so the scaffold cannot be mistaken for results.
+% Replace each with manuscript prose as the corresponding evidence is ready.
+\newcommand{\draftnote}[1]{%
+  \par\noindent{\small\color{draftblue}\textbf{Drafting note.} #1}\par}
+
+\title{Ix: But It Does Fit in the Margin!\\[0.3em]
+  \large Practical zkSNARKs of Formal Proofs}
+\author{G.A.~Barreto, J.C.~Burnham, S.B.~Burnham, A.L.~Paulino\\\small Argument Computer Corporation}
+\date{Draft scaffold, September 5, 2026}
+
+\begin{document}
+\maketitle
+\begin{abstract}
+Circa 1637, Fermat wrote in the margin of his copy of Bachet's 1621
+edition of Diophantus's \emph{Arithmetica}: (1)
+$a^n+b^n=c^n$ has no solutions in positive integers for $n>2$; and (2) he
+possessed a proof that would not fit in that margin. Andrew Wiles proved
+the first claim in 1994, and Anthropic completed its Lean~4 formalization
+in 2026. We now take up the challenge posed by the second. We present Ix,
+an end-to-end zero-knowledge certification system for Lean~4. Ix combines
+Ixon (Ix Object Notation), an alpha-invariant, content-addressed, compact
+export format for Lean~4 programs; multi-STARK, a Plonky3-based
+multi-circuit STARK proving system; Aiur, a functional zkDSL targeting
+multi-STARK; and IxVM, an Aiur kernel circuit for typechecking Lean~4
+programs expressed in Ixon. Under stated cryptographic assumptions,
+composable certificates attest that programs are well-typed without requiring
+rechecking of their bodies or dependency trees. We certify Mathlib in under
+24 hours for less than \$100 on a 64-core, 512-GB machine. Recursive
+aggregation feeds two terminal-compression paths: Groth16, producing a
+256-byte certificate, and
+Flock followed by KZG-FFLONK, producing a 1-kB certificate without a new
+circuit-specific trusted setup. Ix's Groth16 certificate for the Lean~4
+formalization of Fermat's Last Theorem is smaller than an ASCII encoding of
+Fermat's marginal note; in this sense, the proof does fit in the margin.
+\end{abstract}
+
+\draftnote{The abstract's technical claims are provisional. Before
+release, validate and update the precise Mathlib, FLT, and library scope;
+wall time, compute cost, and machine configuration; the Groth16 path and
+the alternative path through Flock to KZG-FFLONK, including certificate
+sizes and setup assumptions; the transcription and ASCII encoding of
+Fermat's marginal note; verification latency;
+and the end-to-end zero-knowledge claim, including trace blinding in the
+multi-STARK layer; and validate certificate reuse against pinned, released
+artifacts.}
+
+\section{Introduction}
+\label{sec:introduction}
+
+An asymmetry in mathematics is that stating a proposition, constructing a proof
+of a proposition, and verifying that a proof is correct can all require vastly
+different amounts of work.
+
+This is famously illustrated by Fermat's Last Theorem, a deceptively simple
+theorem, whose statement requires only elementary arithmetic:
+
+\begin{samepage}
+For every integer $n>2$, the equation
+\[
+  a^n+b^n=c^n
+\]
+has no solutions in positive integers $a,b,c$.
+\end{samepage}
+
+This claim was recorded around 1637 by the mathematician Pierre de Fermat,
+as a handwritten note in the margin of his copy of Bachet's 1621 edition of
+Diophantus's \emph{Arithmetica}:
+
+\begin{quote}
+It is impossible to separate a cube into two cubes, or a fourth power into two
+fourth powers, or in general, any power higher than the second, into two like
+powers. I have discovered a truly marvelous proof of this, which this margin is
+too narrow to contain.\footnote{Latin text: \emph{Cubum autem in duos cubos,
+aut quadratoquadratum in duos quadratoquadratos \& generaliter nullam in
+infinitum ultra quadratum potestatem in duas eiusdem nominis fas est dividere
+cuius rei demonstrationem mirabilem sane detexi. Hanc marginis exiguitas non
+caperet.}~\cite{diophantus1670arithmetica}}
+\end{quote}
+
+Fermat's claimed ``marvelous proof'' is lost to history. He therefore left two
+mysteries for subsequent generations of mathematicians: Is Fermat's Last Theorem
+true? And did Fermat have a valid proof of it?
+
+More than three and a half centuries later in 1994, Andrew Wiles -- with
+contribution from Richard Taylor -- finally proved the theorem. Wiles's 1995
+paper and its companion with Taylor together occupied over a hundred pages and
+drew on sophisticated mathematics involving elliptic curves and modular
+forms~\cite{wiles1995flt,taylor1995hecke}. Fermat's elementary statement had
+acquired a deeply non-elementary proof.
+
+What does it mean to know that a theorem is true when one cannot follow its
+proof? How can a reader independently check an argument whose details require
+specialized expertise?
+
+Around the time of Wiles's proof, computer scientists began to develop
+\emph{interactive theorem provers} such as Rocq \footnote{Formerly known as Coq}
+into practical tools for formalizing research-level
+mathematics~\cite{rocqHistory}. An elegant theoretical basis for this approach
+is the Curry--Howard correspondence: propositions can be represented as types,
+and proofs as terms inhabiting those types~\cite{wadler2015propositions}. Rocq
+and its intellectual descendants, including Lean, express this through variants
+of the Calculus of Inductive Constructions~\cite[Section~1.3.2]{ullrich2023frontend}.
+
+By porting a mathematical proof to a suitable computer programming language,
+verifying the correctness of that proof can be done by typechecking the
+corresponding program, using a small trusted component called the
+\emph{kernel}~\cite{coquand1988coc,moura2021lean4}. The user can thereby
+concentrate trust in a single general-purpose proof checker, rather than having
+to verify, trust or even understand specific individual proofs themselves (only
+their formal statement and assumptions).
+
+However, despite notable successes, such as the formalization of the four-color
+theorem in Rocq in 2005 ~\cite{gonthier2008fourcolor}, progress in formalization
+remained bottlenecked on the cost and complexity of writing
+formal proofs. From the 1990s through the early 2020s, the general rule was that
+formalization required highly specialized expertise at significant cost of time
+and capital. Verifying the correctness of the sel4 microkernel operating system,
+for example, required approximately twenty person-years of effort, for a
+relatively small 8700 line-of-code system.
+
+Recent advances in large language models are changing the economics of
+mathematical formalization. Substantial developments can now be formalized in
+days or weeks, sometimes at costs accessible to individual researchers.
+Urban reports producing approximately 130,000 lines of formal topology in
+Megalodon in two weeks for about \$100 in LLM subscription
+charges~\cite{urban2026topology}. In Lean~4, Zhang et~al.\ report formalizing
+research-level results on Erd\H{o}s--Graham irrationality in approximately three
+days, with model usage equivalent to \$257 at API
+rates~\cite{zhang2026leanmarathon}. At a larger scale, Gloeckle et~al.\ report
+formalizing 340 definitions and theorems from a graduate algebraic-combinatorics
+textbook in Lean in one week, at an estimated inference cost of \$100,000
+assuming prompt caching~\cite{gloeckle2026textbook}.\footnote{These figures
+describe subscription or inference costs, not complete project budgets including
+human setup and review.} These examples indicate that AI can substantially lower
+the time and financial barriers to producing formal mathematics.
+
+Fermat's Last Theorem provides a striking example. In 2024, Kevin Buzzard
+received a nearly \pounds1 million grant from the Engineering and Physical
+Sciences Research Council for a five-year project to formalize mathematics
+underlying a proof of the theorem in Lean~4~\cite{ukri2024formalisingfermat,imperialflt}.
+In 2026, Anthropic completed its Lean~4 formalization, with Claude agents
+working largely autonomously over 11 days~\cite{anthropic2026flt}.
+This effort built on Mathlib and adapted work from Buzzard's Imperial College
+London FLT project and the \texttt{flt-regular}
+project~\cite{anthropic2026flt,imperialflt,brasca2025regularflt}.
+
+Nevertheless, cheaper formalization does not eliminate verification
+cost. Anthropic's FLT development comprises 13 million lines of Lean
+code~\cite{anthropic2026flt}; its authors report a from-scratch build taking
+5 hours 32 minutes with 96 parallel jobs and 153~GB of peak memory.
+An independent check of the exported environment using their patched nanoda
+kernel took approximately 30 minutes with 16 threads and 40~GB of
+memory~\cite{anthropic2026fltrepo}.\footnote{Producing the 37.8-GB export took
+about an hour and 90~GB of memory. Separately, Lean's comparator kernel replay
+took 14 hours 46 minutes and peaked at 230~GB~\cite{anthropic2026fltrepo}.}
+Checking an existing export avoids rebuilding the development, but still repeats
+the typechecking computation for each independent consumer.
+
+Cryptography offers a way to address these asymmetries through
+\emph{zero-knowledge proofs}. Such a proof lets one party, the \emph{prover},
+convince another, the \emph{verifier}, that a statement is true without
+revealing the supporting data, or \emph{witness}, beyond what the statement
+itself reveals~\cite{goldwasser1989knowledge}. A \emph{zero-knowledge succinct
+non-interactive argument of knowledge} (zkSNARK) combines this privacy property
+with a compact certificate of knowledge of a witness. The certificate can be
+verified without interacting with its prover and with far less work than
+repeating the certified computation~\cite{groth2016size}.
+
+Applied to formal proof languages, the certified computation is typechecking:
+the public claim identifies a proposition, its definitions, and its assumptions,
+while the witness supplies a proof term and its dependencies. A prover can thus
+produce a certificate once and distribute it to readers, who check the
+certificate instead of traversing the formal proof. Such a certificate is a
+cryptographic argument about a formal proof: under the stated cryptographic
+assumptions, computationally bounded adversaries can cause acceptance of a false
+claim only with negligible probability~\cite{groth2016size}.
+
+The Ix protocol applies this construction to Lean 4, using a Plonky3-based
+multi-STARK proving stack with recursive aggregation and terminal SNARK
+compression.
+
+Using our Groth16 backend, we can produce a single 256-byte certifate which
+verifes the Anthropic formalization of Fermat's Last Theorem. We are able to
+generate this proof in X hours on an X core machine with X RAM and X GPU, at
+total reserved instance compute cost of X dollars. We explore this and other
+benchmarks in more detail in Section X.
+
+As this certificate is smaller than the ASCII of the Latin text of Fermat's
+margin note, we claim that if Fermat did indeed possess a proof of his theorem,
+he could have fit at least a convincing argument of knowledge of the proof in
+the same margin.
+
+\section{Comparison to previous work}
+\label{sec:related}
+
+Our prior work on Lurk and Yatima introduced zero-knowledge type certificates
+for content-addressed Lean programs, including the Fermat-margin
+application~\cite{amin2023lurk,yatima}. Lurk provided a universal interpreter
+circuit for functional programs; Yatima compiled a Lean~4 kernel and its inputs
+to that interpreter. Although Yatima demonstrated the construction, it did not
+scale to large Lean developments.
+
+Independently, zkPi certifies Lean typing by checking a prover-supplied tree of
+typing inferences, with terms represented in shared, read-only
+memory~\cite{laufer2024zkpi}. Its evaluation reports certifying 57.9\% of
+theorems in the tested standard library and 14.1\% in Mathlib within
+4.5 minutes per theorem. These are per-theorem results on the evaluated
+library snapshots, not an end-to-end whole-library benchmark.
+
+General-purpose RISC-V zero-knowledge virtual machines (zkVMs), such as SP1 and
+ZisK, offer another route: compile a Lean-compatible checker to a RISC-V binary
+and certify its successful execution~\cite{sp1Overview,zisk}. This approach
+reuses conventional language toolchains; facilities such as SP1's cryptographic
+precompiles and proof aggregation also provide opportunities for specialization
+and composition~\cite{sp1Precompiles,sp1Aggregation}. Our implementation includes
+SP1 and ZisK backends that run the Ix Rust kernel on Ixon input, so the Ixon
+representation is not tied to our specialized proving backend.
+
+Ix's specialized backend expresses its Lean kernel, IxVM, in the Aiur functional
+zkDSL. Aiur compiles the checker's functions into circuits coordinated by the
+multi-STARK proving system, rather than representing the checker as a program
+for a universal interpreter or a general-purpose instruction set. This makes
+kernel routines the units of circuit specialization. Recursive aggregation
+composes certificates for declarations and their dependency obligations.
+Section~\ref{sec:evaluation} compares the resulting proving costs with those of
+the alternative backends. We begin with Ixon, the export format used to identify
+the declarations and dependencies being certified.
+
+\draftnote{For the comparison, pin zkPi's library snapshots and all prover
+revisions. Match checked dependency closures, admitted axioms, security targets,
+hardware, and final certificate formats; distinguish VM execution from proof
+generation and report failures.}
+
+% Credit proof-carrying code, verified Lean checkers, dedicated proving
+% languages, content-addressed formal artifacts, recursive arguments, and the
+% proof-system components in the technical sections where they are used.
+% Keep broader applications brief.
+
+\section{Ixon: Claims and Content-Addressed Environments}
+\label{sec:ixon}
+
+Ixon (Ix Object Notation) is an alpha-invariant, content-addressed, compact
+export format for Lean~4 programs. Its design is inspired by Unison, which
+identifies definitions by hashes of their syntax trees, replaces references to
+dependencies with their hashes, and stores human-readable names
+separately~\cite{unisonBigIdea}. A name can change without changing the object
+it denotes, while a change to the referenced content produces a different
+identity. Ixon applies this separation to Lean's elaborated declarations,
+providing stable objects to which cryptographic certificates can refer.
+
+\subsection{Anonymous constants and their identities}
+
+Ixon represents universe levels, expressions, and declarations rather than
+source text or tactic scripts. Bound variables use de Bruijn
+indices~\cite{debruijn1972nameless}; universe parameters are likewise identified
+by position. References to global declarations resolve to content addresses.
+Names, implicit/explicit binder annotations, and auxiliary source metadata are
+stored separately from the anonymous content. For example, the declarations
+\begin{verbatim}
+def idA (x : Nat) : Nat := x
+def idB (y : Nat) : Nat := y
+\end{verbatim}
+export to the same anonymous declaration and content address, with distinct
+name and metadata entries. Both bodies refer to their argument by index zero
+and to the same content-addressed natural-number type. This identity concerns
+the exported structure, not arbitrary mathematical equivalence: different
+proofs of the same proposition need not have the same address.
+
+The principal storage unit is a \emph{constant}, comprising a declaration
+payload $I$, a shared-expression table $S$, a reference-address table $R$, and
+a universe table $U$. For a fixed format version, its 256-bit address is
+computed using BLAKE3~\cite{oconnor2020blake3}:
+\[
+  C=(I,S,R,U),\qquad
+  \operatorname{addr}(C)=\operatorname{BLAKE3}(\operatorname{encode}(C)).
+\]
+For definitions, theorems, and opaque constants, the payload includes both the
+declared type and the body, together with the declaration kind and
+checking-relevant flags. Other payloads represent axioms, recursors, quotient
+primitives, and mutual blocks containing definitions or inductive families
+with their constructors.
+
+Expression nodes use small table indices instead of repeating full hashes,
+universe expressions, or shared subterms. For example,
+$\operatorname{Ref}(i,[u_1,\ldots,u_k])$ denotes the declaration at $R[i]$
+instantiated with universes $U[u_1],\ldots,U[u_k]$. Consequently, an expression's
+bytes alone do not identify its meaning: its tables must also be bound. Hashing
+the complete constant binds those tables, including the addresses of its
+dependencies and literal-data blobs. Under collision resistance, replacing
+referenced content changes its address and the addresses of its dependents;
+renaming metadata or changing an unrelated declaration does not.
+
+Mutually recursive declarations require special treatment because their
+addresses cannot be defined by recursively hashing one another. Ixon groups
+them into a block, uses block-local indices for internal references, and hashes
+the block as a unit. Projection objects identify its individual members.
+External references therefore form a content-addressed dependency graph without
+requiring cyclic hash definitions.
+
+\subsection{Claims about content}
+\label{sec:ixon-claims}
+
+A content address identifies an object; an Ixon \emph{claim} specifies what
+is asserted about it. Writing $H$ for BLAKE3, the two central forms for
+typechecking are
+\[
+  q=\operatorname{Check}(a,\alpha)
+  \quad\text{or}\quad
+  q=\operatorname{CheckEnv}(r,\alpha),\qquad
+  d=H(\operatorname{encode}(q)).
+\]
+Here $a$ is a constant address, $r$ a Merkle root over a set of constant
+addresses, and $\alpha$ an optional root identifying assumed dependencies.
+The first claim concerns a single constant and its required dependencies;
+the second covers every constant in the specified set. Checking proceeds
+up to the declared assumption boundary. A certificate binds to the claim
+digest $d$, which fixes the claim variant, subject, and assumptions together.
+It does not merely certify an unnamed computation or an arbitrary file.
+
+For example, $\operatorname{Check}(a,\mathrm{None})$ serializes as one
+variant byte, the 32-byte address $a$, and an absence byte: 34 bytes in all.
+An assumption root adds 32 bytes. These are claim sizes, not cryptographic
+proof sizes. The separate proof envelope pairs the claim payload with
+length-prefixed, opaque proof bytes. The checker, entrypoint, and
+verification-key configuration are selected by the surrounding protocol,
+not encoded as additional fields in this claim.
+
+Other forms express set membership (\texttt{Contains}), selective field
+revelation (\texttt{Reveal}), input/output evaluation (\texttt{Eval}), and
+checking a catalog's union of environments (\texttt{Catalog}). Their wire
+forms and supported entrypoints are distinguished in
+Appendix~\ref{app:ixon-claims}. Membership is not evidence of well-typedness,
+and typechecking an axiom is not a proof of its declared proposition.
+Section~\ref{sec:contract} specifies how consumers interpret and discharge
+the remaining assumptions.
+
+\subsection{The .ixe format: environments and bundles}
+\label{sec:ixon-ixe}
+
+An \texttt{.ixe} file supplies the objects behind these addresses. Its
+header contains a format version, a canonical root over its stored constant
+set, an optional distinguished constant \texttt{main}, and an explicit
+assumption list. Six sections follow in order: literal blobs; length-framed
+constants; anonymous reducibility hints; hierarchical names; named
+declarations with reconstruction metadata; and commitment openings.
+The current format is \texttt{ixon-v2}; Appendix~\ref{app:ixon-ixe} gives
+the complete layout.
+
+The constant-set root is computed from sorted, deduplicated addresses using
+domain-separated Merkle hashing. It is not the hash of the file: names,
+metadata, advisory hints, \texttt{main}, and the assumption list are outside
+that root. Constants bind their own types, bodies, and interpretation
+tables; referenced blobs are authenticated by their content hashes. This
+separates mathematical-content identity from transport and presentation.
+A consumer must still match the expected subject and assumptions to the
+claim, rather than trust a displayed name or the file's \texttt{main}
+pointer alone.
+
+A \emph{bundle} is an \texttt{.ixe} focused on \texttt{main}, carrying its
+dependency closure up to explicitly listed cutoffs. A complete library
+environment need not designate a main declaration. A \texttt{.ixc} catalog
+groups multiple environments and binds both their member roots and the
+union of their constant addresses, without requiring one monolithic file.
+These packaging choices do not change an individual constant's address.
+Likewise, readers can load anonymous checking data without parsing the
+later naming sections, and length framing permits lazy decoding of proof
+bodies. The format is a data-availability artifact, not itself a certificate.
+
+\subsection{Compact encoding and reconstruction}
+
+Tromp's Binary Lambda Calculus illustrates how nameless terms admit compact
+binary representations~\cite{tromp2006binary}. Ixon uses a byte-oriented
+grammar with local reference tables, shared subexpressions, and run encoding
+of applications, binders, and universe successors. \texttt{Tag4} combines
+four constructor bits, an extension bit, and three inline scalar bits;
+\texttt{Tag2} gives universes two constructor bits and five inline scalar
+bits. Larger scalars use a byte-count prefix and minimal little-endian
+bytes. Plain lengths and indices use \texttt{Tag0}. The construction shares
+the self-delimiting objective of Elias's universal codes but is not Elias
+delta coding~\cite{elias1975universal}. Appendix~\ref{app:ixon-tags} gives
+the bit layouts and worked encodings.
+
+Export resolves dependencies, constructs mutual blocks, normalizes universe
+tables, and separates anonymous content from reconstruction metadata. The
+latter restores names, binder annotations, and information displaced by
+normalization or call-site transformations. Tested reconstruction and proved
+semantic preservation are different obligations, treated in
+Section~\ref{sec:security}. Transparent hashes are also distinct from hiding
+commitments: Ixon provides a blinded commitment form, but revealing an
+expression-field hash alone does not bind its interpretation tables.
+Appendix~\ref{app:ixon-example} follows a complete example from a Lean proof
+through its constant encoding, claim digest, and \texttt{.ixe} bundle.
+
+% Remaining introduction planning: introduce the pipeline figure and consumer
+% interface; summarize the system design, measured FLT/Mathlib certification,
+% and productive dependency reuse as contributions supported by the artifacts.
+% Representation, dependent-typechecking cost, and dependency composition are
+% developed in their respective technical sections.
+
+\section{The Certificate Contract}
+\label{sec:contract}
+
+\subsection{Public claim and witness}
+\draftnote{Define $R_\theta(x,w)$ and map it to the serialized claims.
+Bind the intended type, interpretation environment, accepted axioms,
+checker, and proof-system configuration. Explain $A\vdash p:T$ and the
+witness knowledge actually established after certificate reuse.}
+
+\subsection{Consumer acceptance}
+\draftnote{Give the acceptance procedure: select policy, identify the
+statement and definitions, bind the certified declaration, verify the
+certificate and membership evidence, and check remaining obligations.
+Explain the distinction between typechecking an axiom and proving the
+claimed theorem.}
+
+\subsection{Threat model}
+\draftnote{Identify untrusted producers, caches, and transport; the
+verifier's trusted configuration; and public versus hidden information.}
+
+\section{Aiur and the Certified Kernel}
+\label{sec:aiur}
+
+\subsection{The checker being certified}
+\draftnote{Define the relevant kernel judgment, Lean feature coverage,
+reduction design, and anonymous checking mode. Explain IxVM and its
+relationship to the Lean and Rust implementations and Lean4Lean.}
+
+\subsection{Aiur programming and compilation}
+\draftnote{Present the embedded zkDSL and one short routine. Explain
+source checking, simplification, concretization, bytecode lowering, and
+deduplication. Separate execution semantics from constraint satisfaction.}
+
+\subsection{Execution to multi-STARK}
+\draftnote{Describe function, memory, and byte-gadget circuits; connecting
+lookup relations; execution records and traces; and native witness
+generation. Explain how acceptance-relevant advice is constrained.}
+
+\subsection{Binding execution to the claim}
+\draftnote{Trace bytes through hash verification, decoding, lookup, kernel
+checking, and the claim digest. Bind entrypoints and verifier keys; identify
+the deployed field, transcript, lookup, and FRI configuration.}
+
+\section{Aggregation, Wrapping, and Reuse}
+\label{sec:reuse}
+
+\subsection{Sharded checking}
+\draftnote{Define shard subject sets and external dependency obligations.
+Distinguish the logical dependency graph from the recursive proof tree.}
+
+\subsection{Recursive aggregation}
+\draftnote{State the composition and membership rules, allowed verifier
+keys and entrypoints, closure conditions, and exclusion of circular
+justification. Distinguish discharging dependencies from accepting axioms.}
+
+\subsection{Terminal certificate}
+\draftnote{Describe the construction actually released, including the
+Groth16 path and the alternative path through Flock to KZG-FFLONK, public-input
+preservation, and their respective setup assumptions. Report intermediate
+and final artifacts separately.}
+
+\subsection{Productive reuse}
+\draftnote{Work through $A\vdash T$ and $A,T\vdash U$ composing to
+$A\vdash U$. Specify the frontend mechanism, retained interfaces and
+definitions, and avoided proof bodies. Explain how obligations are
+discharged rather than left as new trusted axioms.}
+
+\section{Security and Implementation Assurance}
+\label{sec:security}
+
+\subsection{End-to-end assurance}
+\draftnote{State the theorem, premises, and principal argument connecting
+final verification to the intended formal statement. Distinguish soundness,
+knowledge soundness for the specified witness, zero knowledge, and
+non-interactivity under the actual recursive construction.}
+
+\subsection{Zero knowledge and public information}
+\draftnote{Specify permitted leakage and its simulation or hiding
+argument. Account for commitments, traces, recursion, and wrapping.
+Distinguish deterministic content addressing from hiding commitments.}
+
+\subsection{Implemented trust boundary}
+\draftnote{Add the assurance table, identifying mechanized results,
+tested correspondence, and assumptions for each boundary. Pin the audited
+revision, admitted dependencies, setup material, and key derivation.}
+
+\section{Evaluation}
+\label{sec:evaluation}
+
+\subsection{Coverage and production cost}
+\draftnote{Report pinned FLT and Mathlib scope, counts, roots, policies,
+exclusions, failures, and stage costs. Include hardware, parallelism,
+wall time, aggregate compute, memory, and the pricing basis.}
+
+\draftnote{Before release, pin the FLT artifact revision and benchmark hardware,
+and reproduce native build, export, and kernel-replay costs for the evaluation.
+The introduction's figures are Anthropic's reported measurements, not our own.
+Distinguish constructing the Lean proof, producing its certificate, and
+independently verifying the certificate. Retain credit for the formalization's
+Mathlib foundation and its reuse of the Imperial College London FLT project.}
+
+\subsection{Independent verification}
+\draftnote{Measure complete query packages and cold versus warm client
+costs. Separate reusable parameters from per-query statement, certificate,
+and membership data. Use native checking as the appropriate consumer
+baseline, not as a cryptographic-prover speedup denominator.}
+
+\subsection{Comparison with prior systems}
+\draftnote{Reproduce matched zkPi workloads and available Ix kernel
+backends. Compare relations, coverage, parameters, assumptions, costs,
+and failures. Keep whole-corpus results distinct from per-theorem results.}
+
+\subsection{Ablations}
+\draftnote{Isolate representation and deduplication, the Aiur execution
+and proving path, and sharding/aggregation choices. State any reduced
+workload scope used to keep comparisons tractable.}
+
+\subsection{Reuse for a new theorem}
+\draftnote{Certify and independently verify a new result using a prior
+certificate. Measure retrieval, verification, and new proving work against
+recertification from scratch. Record eliminated proof-body reads and
+checks, retained definitions, and invalidation on changed dependencies.}
+
+\section{Limitations and Conclusion}
+\label{sec:conclusion}
+
+\draftnote{State material limits in supported versions, formalization,
+setup, proving resources, and reuse. Close with the measured advance and
+its consequence for further certified work. The margin claim must match
+the actual artifact-size accounting.}
+
+
+% The 12-page limit ends here. latexmk resolves this label in paper.aux.
+\label{page:main-end}
+\clearpage
+\printbibliography
+
+\clearpage
+\appendix
+\section{Ixon Encoding and Examples}
+\label{app:ixon}
+
+\subsection{Scope, version, and notation}
+\label{app:ixon-scope}
+
+This appendix describes the Ixon wire format in source revision
+\texttt{a527d950185f}, with stable identifier \texttt{ixon-v2} and
+\texttt{.ixe} version 2~\cite{ixImplementation}. The reference definitions
+are \texttt{Ix/Ixon.lean} and \texttt{Ix/Claim.lean}; the Rust counterparts
+are \texttt{crates/ixon/src/serialize.rs}, \texttt{proof.rs}, and
+\texttt{metadata.rs}. The schemas below describe emitted bytes. Successful
+decoding is distinct from kernel acceptance, and neither alone proves
+faithfulness to the original Lean development.
+
+Write $H$ for the 32-byte BLAKE3 digest, $A$ for a raw 32-byte address,
+$N(n)$ for \texttt{Tag0} encoding of an unsigned 64-bit integer, and
+$T_k(t,n)$ for a \texttt{Tag}$k$ header and its optional scalar extension.
+Concatenation is written $\Vert$ or by juxtaposition. In the grammars,
+\texttt{u8} is one byte, \texttt{N} is a \texttt{Tag0} scalar,
+\texttt{A} is an address, and \texttt{Vec(X)} means a \texttt{Tag0} count
+followed by that many \texttt{X} entries. \texttt{Bytes} means a
+\texttt{Tag0} byte count followed by raw bytes. An optional value is
+\texttt{00} when absent or \texttt{01} followed by the value when present.
+Indices are zero-based; hexadecimal byte strings do not include their
+printed spaces. Counts, tags, and addresses are not ASCII strings.
+
+The enclosing format determines the decoder. In particular, the current
+\texttt{.ixe} version header and a tagged \texttt{AssumptionTree} both
+start with \texttt{E2}; the first byte is not a globally unique object-type
+identifier. Constants and claims have no separate version string in their
+hashed bytes. Their interpretation therefore also requires a pinned format
+and checker configuration.
+
+\subsection{Scalar and tag encodings}
+\label{app:ixon-tags}
+
+The three encodings divide an eight-bit header as follows, with the most
+significant bit first. The number following each field is its width in bits.
+\begin{center}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Encoding & Header & Inline scalar & Tag values \\
+\midrule
+\texttt{Tag4} & $[t:4][L:1][s:3]$ & $0$--$7$ & $0$--$15$ \\
+\texttt{Tag2} & $[t:2][L:1][s:5]$ & $0$--$31$ & $0$--$3$ \\
+\texttt{Tag0} & $[L:1][s:7]$ & $0$--$127$ & None \\
+\bottomrule
+\end{tabular}
+\end{center}
+For an inline scalar $n$, the writer sets $L=0$ and $s=n$. Otherwise, let
+$b=\lceil\log_{256}(n+1)\rceil$ be the minimum number of bytes required
+to represent $n$. The writer sets $L=1$, $s=b-1$, and appends the $b$
+little-endian bytes of $n$. Thus the header and scalar together occupy one
+to nine bytes. The scalar's meaning depends on the constructor: it may be
+an index, a run length, a variant number, or a format version, rather than a
+length in bytes.
+
+For example, $T_4(1,5)$ is \texttt{15}, while $T_4(1,256)$ is
+\mbox{\texttt{19 00 01}}: the low field is one, so two extension bytes
+follow. Similarly, $T_2(3,5)$ is \texttt{C5}, $T_2(3,100)$ is
+\mbox{\texttt{E0 64}}, and $N(1000)$ is
+\mbox{\texttt{81 E8 03}}. The largest scalar, $2^{64}-1$, requires eight
+extension bytes; extension counts above eight are invalid. Writers use
+minimal encodings. The general scalar readers do not, however, reject every
+nonminimal representation; canonical emission must not be confused with
+complete canonicality enforcement by the parser. These are byte-oriented,
+self-delimiting encodings, not Elias delta codes~\cite{elias1975universal}.
+
+\subsection{Universes and expressions}
+\label{app:ixon-expressions}
+
+Universe expressions have constructors $0$, $\operatorname{succ}(u)$,
+$\max(u,v)$, $\operatorname{imax}(u,v)$, and $\operatorname{var}(i)$.
+The last denotes a positional universe parameter, not a term variable.
+The impredicative maximum is zero when its second operand is zero and
+otherwise takes the maximum. Lean's proposition universe is
+$\operatorname{Sort}(0)=\operatorname{Prop}$; \texttt{Type} is
+$\operatorname{Sort}(\operatorname{succ}(0))$.
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\texttt{Tag2} & Meaning & Following bytes \\
+\midrule
+$T_2(0,0)$ & Zero & None \\
+$T_2(0,n)$, $n>0$ & $n$ successors & Base universe \\
+$T_2(1,0)$ & Maximum & Two universes \\
+$T_2(2,0)$ & Impredicative maximum & Two universes \\
+$T_2(3,i)$ & Universe variable $i$ & None \\
+\bottomrule
+\end{tabular}
+\end{center}
+Successor runs include their base: three successors of zero occupy
+\mbox{\texttt{03 00}}, not just \texttt{03}. The structural encoding of
+$\max(0,\operatorname{var}(1))$ is \mbox{\texttt{40 00 C1}}; an exporter
+that normalizes this universe instead stores $\operatorname{var}(1)$.
+Exporter-generated primary universe tables use the compiler's normalized forms.
+Original level spellings can be retained in reconstruction metadata.
+
+Expressions use \texttt{Tag4} flags \texttt{0}--\texttt{B}. In the
+following table, $E$ denotes a recursively encoded expression, $R$ the
+constant's address table, $U$ its universe table, and $S$ its sharing table.
+An indicated list of $n$ items has no additional count prefix.
+\begingroup\small
+\begin{longtable}{@{}L{0.45in}L{1.55in}L{3.6in}@{}}
+\toprule
+Tag & Scalar $n$ / constructor & Following fields and interpretation \\
+\midrule
+\endhead
+\texttt{0} & Universe index / Sort & None; universe $U[n]$. \\
+\texttt{1} & Variable index / Var & None; de Bruijn index, zero for the innermost binder. \\
+\texttt{2} & Universe arity / Ref & $N(i)$ then $n$ universe indices; reference $R[i]$ instantiated from $U$. \\
+\texttt{3} & Universe arity / Rec & $N(i)$ then $n$ universe indices; entry $i$ in the mutual context, not in $R$. \\
+\texttt{4} & Field index / Prj & $N(i)$ then $E$; project field $n$ from $E$, using structure-type address $R[i]$. \\
+\texttt{5} & Blob index / Str & None; $R[n]$ identifies UTF-8 string bytes. \\
+\texttt{6} & Blob index / Nat & None; $R[n]$ identifies natural-number bytes. \\
+\texttt{7} & Run length / App & Function $E$, then $n$ argument expressions, in application order. \\
+\texttt{8} & Binder count / Lam & $n$ pairs of mode byte and domain $E$, then the body $E$. \\
+\texttt{9} & Binder count / All & $n$ pairs of mode byte and domain $E$, then the codomain $E$. \\
+\texttt{A} & Dependency flag / Let & Type $E$, value $E$, body $E$; scalar zero for dependent, one for nondependent. \\
+\texttt{B} & Sharing index / Share & None; expression $S[n]$. \\
+\bottomrule
+\end{longtable}
+\endgroup
+
+Application runs flatten the left spine: \texttt{73} followed by
+$f,a,b,c$ represents $((f\,a)\,b)\,c$. Lambda and dependent-product runs
+flatten successive bodies. Domains are listed from outermost to innermost;
+the domain of a later binder may refer to earlier binders. The expression
+readers reject empty runs and a decoded base/body with the same outer
+constructor, enforcing maximal runs at this syntactic level.
+
+The v2 binder modes are part of anonymous content. \texttt{Uses} occupies
+bits 0--1: erased $=0$, linear $=1$, affine $=2$, many $=3$.
+For \texttt{All}, bit 2 additionally encodes result ownership:
+unique $=0$, shared $=1$. Other bits are zero. Ordinary Lean export uses
+\texttt{many} for lambdas (\texttt{03}) and \texttt{many/shared} for
+dependent products (\texttt{07}); implicitness remains metadata. These
+fields' serialization is separate from any broader substructural semantics.
+
+References such as $\operatorname{Ref}(0,[0,1])$ serialize as
+\mbox{\texttt{22 00 00 01}}. They do not include the referenced addresses
+or universes themselves. Consequently, a standalone expression digest is
+not a self-contained identifier of a mathematical statement unless its
+interpretation tables are also fixed.
+
+\subsection{Constants, mutual blocks, sharing, and literals}
+\label{app:ixon-constants}
+
+A constant is $C=(I,S,R,U)$: a declaration payload followed by three
+length-prefixed tables. Its address is $a=H(\operatorname{encode}(C))$.
+The complete envelope is
+\[
+  \operatorname{encode}(I)\Vert
+  \operatorname{Vec}(E)\Vert\operatorname{Vec}(A)\Vert
+  \operatorname{Vec}(\mathrm{Univ}).
+\]
+For an ordinary declaration, $\operatorname{encode}(I)$ starts with
+$T_4(\mathtt{D},v)$, where $v$ selects the variant below. A mutual block
+instead starts with $T_4(\mathtt{C},m)$ followed by $m$ tagged components;
+there is no second component-count prefix. Tables belong to the whole
+constant, including all members of a mutual block.
+
+\begingroup\small
+\begin{longtable}{@{}L{0.5in}L{1.1in}L{4in}@{}}
+\toprule
+Byte & Variant & Payload, in wire order \\
+\midrule
+\endhead
+\texttt{D0} & Definition & Packed kind/safety byte; universe-parameter count; type $E$; value $E$. Includes definitions, opaques, and theorems. \\
+\texttt{D1} & Recursor & Packed flags byte; universe, parameter, index, motive, and minor-premise counts; type $E$; vector of rules. \\
+\texttt{D2} & Axiom & Unsafe Boolean; universe-parameter count; type $E$. No value field. \\
+\texttt{D3} & Quotient & Quotient-kind byte; universe-parameter count; type $E$. \\
+\texttt{D4} & Constructor projection & Mutual-member index; constructor index; block address $A$. \\
+\texttt{D5} & Recursor projection & Mutual-member index; block address $A$. \\
+\texttt{D6} & Inductive projection & Mutual-member index; block address $A$. \\
+\texttt{D7} & Definition projection & Mutual-member index; block address $A$. \\
+\bottomrule
+\end{longtable}
+\endgroup
+Every count and index in this table is \texttt{Tag0}. Booleans are single
+\texttt{00}/\texttt{01} bytes unless explicitly packed. The definition
+byte is $(\mathrm{kind}\ll2)\mathbin{|}\mathrm{safety}$, with kind
+definition $=0$, opaque $=1$, theorem $=2$, and safety unsafe $=0$,
+safe $=1$, partial $=2$. Recursors pack the K-like flag in bit 0 and
+unsafe in bit 1. A recursor rule is a field count followed by its
+right-hand-side expression. Quotient-kind values 0--3 denote
+\texttt{Quot}, \texttt{Quot.mk}, \texttt{Quot.lift}, and
+\texttt{Quot.ind}, respectively.
+
+Mutual components start with an ordinary byte: \texttt{00} for a definition,
+\texttt{01} for an inductive, and \texttt{02} for a recursor. Definitions
+and recursors use the payloads above. The remaining nested records are:
+\begingroup\small
+\begin{samepage}
+\begin{verbatim}
+Inductive   = flags:u8 lvls:N params:N indices:N typ:E
+              ctors:Vec(Constructor)
+Constructor = unsafe:u8 lvls:N cidx:N params:N fields:N typ:E
+Rule        = fields:N rhs:E
+\end{verbatim}
+\end{samepage}
+\endgroup
+The inductive flags byte currently uses only bit 0 for unsafe. Recursiveness,
+reflexivity, and nested-inductive depth are not serialized fields of this
+v2 inductive payload. They must not be copied into this schema from an
+older Lean-facing representation.
+
+Within a mutual block, the recursive context lists member projection
+addresses in block order: a definition, inductive, or recursor member maps
+to its \texttt{DPrj}, \texttt{IPrj}, or \texttt{RPrj} address. Constructors
+remain nested inside their inductive rather than taking separate member
+slots. The checker restricts access to this context: safe definition members
+do not receive self/peer slots that would let a body justify itself through
+an unchecked declared type. The grammar's ability to encode \texttt{Rec}
+does not authorize arbitrary recursive proofs.
+
+External users address projection constants that contain the block hash
+and the relevant indices. Canonical projection wrappers have empty $S,R,U$
+tables; for example, an inductive projection has bytes
+\texttt{D6}, $N(i)$, the 32-byte block address, then
+\mbox{\texttt{00 00 00}}. Blocks do not hash the addresses of their own
+wrappers. This breaks the apparent hashing cycle without removing the
+logical mutual recursion.
+
+The compiler interns address and universe tables and selects repeated
+expressions for sharing. Its local profitability test is
+$(k-1)\ell>k\ell_s$, where $k$ is the occurrence count, $\ell$ the
+expression's encoded length, and $\ell_s$ the sharing-reference length.
+Selected entries are emitted in dependency order: $S[i]$ may refer only to
+$S[j]$ with $j<i$. A \texttt{Share} node reuses expression syntax; it does
+not introduce a binder or change de Bruijn indices. Changing a table order
+or sharing choice changes the serialized constant and potentially its
+address, even if the reconstructed term has the same meaning.
+
+Literal blobs contain raw UTF-8 for strings and minimum-length
+little-endian bytes for natural numbers, with zero represented by
+\texttt{00}. They have addresses $H(\mathrm{bytes})$ and reside outside
+the constant. For example, 256 has blob bytes \mbox{\texttt{00 01}};
+\texttt{Nat(0)} is the single expression byte \texttt{60} when $R[0]$
+contains that blob's address. The expression constructor determines whether
+an address denotes a constant or a literal: examining the referenced bytes
+alone is not a substitute for this typed interpretation.
+
+\subsection{Merkle roots and assumption trees}
+\label{app:ixon-merkle}
+
+Environment and assumption roots use domain-separated leaf and internal
+hashes:
+\[
+  L(a)=H(\mathtt{00}\Vert a),\qquad
+  J(l,r)=H(\mathtt{01}\Vert l\Vert r).
+\]
+The canonical builder sorts addresses lexicographically by their raw bytes,
+removes duplicates, and hashes them with $L$. At each level it pairs
+adjacent digests, appending the all-zero 32-byte sentinel $Z$ when the
+level is odd. It applies $J$ until one digest remains. A singleton's root
+is $L(a)$, not $a$. Empty environment and catalog sets use $Z$; an empty
+assumption set is normally encoded as an absent optional root.
+
+An \texttt{AssumptionTree} carries a tree's shape and leaves:
+\begingroup\small
+\begin{samepage}
+\begin{verbatim}
+AssumptionTree = E2 Tree
+Tree          = 00 A              -- Leaf
+              | 01               -- Padding
+              | 02 Tree Tree     -- Node
+\end{verbatim}
+\end{samepage}
+\endgroup
+Its structural root applies $L$ to leaves, maps padding to $Z$, and applies
+$J$ to nodes. This is not $H$ of the serialized tree. Canonical trees with
+one, two, or three distinct leaves occupy 34, 68, or 104 bytes, respectively,
+including the leading tag. Padding is not an assumption leaf.
+
+Claims can also refer to free-form trees formed by joining two existing
+roots with $J$. Such joins preserve the children without sorting or
+deduplicating their union; different shapes can therefore have different
+roots for the same leaf set. Consumers must use authenticated tree
+preimages or membership evidence, not infer the leaves from a root alone.
+A membership path starts at $L(a)$ and applies $J$ with each sibling on its
+recorded side. The \texttt{Contains} claim certifies this structural
+membership, not the leaf's well-typedness.
+
+\subsection{Claims and proof envelopes}
+\label{app:ixon-claims}
+
+A claim is a tagged assertion about addresses, not an embedded proof tree.
+Its digest is $d=H(\operatorname{encode}(q))$. The six claim forms and
+their byte lengths are shown below. Write $o$ for the encoded length of
+the optional assumption root: one byte when absent, 33 when present.
+\begingroup\small
+\begin{longtable}{@{}L{0.7in}L{1in}L{2.8in}L{0.7in}@{}}
+\toprule
+Tag bytes & Claim & Payload, in order & Bytes \\
+\midrule
+\endhead
+\texttt{E3} & Eval & Input address, output address, optional assumptions & $65+o$ \\
+\texttt{E4} & Check & Constant address, optional assumptions & $33+o$ \\
+\texttt{E5} & CheckEnv & Constant-set root, optional assumptions & $33+o$ \\
+\texttt{E6} & Reveal & Commitment address, selective-field record $F$ & $33+|F|$ \\
+\texttt{E7} & Contains & Tree root, constant address & $65$ \\
+\texttt{E8 08} & Catalog & Member-set root, content-set root, optional assumptions & $66+o$ \\
+\bottomrule
+\end{longtable}
+\endgroup
+The catalog's two-byte tag is $T_4(\mathtt{E},8)$, not a new fixed-width
+discriminant. An unconditional \texttt{Check} is 34 bytes; including an
+assumption root makes it 66 bytes. The digest binds the variant, subjects,
+and assumption root together.
+
+\texttt{Check} asks that a constant and its required dependencies pass
+checking, with traversal cut at the stated assumptions. \texttt{CheckEnv}
+applies this obligation to every leaf in its subject tree. Its checker also
+requires each reached, nonassumed constant to belong to that tree: it may
+not silently check an unlisted external dependency. Assumptions can be
+dependency obligations awaiting certificates, or explicitly accepted
+axioms; the consumer must distinguish the two. An absent assumption root
+means no declared traversal cutoffs. It does not by itself establish that
+the kernel has no axioms or that checking an axiom produced a proof of its
+declared type.
+
+\texttt{Eval} records an input/output evaluation assertion.
+\texttt{Reveal} asserts the specified fields of a committed constant;
+\texttt{Contains} asserts membership. \texttt{Catalog} binds a set of member
+environment roots and the exact union of their constant sets, with checking
+conditional on its assumption root. The schema alone does not implement
+these assertions: at this revision the IxVM \texttt{run\_claim} entrypoint
+dispatches \texttt{Check}, \texttt{CheckEnv}, \texttt{Reveal}, and
+\texttt{Contains}; it rejects \texttt{Eval}. \texttt{Catalog} is a
+composition-level claim, not a whole-catalog interpreter branch.
+
+A proof envelope replaces the claim tag with a \texttt{Tag4} proof tag,
+retains the same claim payload, and appends \texttt{Bytes} containing the
+opaque proof. The proof tags are \texttt{F0}--\texttt{F5}, in the order
+Eval, Check, CheckEnv, Reveal, Contains, Catalog. The original claim tag is
+not repeated. For example:
+\begingroup\small
+\begin{samepage}
+\begin{verbatim}
+Check claim: E4 constant:A assumptions:Option(A)
+Check proof: F1 constant:A assumptions:Option(A) proof:Bytes
+\end{verbatim}
+\end{samepage}
+\endgroup
+With a 256-byte proof payload, an unconditional \texttt{Check} envelope
+occupies $1+32+1+3+256=293$ bytes. Proof-payload size, claim size, and
+complete verification-package size are therefore separate quantities.
+Prover-side tree preimages are not automatically included in these opaque
+proof bytes. The envelope has no verifier-key or checker-version field;
+the enclosing verification protocol must bind that configuration.
+
+\subsection{Commitments and selective revelation}
+\label{app:ixon-reveal}
+
+Transparent content addressing is deterministic and is not hiding. A
+blinded commitment uses a 32-byte secret field $s$ and payload address $a$:
+\[
+  c=H(\mathtt{E1}\Vert s\Vert a).
+\]
+The tagged opening is exactly those 65 bytes. The commitment builder uses
+fresh random bytes for $s$. Keeping the opening private is essential;
+serializing it into an environment does not encrypt it. The payload
+address still identifies the original anonymous constant.
+
+A selective-field record begins with a one-byte variant and a
+\texttt{Tag0} presence mask, followed by present fields in ascending bit
+order. Absent fields occupy no bytes. The following table lists fields
+from mask bit 0 upward. Counts and indices use \texttt{Tag0}; flags and
+enumerations use single bytes; expression fields use 32-byte hashes.
+\begingroup\small
+\begin{longtable}{@{}L{0.5in}L{1.1in}L{4in}@{}}
+\toprule
+Variant & Record & Mask fields, least-significant first \\
+\midrule
+\endhead
+0 & Definition & kind, safety, universe count, type hash, value hash \\
+1 & Recursor & K-like flag, unsafe, universe count, parameters, indices, motives, minors, type hash, rules \\
+2 & Axiom & unsafe, universe count, type hash \\
+3 & Quotient & kind, universe count, type hash \\
+4 & Constructor projection & member index, constructor index, block address \\
+5--7 & Other projections & member index, block address (recursor, inductive, definition, respectively) \\
+8 & Mutual block & components \\
+\bottomrule
+\end{longtable}
+\endgroup
+The mutual-block components field pairs member indices with
+\texttt{RevealMutConstInfo} records; its mask is zero for
+an empty list and one otherwise. Nested records use variants 0 for a
+definition, 1 for an inductive, and 2 for a recursor. Definition and
+recursor mask fields are as above. An inductive's fields are unsafe,
+universe count, parameters, indices, type hash, and constructors.
+Constructors form a vector of index/record pairs; each constructor record
+has a mask for unsafe, universe count, constructor index, parameters,
+fields, and type hash, with no additional variant byte.
+
+A revealed rule is \texttt{rule-index:N fields:N rhs:A}; the rules field
+is a vector of these triples. In the current IxVM checker, selecting the
+rules field reveals the entire rule list in positional order. Constructor
+and mutual-member records instead select explicit indices. Definition
+kind and safety are separate bytes in a reveal record, not the packed
+byte used in a constant. For example, revealing only that a definition
+is safe yields
+\mbox{\texttt{E6}} $\Vert c\Vert$ \mbox{\texttt{00 02 01}}, totaling
+36 bytes.
+
+Type, value, and rule-right-hand-side hashes are computed over serialized
+\emph{expressions}, without the enclosing $S,R,U$ tables. A
+\texttt{Reveal} certificate proves a field match but does not, by itself,
+typecheck the payload or interpret those local indices for the consumer.
+Using a revealed type as a public mathematical statement requires an
+additional binding to the same constant's interpretation tables and
+dependencies. It is not sound to substitute a bare expression hash for
+that statement-binding obligation.
+
+\subsection{The .ixe environment and bundle format}
+\label{app:ixon-ixe}
+
+An \texttt{.ixe} file carries anonymous objects and optional reconstruction
+data. It begins with the following header, then six consecutive sections:
+\begingroup\small
+\begin{samepage}
+\begin{verbatim}
+Header = E2 root:A main:Option(A) assumptions:Vec(A)
+1. Blobs       = Vec(A Bytes)
+2. Constants   = Vec(A Bytes)
+3. Anon hints  = Vec(delta:N hint:N)
+4. Names       = Vec(A NameComponent)
+5. Named       = Vec(name-index:N const-index:N hint:N Bytes)
+6. Commitments = Vec(commitment:A secret:A payload:A)
+\end{verbatim}
+\end{samepage}
+\endgroup
+Here \texttt{E2} is $T_4(\mathtt{E},2)$; the version is not an additional
+field. Readers reject other versions and require regeneration of stale
+artifacts. Each section begins with its own \texttt{Tag0} entry count.
+There is no section directory or offset table.
+
+\paragraph{Header and authenticated identity.}
+The mandatory root is the canonical Merkle root of the addresses in
+Section 2, or $Z$ for an empty set. It is not a hash of the entire file.
+The optional \texttt{main} points to a distinguished stored constant, and
+the strictly ascending, duplicate-free assumption list records omitted
+dependencies for a thin bundle. Readers check that \texttt{main}, when
+present, belongs to Section 2. Neither \texttt{main} nor the assumption
+list is covered by the constant-set root. A receiver with an expected
+subject must compare it to \texttt{main}; a claim's assumptions must be
+bound separately to the appropriate authenticated leaf set.
+
+\paragraph{Blobs and constants.}
+Writers emit Sections 1 and 2 in ascending address order. Blob addresses
+hash their raw payloads. Constant addresses hash the complete constant
+encoding of Appendix~\ref{app:ixon-constants}, beginning at its
+\texttt{C}/\texttt{D} tag. The file's address key and \texttt{Tag0} byte
+length are \emph{not} part of that constant hash. Length framing allows
+loaders to index or memory-map objects without first decoding their
+expression trees. Readers enforce strictly ascending Section-2 addresses
+and recompute the environment root. Blob bytes are hash-checked; constant
+hash checks may occur eagerly or on first access in lazy paths. A root
+recomputed from unverified address labels is not yet validation of their
+payloads.
+
+\paragraph{Reducibility hints.}
+Section 3 contains advisory unfold-order hints for anonymous checking.
+Keys are ranks in Section 2, delta-coded from an initial rank of $-1$:
+\[
+  i_{-1}=-1,\qquad i_j=i_{j-1}+\delta_j,\qquad \delta_j\geq1.
+\]
+Every resulting index must be in range. Values fuse the hint kind and
+height: opaque $=0$, abbreviation $=1$, regular height $h$ $=h+2$,
+where $h$ is a 32-bit unsigned integer. Aliases with the same constant
+address share a minimum-merged hint, ordered opaque, abbreviation, then
+regular by height. These hints affect checking strategy, not the intended
+judgment, and are outside the root. The differences here are arithmetic
+index deltas encoded by \texttt{Tag0}, not Elias delta coding.
+
+\paragraph{Names and named declarations.}
+Section 4 stores hierarchical name components, parents before children.
+The writer always emits the anonymous root name first, even for an otherwise
+nameless environment. Its component grammar is:
+\begingroup\small
+\begin{samepage}
+\begin{verbatim}
+NameComponent = 00                       -- anonymous
+              | 01 parent:A utf8:Bytes   -- string component
+              | 02 parent:A nat:Bytes    -- numeric component
+\end{verbatim}
+\end{samepage}
+\endgroup
+The name hash is $H(\mathtt{00})$ for the anonymous name, or
+$H(t\Vert\mathrm{parent}\Vert\mathrm{componentBytes})$ for tag
+$t=\mathtt{01}$ or $\mathtt{02}$. The component's length prefix is not
+included in that hash. Section 4's position is the compact name index used
+throughout Section 5 metadata.
+
+A Section-5 entry carries absolute name and constant indices into
+Sections 4 and 2, respectively. Entries are sorted by name hash, not by
+name index. The exact per-name hint uses the optional fused encoding:
+absent $=0$, opaque $=1$, abbreviation $=2$, regular height $h$ $=h+3$.
+Its length-framed metadata body is
+\begingroup\small
+\begin{samepage}
+\begin{verbatim}
+NamedBody = ConstantMeta original:Option(A ConstantMeta)
+\end{verbatim}
+\end{samepage}
+\endgroup
+The optional original record preserves transformation provenance. Its
+address remains a raw 32 bytes because it can denote an assumed constant
+not stored in Section 2. Both metadata records and the option tag count
+toward the enclosing byte length. Full readers check exact consumption of
+that frame. Names, exact hints, and metadata are not authenticated by the
+environment root; they support display and reconstruction, not an
+independent guarantee of the displayed statement.
+
+\paragraph{Commitment openings and loading modes.}
+Section 6 stores commitment keys and their untagged secret/payload pairs.
+These are openings, not certificates; distributing this section discloses
+them. Full readers consume all six sections and reject trailing bytes.
+Anonymous checking paths intentionally stop after Section 3, leaving
+names, metadata, and openings unread. A metadata-light indexer can instead
+scan later headers and skip each length-framed metadata body. These are
+different validation scopes, not different constant identities.
+
+\paragraph{Bundles and closure.}
+A bundle is an ordinary \texttt{.ixe} with \texttt{main} set and the
+reachable objects present up to the explicit assumption boundary.
+Packing follows expression references and literal blobs, projection-to-block
+edges, and the block/member wrappers required by kernel ingress. Named
+packing additionally carries reconstruction dependencies, including metadata
+tables and original declarations. Anonymous packing omits that display
+material. The stored data and assumptions may include blob availability
+cutoffs; a typechecking claim's assumption tree, by contrast, has constant
+leaves. These uses must not be conflated without checking the leaf roles.
+
+\texttt{validate\_closed} checks the value/dependency closure relative to
+the stated cutoffs; ordinary file parsing is not that closure check. A
+whole-library environment need not designate \texttt{main}. Conversely,
+adding an unrelated stored constant changes its environment root without
+changing the address of an existing \texttt{main}. Changing a name can
+change the file hash without changing either mathematical-content address.
+
+\subsection{Reconstruction metadata}
+\label{app:ixon-metadata}
+
+Metadata preserves names, binder annotations, and information displaced by
+normalization or call-site transformations. It does not recover source
+tactics or source formatting. Every \texttt{ConstantMeta} comprises a
+variant payload and four extension vectors:
+\begingroup\small
+\begin{samepage}
+\begin{verbatim}
+ConstantMeta = MetaInfo meta-sharing:Vec(E) meta-refs:Vec(A)
+               meta-univs:Vec(Univ) patches:Vec(UnivPatch)
+UnivPatch    = arena-index:N universe-indices:Vec(N)
+\end{verbatim}
+\end{samepage}
+\endgroup
+The extensions append to the primary constant's tables, making virtual
+index spaces for expressions removed from anonymous content. For example,
+universe indices below $|U|$ refer to $U$; larger ones refer to
+\texttt{meta-univs} after subtracting $|U|$. A patch records an occurrence's
+original universe arguments; a sort occurrence has a one-element list.
+Four empty extension vectors still occupy four zero bytes.
+
+\paragraph{Expression arenas.}
+An expression-metadata arena is a vector of nodes, allocated children
+before parents. Roots and child links are arena indices, not expression
+table indices. Below, \texttt{name} means a Section-4 name index and every
+index/count is \texttt{Tag0}. Node tags are ordinary single bytes,
+listed in decimal in the following table.
+\begingroup\small
+\begin{longtable}{@{}L{0.4in}L{1.05in}L{4.15in}@{}}
+\toprule
+Tag & Node & Following fields \\
+\midrule
+\endhead
+0 & Leaf & None \\
+1 & App & function-child, argument-child \\
+2--5 & Binder & name, type-child, body-child; tags select default, implicit, strict-implicit, instance-implicit \\
+6 & LetBinder & name, type-child, value-child, body-child \\
+7 & Ref & name \\
+8 & Prj & structure-name, child \\
+9 & Mdata & vector of key/value maps, child \\
+10 & CallSite & name, source-entry vector, canonical-metadata-index vector, optional original-head pair \\
+11 & EtaCallSite & synthesized-binder count, name, source-entry vector, canonical-metadata-index vector, wrapper-metadata index \\
+\bottomrule
+\end{longtable}
+\endgroup
+A call-site source entry is \texttt{00 canon-index:N meta-index:N} for a
+retained argument, or \texttt{01 sharing-index:N meta-index:N} for an
+argument retained only in metadata. An optional original head is a
+sharing-index/metadata-index pair. The canonical-metadata vector describes
+the transformed application's arguments, whereas the source-entry vector
+reconstructs their original order. \texttt{EtaCallSite} records synthesized
+lambda wrappers needed when adapting a partially applied reference.
+The corresponding anonymous expression remains ordinary Ixon syntax.
+
+\paragraph{Declaration metadata.}
+The \texttt{MetaInfo} variants below use name indices for \texttt{name},
+\texttt{induct}, and the elements of \texttt{lvls}, \texttt{all},
+\texttt{ctx}, \texttt{ctors}, and \texttt{rules}. All lists are
+length-prefixed. \texttt{arena} is the node vector just defined; roots are
+\texttt{Tag0} indices.
+\begingroup\small
+\begin{samepage}
+\begin{verbatim}
+00 Def  : name lvls all ctx arena type-root value-root
+01 Axio : name lvls arena type-root
+02 Quot : name lvls arena type-root
+03 Indc : name lvls ctors all ctx arena type-root
+04 Ctor : name lvls induct arena type-root
+05 Rec  : name lvls rules all ctx arena type-root rule-roots:Vec(N)
+06 Muts : classes:Vec(Vec(N)) layout:Option(AuxLayout)
+FF Empty: [no variant payload]
+
+AuxLayout = permutation:Vec(N) source-ctor-counts:Vec(N)
+            evaporated:Vec(u8)
+\end{verbatim}
+\end{samepage}
+\endgroup
+\texttt{all} and \texttt{ctx} recover mutual-group names and the context
+behind positional recursive references. Mutual-block classes retain the
+names coalesced into each anonymous component. The auxiliary layout maps
+source positions to canonical positions, records source constructor
+counts, and marks removed auxiliary positions with Boolean bytes. Even
+\texttt{Empty} is followed by the four \texttt{ConstantMeta} extension
+vectors. Reducibility hints live in the environment entry, not this record.
+
+\paragraph{Key/value maps and data blobs.}
+A key/value map pairs name indices with \texttt{DataValue} records.
+The six \texttt{DataValue} tags are 0 for string-blob address, 1 for
+Boolean byte, 2 for name index, 3 for natural-blob address, 4 for integer-blob
+address, and 5 for syntax-blob address. Address payloads are raw 32 bytes,
+not indices into the name table. Integer blobs begin with \texttt{00}
+for a nonnegative natural, or \texttt{01} for $-(n+1)$, followed by the
+natural's little-endian bytes.
+
+For completeness, syntax blobs use the following recursive grammar.
+Names within these blobs are raw name hashes, and strings are blob
+addresses; they are not Section-4 indices. \texttt{B} is a Boolean byte.
+\begingroup\small
+\begin{samepage}
+\begin{verbatim}
+Syntax      = 00
+            | 01 SourceInfo kind:A args:Vec(Syntax)
+            | 02 SourceInfo text:A
+            | 03 SourceInfo Substring name:A Vec(Preresolved)
+Substring   = text:A start:N stop:N
+SourceInfo  = 00 Substring leading-pos:N Substring trailing-pos:N
+            | 01 start:N stop:N canonical:B
+            | 02
+Preresolved = 00 namespace:A
+            | 01 declaration:A fields:Vec(A)
+\end{verbatim}
+\end{samepage}
+\endgroup
+The syntax variants are missing, node, atom, and identifier. Source-info
+variants are original, synthetic, and absent; preresolved fields identify
+string blobs. This ancillary data preserves Lean expression annotations
+and may add data-availability dependencies without entering a constant hash.
+
+\subsection{Catalogs, transport identity, and reuse}
+\label{app:ixon-catalog}
+
+A \texttt{.ixc} catalog is a directory containing a binary
+\texttt{manifest} and member or chunk \texttt{.ixe} files. It has two
+canonical roots: \texttt{members} over the \emph{member environment roots},
+and \texttt{content} over the union of their \emph{constant addresses}.
+These leaf vocabularies are distinct. The latter equals the environment
+root of a materialized anonymous union. Rechunking fixed logical members
+preserves both roots; changing the logical member sets can change
+\texttt{members} even if the content union is unchanged.
+
+Unlike \texttt{.ixe}, the manifest uses fixed-width little-endian counts
+and its own magic. \texttt{String16} is a 16-bit byte length followed by
+UTF-8, and \texttt{Vec32(X)} has a 32-bit count.
+\begingroup\small
+\begin{samepage}
+\begin{verbatim}
+magic   = 49 58 43 00 00 00 00 00
+header  = magic version:u32(1) flags:u32 members:A content:A
+members = Vec32(Member)
+Member  = env-root:A const-count:u64 label:String16
+          toolchain:String16 source-pin:String16
+          deps:Vec32(u32) preimage:Option(A)
+storage = [FatPiece per member]                   -- flags bit 0 = 0
+        | Vec32(Chunk)                           -- flags bit 0 = 1
+FatPiece = file-hash:A file-bytes:u64
+Chunk    = chunk-root:A file-hash:A file-bytes:u64 owner:u32
+\end{verbatim}
+\end{samepage}
+\endgroup
+Dependencies refer to earlier member indices. Labels are bare filename
+stems. Fat storage permits overlapping member closures; chunked storage
+requires disjoint chunks covering the union, assigned by first ownership.
+Member files are \texttt{<label>.ixe}; chunk files use
+\texttt{<label>.chunk<i>.ixe}. Trailing manifest bytes are preserved as
+opaque extension data, unlike trailing bytes after a complete \texttt{.ixe}.
+
+Parsing recomputes the member root; catalog verification recomputes the
+content union against the files. Deep verification additionally hashes
+the complete files and checks their loads. A whole-file hash authenticates
+transport bytes, including names and metadata. Neither catalog root
+authenticates labels, provenance strings, or file-hash metadata by itself.
+Authenticating that provenance requires an independently trusted manifest
+or other binding, not merely a certificate of the two content roots.
+
+Content addresses support stable object caches; claim digests additionally
+distinguish the assertion and its assumption boundary. Certificate reuse
+must also select the compatible format, checker semantics, entrypoint,
+verification key, and proof-system parameters. A claim digest alone is
+not a sufficient cross-version proof-cache key. These compatibility and
+consumer-policy requirements supplement the wire format; they are not
+extra fields silently present in it.
+
+\subsection{Worked example: a proof, its claim, and its bundle}
+\label{app:ixon-example}
+
+Consider the Lean theorem
+\begin{verbatim}
+theorem propId (P : Prop) (h : P) : P := h
+\end{verbatim}
+An unshared Ixon representation has no references, no universe parameters,
+and universe table $U=[0]$. The type and body are
+\[
+\begin{aligned}
+ T &= \operatorname{All}(\operatorname{Sort}(0),
+          \operatorname{All}(\operatorname{Var}(0),\operatorname{Var}(1))),\\
+ p &= \operatorname{Lam}(\operatorname{Sort}(0),
+          \operatorname{Lam}(\operatorname{Var}(0),\operatorname{Var}(0))),
+\end{aligned}
+\]
+with ordinary Lean binder modes. In the inner domain, index zero denotes
+$P$; in the final codomain, index one denotes $P$ under the additional
+$h$ binder. The proof body instead returns that innermost $h$.
+
+The following 19-byte constant encodes theorem kind, safe status, type,
+body, and tables:
+\begingroup\small
+\begin{samepage}
+\begin{verbatim}
+D0 09 00              -- Defn, (Theorem << 2) | Safe, zero parameters
+92 07 00 07 10 11     -- two All binders and final codomain
+82 03 00 03 10 10     -- two Lam binders and final body
+00                    -- sharing table empty
+00                    -- address table empty
+01 00                 -- one universe: Zero
+\end{verbatim}
+\end{samepage}
+\endgroup
+This hand-constructed representation and the following digests are checked
+against the reference Rust serializer; they are not a claim about every
+frontend's choice of sharing or export normalization.
+\begingroup\small
+\begin{samepage}
+\begin{verbatim}
+a = H(constant bytes)
+  = 8963489918fe168df3bcc479cf73db2812455d7fb8c09ca00acaf5f8b1e39334
+r = H(00 || a)
+  = e92b1c40db255f725d82a982ded6555ae8525f8036558a372b6ffa251b37e138
+d = H(E4 || a || 00)
+  = 4e1f19cec5ece9c2639d50a26a60b6bc4b751bde7ad57f7a6dc902854e7e6011
+\end{verbatim}
+\end{samepage}
+\endgroup
+Here $a$ identifies the declaration, $r$ identifies the singleton constant
+set, and $d$ identifies its unconditional \texttt{Check} claim.
+\texttt{CheckEnv} for this set is \texttt{E5}$\Vert r\Vert$\texttt{00},
+while its membership claim is \texttt{E7}$\Vert r\Vert a$.
+
+The reference environment writer packages the same object as a 158-byte
+bundle, with \texttt{main}$=a$, no assumptions, and no named declarations:
+\begingroup\small
+\begin{samepage}
+\begin{verbatim}
+E2 [r:32] 01 [a:32] 00    -- version, root, main, no assumptions
+00                       -- section 1: no blobs
+01 [a:32] 13 [constant:19] -- section 2: one framed constant
+00                       -- section 3: no hints
+01 [H(00):32] 00          -- section 4: anonymous root name
+00                       -- section 5: no named declarations
+00                       -- section 6: no commitment openings
+\end{verbatim}
+\end{samepage}
+\endgroup
+The Section-4 entry is present because the writer seeds the name index with
+the anonymous name, even when no display metadata is requested. A minimal
+reader need not parse it to check the anonymous constant. Renaming
+\texttt{propId}, $P$, or $h$ affects optional metadata, not $a$, $r$, or
+$d$. Admitting a dependency, changing the declaration, or selecting a
+different claim variant changes the appropriate claim bytes instead.
+
+\subsection{Validation and interpretation boundaries}
+\label{app:ixon-validation}
+
+The representation-to-certificate path has distinct obligations. Transport
+validation checks framing, version, ordering, indices, and hashes. Closure
+validation checks that required content is available or explicitly assumed.
+Kernel checking establishes the requested judgment over the decoded
+objects. Source correspondence connects those objects and their interpreted
+types to the intended Lean declarations. Cryptographic verification binds
+the accepted computation to the public claim digest under a selected
+configuration. None of these checks substitutes for the others.
+
+In particular, comparing only file roots does not authenticate names or
+\texttt{main}; checking membership does not typecheck a leaf; revealing a
+field does not check its constant; and accepting a dependency's declared
+type does not discharge its proof obligation. Canonical writers and tested
+round trips also do not establish that every decoder enforces exactly the
+same canonical language. Release validation must cover full consumption,
+nonminimal scalar encodings, reserved bits and masks, invalid indices,
+malformed trees, and agreement between Lean, Rust, and circuit readers.
+
+\draftnote{This appendix is pinned to a development snapshot. Before release,
+regenerate its vectors against the evaluated revision; settle the accepted
+decoder language and version migration rules; validate normalization and
+source-reconstruction transformations; and document the statement-binding
+procedure for selective revelation. Align the supported claim variants and
+aggregation rules with the released verifier, and keep proof-payload sizes
+distinct from complete verification packages.}
+
+\section{Compilation and Kernel Correctness}
+\label{app:correctness}
+\draftnote{Give precise invariance, preservation, and round-trip
+statements; detailed arguments; and links to pinned mechanized theorems.
+Identify assumptions and unfinished correspondence proofs explicitly.}
+
+\section{Aiur Semantics and Constraints}
+\label{app:aiur}
+\draftnote{Expand the source/bytecode semantics, constraint generation,
+function and memory relations, byte gadgets, and witness construction.
+Keep the main correctness argument in Section~\ref{sec:security}.}
+
+\section{Security Arguments}
+\label{app:security}
+\draftnote{Supply the full reductions and composition assumptions,
+parameter analysis, allowed leakage, and the terminal wrapper's guarantee.
+Tie statements to the construction identified in the main text.}
+
+\section{Extended Evaluation and Reproduction}
+\label{app:evaluation}
+\draftnote{Include expanded workload tables, failures, additional
+ablations, and reproduction commands. Link the versioned manifests,
+raw results, certificates, and independent verifier artifact.}
+
+\end{document}

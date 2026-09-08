@@ -323,6 +323,49 @@ the block as a unit. Projection objects identify its individual members.
 External references therefore form a content-addressed dependency graph without
 requiring cyclic hash definitions.
 
+\subsection{Compilation from Lean}
+\label{sec:ixon-compilation}
+
+Compilation starts from an elaborated Lean environment, in which declarations
+already carry explicit types, universe parameters, and, where applicable,
+bodies. The compiler builds the declaration dependency graph and condenses its
+strongly connected components into mutual blocks. It processes the resulting
+acyclic graph in dependency order, allowing independent blocks to compile in
+parallel. External references resolve through a name-to-address map populated
+by completed dependencies; references within a block use local indices. Each
+completed constant is serialized and hashed before its address is used by
+dependents~\cite{ixImplementation}.
+
+Ordinary expression translation retains Lean's de Bruijn indices and replaces
+universe-parameter names with positions. Within each block, the compiler
+normalizes universe expressions, constructs the local reference and universe
+tables, and factors repeated subexpressions into the sharing table. Names,
+binder annotations, and information needed to undo normalization are retained
+as reconstruction metadata, outside the anonymous constant's address.
+
+Mutual inductives illustrate why this translation involves more than
+serialization. The compiler canonically orders block members and regenerates
+their auxiliary declarations, including recursors. If the canonical order
+exchanges two inductive families, calls to their recursors must also adapt
+the associated motives and case branches to the new order. Partially applied
+recursors may require lambda wrappers to retain their source-facing argument
+order. These call-site transformations accompany the new content-addressed
+references; reconstruction metadata records the information needed to recover
+the source form. Appendix~\ref{app:correctness} treats the supported ordering
+and identification of mutual members in detail.
+
+We mechanize key compilation guarantees in Lean. For ordinary expression
+compilation without recursor call-site adaptation, we prove that the production
+compiler refines a reference translation and preserves the source expression's
+Lean4Lean interpretation under explicit coherence assumptions. Separate proofs
+establish serialization round trips and wire-format correctness for declaration
+compilation, including mutual blocks and sharing~\cite{ixImplementation}.
+Appendix~\ref{app:correctness} states these guarantees and their assumptions,
+distinguishing them from the remaining obligations for whole-environment
+correspondence and call-site transformations. The resulting constant addresses
+can then serve as subjects of claims, independently of their names or transport
+packaging.
+
 \subsection{Claims about content}
 \label{sec:ixon-claims}
 
@@ -406,14 +449,12 @@ the self-delimiting objective of Elias's universal codes but is not Elias
 delta coding~\cite{elias1975universal}. Appendix~\ref{app:ixon-tags} gives
 the bit layouts and worked encodings.
 
-Export resolves dependencies, constructs mutual blocks, normalizes universe
-tables, and separates anonymous content from reconstruction metadata. The
-latter restores names, binder annotations, and information displaced by
-normalization or call-site transformations. Tested reconstruction and proved
-semantic preservation are different obligations, treated in
-Section~\ref{sec:security}. Transparent hashes are also distinct from hiding
-commitments: Ixon provides a blinded commitment form, but revealing an
-expression-field hash alone does not bind its interpretation tables.
+The reconstruction metadata described in
+Section~\ref{sec:ixon-compilation} restores information omitted from the
+anonymous encoding without participating in its identity. Transparent hashes
+are also distinct from hiding commitments: Ixon provides a blinded commitment
+form, but revealing an expression-field hash alone does not bind its
+interpretation tables.
 Appendix~\ref{app:ixon-example} follows a complete example from a Lean proof
 through its constant encoding, claim digest, and \texttt{.ixe} bundle.
 
@@ -427,44 +468,193 @@ through its constant encoding, claim digest, and \texttt{.ixe} bundle.
 \label{sec:contract}
 
 \subsection{Public claim and witness}
-\draftnote{Define $R_\theta(x,w)$ and map it to the serialized claims.
-Bind the intended type, interpretation environment, accepted axioms,
-checker, and proof-system configuration. Explain $A\vdash p:T$ and the
-witness knowledge actually established after certificate reuse.}
+
+Let $d$ be the claim digest defined in Section~\ref{sec:ixon-claims}, and
+let $\theta$ fix the format version, checker entrypoint, verification keys,
+and cryptographic parameters. Write $R_\theta(d,w)=1$ when $w$ describes an
+accepting execution of \texttt{verify\_claim}$(d)$ under this configuration.
+The witness supplies the claim bytes, authenticated Ixon objects and Merkle
+trees, and execution evidence. The entrypoint hashes the claim bytes to
+the public digest before dispatching~\cite{ixImplementation}. Under the
+stated proof-system assumptions, a certificate argues
+$\exists w\,R_\theta(d,w)=1$; $\theta$ is selected externally, not encoded
+in the claim. An aggregation witness may instead contain child certificates:
+its knowledge guarantee concerns that composition relation, not automatically
+a complete Lean proof tree (Section~\ref{sec:reuse}).
 
 \subsection{Consumer acceptance}
-\draftnote{Give the acceptance procedure: select policy, identify the
-statement and definitions, bind the certified declaration, verify the
-certificate and membership evidence, and check remaining obligations.
-Explain the distinction between typechecking an axiom and proving the
-claimed theorem.}
+
+Consider \texttt{propId} from Appendix~\ref{app:ixon-example}, with type
+$T=\forall(P:\mathrm{Prop}),\,P\to P$ and body
+$p=\lambda(P:\mathrm{Prop})(h:P).\,h$. For its address $a$, the claim
+$\operatorname{Check}(a,\mathrm{None})$ checks both $T:\mathrm{Prop}$ and
+$p:T$ in the interpreted environment. Checking an axiom of type $T$ checks
+the type's well-formedness but supplies no proof body.
+
+After dependency obligations are justified, the logical goal is
+$A\vdash p:T$, relative to the bound definitions and permitted axioms $A$.
+The claim's assumption root $\alpha$ identifies dependency-checking cutoffs,
+not an inventory of every axiom used. Each cutoff must be discharged by
+compatible certificates or explicitly accepted by policy; an absent cutoff
+root does not imply $A=\varnothing$. The selected theorem must itself be
+covered by a check, not merely admitted at a cutoff.
+
+The consumer selects $\theta$ and an axiom policy; binds the intended
+statement, its referenced definitions, and a safe theorem declaration to
+$a$; verifies the certificate and any membership evidence linking $a$ to a
+certified environment; and checks the remaining dependency and axiom
+obligations. This binding must authenticate the type's interpretation
+tables, not merely a display name or an expression-field hash. A bare
+\texttt{Check} result does not enforce a consumer's axiom allowlist.
 
 \subsection{Threat model}
-\draftnote{Identify untrusted producers, caches, and transport; the
-verifier's trusted configuration; and public versus hidden information.}
 
-\section{Aiur and the Certified Kernel}
+Producers, caches, and transport are untrusted. The verifier relies on its
+selected configuration and policy, and on the semantic correspondence and
+checker-correctness assumptions of Section~\ref{sec:security}. The claim
+digest is public; statement and policy evidence may also be disclosed,
+while proof bodies can remain private. Public content hashes provide binding,
+not hiding; Section~\ref{sec:security} specifies the zero-knowledge guarantee
+and permitted leakage.
+
+\section{The Proving Stack: multi-STARK, Aiur, and IxVM}
 \label{sec:aiur}
 
-\subsection{The checker being certified}
-\draftnote{Define the relevant kernel judgment, Lean feature coverage,
-reduction design, and anonymous checking mode. Explain IxVM and its
-relationship to the Lean and Rust implementations and Lean4Lean.}
+The checking relation of Section~\ref{sec:contract} is implemented in three
+layers. multi-STARK supplies a multi-circuit STARK proving system; Aiur is
+the functional zkDSL used to program those circuits; and IxVM expresses the
+Lean kernel computation over Ixon in Aiur. This separates the mathematical
+checker from the machinery that turns its execution into a certificate.
 
-\subsection{Aiur programming and compilation}
-\draftnote{Present the embedded zkDSL and one short routine. Explain
-source checking, simplification, concretization, bytecode lowering, and
-deduplication. Separate execution semantics from constraint satisfaction.}
+\subsection{multi-STARK: a multi-circuit proving system}
+\label{sec:multistark}
 
-\subsection{Execution to multi-STARK}
-\draftnote{Describe function, memory, and byte-gadget circuits; connecting
-lookup relations; execution records and traces; and native witness
-generation. Explain how acceptance-relevant advice is constrained.}
+multi-STARK~\cite{multistark} combines multiple algebraic intermediate
+representations (AIRs) into one STARK argument, using Plonky3's field,
+commitment, and FRI components~\cite{plonky3,bensasson2018fri}. Each circuit
+has its own trace width and height. Polynomial constraints describe valid
+rows and transitions; cross-circuit lookups connect their computations.
+Aiur instantiates this interface with function circuits, immutable-memory
+circuits, and shared byte-operation tables. A function lookup binds a
+function index to its inputs and outputs; a memory lookup binds a width
+and pointer to stored values; byte lookups enforce range and arithmetic
+relations.
 
-\subsection{Binding execution to the claim}
-\draftnote{Trace bytes through hash verification, decoding, lookup, kernel
-checking, and the claim digest. Bind entrypoints and verifier keys; identify
-the deployed field, transcript, lookup, and FRI configuration.}
+The prover commits the base traces before deriving challenges for a lookup
+argument based on logarithmic derivatives~\cite{haboeck2022lookups}. Signed
+multiplicities account for lookup requests and responses; chained
+accumulators enforce their balance, including the public entrypoint claim.
+The prover then commits the accumulator and constraint-quotient
+polynomials and proves their openings with FRI. The Fiat--Shamir transcript
+binds the protocol parameters, circuit-system description, active circuits,
+trace heights, and public claims.
+
+The pinned implementation uses the Goldilocks field
+$\mathbb{F}_p$, $p=2^{64}-2^{32}+1$, quadratic-extension challenges, and
+BLAKE3 for Merkle hashing and the Fiat--Shamir transcript. Its reference
+profile uses fourfold low-degree extension, binary FRI folding, 100 queries,
+and 20 bits of query proof of work. Appendix~\ref{app:aiur} records the
+complete profile; these parameters alone are not an end-to-end security
+estimate.
+
+\subsection{Aiur: functional programs as circuits}
+\label{sec:aiur-compiler}
+
+Aiur is embedded in Lean through syntax quotations and supports recursive
+functions, algebraic data types, tuples, arrays, field and byte operations,
+and immutable heap values. It inherits the functional approach of our Lurk
+work~\cite{amin2023lurk}, but specializes the proving circuits to the
+program's functions instead of evaluating the program inside Lurk's
+universal interpreter circuit.
+
+Compilation expands marked inline calls, checks and simplifies the source,
+monomorphizes its types and functions, assigns fixed field-vector layouts,
+and lowers to bytecode. A final pass deduplicates function bodies and marks
+functions reachable through constrained calls from the selected entrypoint.
+Those functions receive circuits. A row carries input values, branch
+selectors, and auxiliary witnesses for one function invocation; calls are
+linked to callee rows through lookups. Selectors activate the appropriate
+branch constraints, while intermediate witness columns limit polynomial
+degree. Execution-local heap pointers are distinct from Ixon content
+addresses.
+
+Circuit boundaries therefore affect cost. Moving a rare, wide branch into
+a helper function adds a call lookup but confines its columns to the
+helper's trace. A useful storage proxy is $\sum_i n_iw_i$, where $n_i$ is
+the padded trace height and $w_i$ the committed width of circuit $i$.
+Reducing total calls is not the only optimization: reducing the width of
+frequently used functions also matters.
+
+\subsection{IxVM: the kernel computation}
+\label{sec:ixvm}
+
+IxVM loads authenticated Ixon constants into an anonymous kernel
+representation and checks universe-polymorphic dependent types, definitions
+and theorem bodies, inductive families and their recursors, quotient
+primitives, and literal operations. Declaration checks include scope,
+universe arity, safety, inductive positivity, and recursor shape. The
+theorem branch requires a proposition-valued type and a body of that type.
+
+For example, the checking routine is, with type annotations and diagnostic
+text elided:
+\begin{verbatim}
+fn k_check(e, expected, types) {
+    let inferred = k_infer(e, types);
+    let d = k_is_def_eq(inferred, expected, types);
+    assert_eq!(d, 1);
+}
+\end{verbatim}
+Here \texttt{types} is the local binder context. The circuit connects two
+function lookups through \texttt{inferred} and constrains the equality
+result to one. Producing that result requires the inference and
+definitional-equality circuits, together with their memory and byte lookups.
+
+Reduction uses explicit substitution and weak-head normalization.
+Definitional equality first attempts pointer equality, congruence, and
+reduction without unfolding definitions, then applies rules including proof
+irrelevance, structure eta, and lazy unfolding. Multi-argument substitution
+and context-sensitive memoization avoid repeated traversals; inference and
+equality keys discard local context irrelevant to the expressions being
+checked. Lean and Rust implementations provide executable counterparts to
+IxVM. The Lean-side semantic formalization uses Lean4Lean's
+theory~\cite{carneiro2024lean4lean}; correspondence among these checkers and
+the generated constraints remains a distinct assurance boundary
+(Section~\ref{sec:security}).
+
+\subsection{Witness generation and claim binding}
+\label{sec:aiur-witness}
+
+The prover executes either the Aiur bytecode interpreter or generated native
+Rust code to construct function and memory query records. Repeated
+constrained calls with the same inputs reuse a result and increase its
+multiplicity. Trace construction emits one row per distinct constrained
+function query with nonzero multiplicity, pads each active trace
+independently, and omits unused function and memory circuits. Native
+execution accelerates witness generation without changing the constraint
+system or verifier.
+
+Advice is not intrinsically certified. An unconstrained call contributes
+witness values but no callee lookup; constrained code must establish every
+property needed for acceptance. For example, integer-division advice is
+checked through limb validity, $qb+r=a$, the remainder bound for nonzero
+$b$, and a separate zero-divisor case. Likewise, I/O locations merely
+suggest where bytes reside: IxVM rehashes constants and blobs, recomputes
+Merkle roots, and binds claim bytes to the public digest before using them.
+
+The production program exposes only \texttt{verify\_claim}. Its public
+function claim binds the entrypoint index and eight field elements packing
+the 32-byte Ixon claim digest; \texttt{verify\_claim} has no return payload.
+The selected verification key fixes the circuit system, excluding diagnostic
+entrypoints that check a constant without its dependencies. These bindings
+connect the proved circuit relations to the consumer contract, while
+aggregation and terminal compression are treated in Section~\ref{sec:reuse}.
+
+\draftnote{Validate the final parameter profile, lookup multiplicity bounds,
+and correspondence between compiler output and constraints against the
+evaluated revision. The pinned multi-STARK backend commits unblinded traces;
+specify and validate the complete witness-hiding construction before asserting
+end-to-end zero knowledge. Tie performance explanations to the ablations in
+Section~\ref{sec:evaluation}.}
 
 \section{Aggregation, Wrapping, and Reuse}
 \label{sec:reuse}
@@ -507,7 +697,10 @@ Distinguish deterministic content addressing from hiding commitments.}
 \subsection{Implemented trust boundary}
 \draftnote{Add the assurance table, identifying mechanized results,
 tested correspondence, and assumptions for each boundary. Pin the audited
-revision, admitted dependencies, setup material, and key derivation.}
+revision, admitted dependencies, setup material, and key derivation.
+Specify the authenticated statement-binding and axiom-accounting evidence
+required by Section~\ref{sec:contract}, and which acceptance obligations the
+released verifier discharges.}
 
 \section{Evaluation}
 \label{sec:evaluation}
@@ -1389,13 +1582,53 @@ distinct from complete verification packages.}
 \label{app:correctness}
 \draftnote{Give precise invariance, preservation, and round-trip
 statements; detailed arguments; and links to pinned mechanized theorems.
-Identify assumptions and unfinished correspondence proofs explicitly.}
+Expand Section~\ref{sec:ixon-compilation} with the dependency/SCC pipeline,
+universe normalization, canonical mutual-member ordering and identification,
+auxiliary regeneration, and call-site adaptation, including partial
+applications. Specify the supported source equivalence and the interpretation
+of compiled statements and dependencies. Distinguish codec and reconstruction
+results from typing preservation and source correspondence; identify
+assumptions and unfinished correspondence proofs explicitly. As the
+formalization expands, update both this inventory and the main-text summary
+against the revision evaluated for publication.}
 
 \section{Aiur Semantics and Constraints}
 \label{app:aiur}
+
+\subsection{Reference implementation and parameter profile}
+
+The description in Section~\ref{sec:aiur} follows Ix revision
+\texttt{a527d950185f}, whose dependency manifest pins multi-STARK to
+\texttt{a8aab731af8d} and, transitively, Plonky3 to
+\texttt{3152b14a8906}~\cite{ixImplementation,multistark,plonky3}.
+The parameter names below are the Lean interface fields in
+\texttt{Ix/Aiur/Protocol.lean}; the instantiated backend is
+\texttt{GoldilocksBlake3Config}.
+
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Parameter & Value & Interpretation \\
+\midrule
+\texttt{logBlowup} & 2 & Fourfold low-degree extension \\
+\texttt{capHeight} & 0 & One Merkle root per cap \\
+\texttt{logFinalPolyLen} & 0 & Final FRI polynomial length one \\
+\texttt{maxLogArity} & 1 & Binary FRI folds \\
+\texttt{numQueries} & 100 & FRI query count \\
+\texttt{commitProofOfWorkBits} & 0 & No commitment-stage grinding \\
+\texttt{queryProofOfWorkBits} & 20 & Query-stage grinding \\
+\bottomrule
+\end{tabular}
+\end{center}
+
 \draftnote{Expand the source/bytecode semantics, constraint generation,
-function and memory relations, byte gadgets, and witness construction.
-Keep the main correctness argument in Section~\ref{sec:security}.}
+function-call and immutable-memory lookup relations, byte gadgets, native
+witness construction, and the treatment of unconstrained advice. State the
+conditions under which the circuit relation represents accepting execution,
+including recursive calls and multiplicities. Inventory mechanized results
+and remaining assumptions separately. Refresh the pinned profile for the
+evaluation and give the complete soundness and hiding arguments in
+Section~\ref{sec:security} and Appendix~\ref{app:security}.}
 
 \section{Security Arguments}
 \label{app:security}

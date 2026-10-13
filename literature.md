@@ -7,9 +7,9 @@ corpus revision in the artifact appendix before release.
 
 ## Positioning in one paragraph
 
-Ix is the scalable successor to our prior work on Lurk and Yatima. Lurk
-introduced a functional language and universal interpreter circuit for
-recursive proofs; its published experience report also described Yatima's Lean
+Ix is the scalable successor to our prior work on Lurk and Yatima. The 2023
+Lurk experience report described a functional language and universal
+interpreter circuit for recursive proofs, together with Yatima's Lean
 typechecker, zero-knowledge type certificates, and the Fermat-margin
 application. Yatima instantiated that idea as a content-addressed Lean 4
 compiler and kernel, but did not scale to large Lean developments. Ix should
@@ -36,6 +36,7 @@ release benchmarks are pinned.
 | Topic | Citation keys | What the source supports | Where to cite |
 |---|---|---|---|
 | Direct predecessor | `amin2023lurk`, `yatima` | Functional recursive proving; content addressing; Lean zero-knowledge type certificates; the earlier margin example; Yatima artifact | Introduction at first statement of lineage; Aiur and Ixon sections; related work |
+| Aiur's DSL predecessor | `lair` | Lair, the zkDSL used to implement Lurk's Lisp evaluator | Aiur's programming model |
 | Closest independent system | `laufer2024zkpi` | A zkSNARK for Lean typechecking and its published stdlib/Mathlib evaluation | Introduction, evaluation comparison, related work |
 | Lean 4 | `moura2021lean4` | Canonical system description of Lean 4 | First description of Lean and its kernel/programming-language role |
 | Lean's intellectual lineage | `ullrich2023frontend` | Lean's type theory as a variant of Rocq/Coq's Calculus of Inductive Constructions | Introduction; thesis Section 1.3.2 |
@@ -94,8 +95,10 @@ Use these only where they sharpen a concrete distinction; the main paper has
 little room for a general cryptography survey.
 
 - `kothapalli2021nova` and `kothapalli2022supernova`: recursive folding and
-  non-uniform/multi-circuit execution. They are especially relevant when
-  explaining the Lurk-to-Aiur design evolution.
+  non-uniform/multi-circuit execution. Relevant to early Lurk versions and
+  broader recursive-proof comparisons. The final Lurk implementation used
+  Lair with Plonky3 primitives as its backend, linking recursive calls through
+  lookups without implementing recursive verification of generated proofs.
 - `carneiro2024lean4lean`: an external Lean 4 checker written in Lean and the
   mechanized checker-correctness frontier. This is central to IxVM assurance,
   not a performance competitor.
@@ -119,11 +122,14 @@ little room for a general cryptography survey.
    not scalable. The paper's central empirical claim is that Ix crosses that
    scalability boundary, with the exact scope and cost established by released
    measurements.
-3. Say precisely what Aiur inherits from Lurk: a functional way to express
-   proof-producing computation and an emphasis on content-addressed data. Then
-   identify the architectural change: Aiur compiles programs into a
-   multi-circuit STARK rather than evaluating them inside Lurk's universal
-   recursive interpreter circuit.
+3. Identify Lair as Aiur's predecessor. The final Lurk implementation used
+   Lair to implement its Lisp evaluator, with Plonky3 primitives as the
+   backend; Aiur is used to implement IxVM. Early Lurk used proof recursion
+   for small-step evaluation. The final version supported recursive calls
+   through lookups but did not implement recursive proof verification.
+   The system-level advance
+   is that Ix compiles the kernel into circuits, whereas Yatima ran its
+   kernel as a Lurk program. Attribute that choice to the system architecture.
 4. Treat “proof” and “certificate” carefully. The output is a computationally
    sound argument under enumerated cryptographic assumptions; it is not the
    Lean proof term and does not remove the trusted statement-binding and
@@ -154,6 +160,10 @@ little room for a general cryptography survey.
   passage for Yatima, Lean type certificates, and the margin example.
 - Yatima: <https://github.com/argumentcomputer/yatima>. Cite the paper for the
   scientific idea and the repository for implementation-specific claims.
+- Lair: <https://github.com/lurk-lab/lurk/tree/main/src/lair>. The zkDSL used
+  to implement the final Lurk evaluator, using Plonky3 primitives as its
+  backend, and the predecessor of Aiur. Its recursive calls were linked by
+  lookups, independently of proof recursion.
 - zkPi: <https://eprint.iacr.org/2024/267> (CCS 2024, DOI
   `10.1145/3658644.3670322`). Reproduce a matched workload rather than comparing
   its published per-theorem budget directly with Ix's whole-library result.

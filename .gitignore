@@ -24,3 +24,7 @@ plans/
 result
 result-*
 .direnv/
+
+# Link checker output
+/.lycheecache
+/lychee-report.md

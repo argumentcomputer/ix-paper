@@ -1,0 +1,11 @@
+[default.extend-words]
+# Jens Groth's surname also appears in Groth16 and citation keys.
+groth = "groth"
+
+[type.tex]
+# Preserve the LaTeX spelling of François in author fields.
+extend-ignore-re = ['Fran\\c\{c\}ois']
+
+[type.tex.extend-words]
+# Fermat's original Latin quotation.
+marginis = "marginis"

@@ -1,0 +1,15 @@
+{
+  "texlive": {
+    "year": 2025,
+    "frozen": true,
+    "revision": 78234
+  },
+  "latexmk": {
+    "args": [
+      "-pdf",
+      "-file-line-error",
+      "-halt-on-error",
+      "-interaction=nonstopmode"
+    ]
+  }
+}

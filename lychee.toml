@@ -1,0 +1,16 @@
+no_progress = true
+timeout = 30
+max_retries = 3
+retry_wait_time = 2
+include_verbatim = true
+
+exclude = [
+  # SIAM serves a browser challenge to automated clients.
+  '^https://epubs\.siam\.org/doi/10\.1137/0218012$',
+  # IACR's archive PDF endpoint blocks automated clients, including browser user agents.
+  '^https://www\.iacr\.org/archive/asiacrypt2010/6477178/6477178\.pdf$',
+]
+
+# IACR ePrint rejects the default link-checker user agent.
+[hosts."eprint.iacr.org"]
+headers = { "User-Agent" = "Mozilla/5.0" }

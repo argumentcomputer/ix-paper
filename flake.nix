@@ -5,20 +5,27 @@
 
   outputs = { self, nixpkgs }:
     let
+      toolchain = builtins.fromJSON (builtins.readFile ./tex-toolchain.json);
+      texliveDatabase = (import (nixpkgs + "/pkgs/tools/typesetting/tex/texlive/tlpdb.nix"))."00texlive.config";
       systems = [ "x86_64-linux" "aarch64-linux" "x86_64-darwin" "aarch64-darwin" ];
       forEachSystem = f: nixpkgs.lib.genAttrs systems (system:
         f nixpkgs.legacyPackages.${system});
 
-      # flake.lock retains the existing nixpkgs pin.
-      texliveFor = pkgs: pkgs.texliveSmall.withPackages (ps: with ps; [
-        tufte-latex
-        biblatex biber xargs url bookmark
-        catchfile changepage fancyhdr geometry hardwrap hyperref ifmtarg
-        natbib paralist placeins ragged2e sauerj setspace textcase titlesec
-        units xcolor xifthen
-        palatino mathpazo fpl helvetic bera
-        booktabs fancyvrb microtype latexmk
-      ]);
+      # Historic CI images install the frozen upstream TeX Live snapshot.
+      texliveFor = pkgs:
+        assert nixpkgs.lib.assertMsg toolchain.texlive.frozen
+          "tex-toolchain.json must select a frozen TeX Live release";
+        assert nixpkgs.lib.assertMsg (texliveDatabase == toolchain.texlive)
+          "The nixpkgs TeX Live snapshot does not match tex-toolchain.json: expected ${builtins.toJSON toolchain.texlive}, got ${builtins.toJSON texliveDatabase}. Select a matching nixpkgs revision in flake.lock.";
+        pkgs.texliveSmall.withPackages (ps: with ps; [
+          tufte-latex
+          biblatex biber xargs url bookmark
+          catchfile changepage fancyhdr geometry hardwrap hyperref ifmtarg
+          natbib paralist placeins ragged2e sauerj setspace textcase titlesec
+          units xcolor xifthen
+          palatino mathpazo fpl helvetic bera
+          booktabs fancyvrb microtype latexmk
+        ]);
 
       mkDocument = pkgs: { pname, version, src, main }:
         pkgs.stdenvNoCC.mkDerivation {
@@ -32,7 +39,7 @@
             export TEXMFCONFIG="$TMPDIR/texmf-config"
             export TEXMFCACHE="$TMPDIR/texmf-cache"
             mkdir -p "$TEXMFVAR" "$TEXMFCONFIG" "$TEXMFCACHE"
-            latexmk -pdf -interaction=nonstopmode -halt-on-error ${main}.tex
+            latexmk ${nixpkgs.lib.escapeShellArgs toolchain.latexmk.args} ${main}.tex
             runHook postBuild
           '';
 
@@ -68,7 +75,10 @@
 
       devShells = forEachSystem (pkgs: {
         default = pkgs.mkShell {
-          packages = [ (texliveFor pkgs) pkgs.jujutsu pkgs.poppler-utils ];
+          packages = [
+            (texliveFor pkgs) pkgs.jujutsu pkgs.poppler-utils
+            pkgs.lychee pkgs.typos pkgs.tex-fmt
+          ];
         };
       });
     };

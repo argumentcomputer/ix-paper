@@ -219,12 +219,12 @@ the same margin.
 \section{Comparison to previous work}
 \label{sec:related}
 
-Our prior work on Lurk and Yatima introduced zero-knowledge type certificates
-for content-addressed Lean programs, including the Fermat-margin
-application~\cite{amin2023lurk,yatima}. Lurk provided a universal interpreter
-circuit for functional programs; Yatima compiled a Lean~4 kernel and its inputs
-to that interpreter. Although Yatima demonstrated the construction, it did not
-scale to large Lean developments.
+Ix builds on our earlier work on Lurk and Yatima, which introduced
+zero-knowledge type certificates for content-addressed Lean programs and
+proposed the Fermat-margin application~\cite{amin2023lurk,yatima}. Yatima
+compiled a Lean~4 kernel into Lurk, a Lisp dialect whose execution could be
+cryptographically certified. This demonstrated the feasibility of certifying
+Lean proofs, but did not scale to large formal developments.
 
 Independently, zkPi certifies Lean typing by checking a prover-supplied tree of
 typing inferences, with terms represented in shared, read-only
@@ -242,11 +242,10 @@ and composition~\cite{sp1Precompiles,sp1Aggregation}. Our implementation include
 SP1 and ZisK backends that run the Ix Rust kernel on Ixon input, so the Ixon
 representation is not tied to our specialized proving backend.
 
-Ix's specialized backend expresses its Lean kernel, IxVM, in the Aiur functional
-zkDSL. Aiur compiles the checker's functions into circuits coordinated by the
-multi-STARK proving system, rather than representing the checker as a program
-for a universal interpreter or a general-purpose instruction set. This makes
-kernel routines the units of circuit specialization. Recursive aggregation
+Ix targets whole-library certification with a new kernel, IxVM, written in
+the functional zkDSL Aiur. Aiur compiles the kernel's functions into circuits
+coordinated by the multi-STARK proving system, making kernel routines the
+units of circuit specialization. Recursive aggregation
 composes certificates for declarations and their dependency obligations.
 Section~\ref{sec:evaluation} compares the resulting proving costs with those of
 the alternative backends. We begin with Ixon, the export format used to identify
@@ -560,30 +559,31 @@ estimate.
 \subsection{Aiur: functional programs as circuits}
 \label{sec:aiur-compiler}
 
-Aiur is embedded in Lean through syntax quotations and supports recursive
-functions, algebraic data types, tuples, arrays, field and byte operations,
-and immutable heap values. It inherits the functional approach of our Lurk
-work~\cite{amin2023lurk}, but specializes the proving circuits to the
-program's functions instead of evaluating the program inside Lurk's
-universal interpreter circuit.
+Aiur is a functional domain-specific language for writing computations whose
+execution can be certified by multi-STARK. It builds on the zkDSL
+Lair~\cite{lair} and is embedded in Lean through syntax quotations.
+Aiur provides typed recursive functions, pattern matching,
+algebraic data types, tuples, arrays, and immutable memory, together with
+field and byte operations. These constructs let the programmer express
+algorithms over structured data while the compiler generates the algebraic
+constraints needed to check their execution.
 
-Compilation expands marked inline calls, checks and simplifies the source,
-monomorphizes its types and functions, assigns fixed field-vector layouts,
-and lowers to bytecode. A final pass deduplicates function bodies and marks
-functions reachable through constrained calls from the selected entrypoint.
-Those functions receive circuits. A row carries input values, branch
-selectors, and auxiliary witnesses for one function invocation; calls are
-linked to callee rows through lookups. Selectors activate the appropriate
-branch constraints, while intermediate witness columns limit polynomial
-degree. Execution-local heap pointers are distinct from Ixon content
-addresses.
+The compiler expands inline calls, typechecks and simplifies the source,
+specializes polymorphic functions and data types, and lowers their
+operations to bytecode over field elements. After deduplication, functions
+reachable through constrained calls from the selected entrypoint receive
+circuits. Each function's circuit constrains its arithmetic, assertions,
+and branches; shared memory and byte-operation circuits supply the
+corresponding primitive operations.
 
-Circuit boundaries therefore affect cost. Moving a rare, wide branch into
-a helper function adds a call lookup but confines its columns to the
-helper's trace. A useful storage proxy is $\sum_i n_iw_i$, where $n_i$ is
-the padded trace height and $w_i$ the committed width of circuit $i$.
-Reducing total calls is not the only optimization: reducing the width of
-frequently used functions also matters.
+Executing the program supplies the values that populate these circuits'
+traces. A function trace records its calls, with columns for arguments,
+branch choices, and intermediate values. Function calls generate lookups
+matching the callee's inputs and outputs to rows in its trace. Recursive
+calls use the same mechanism, so recursion adds execution records while
+reusing the compiled circuits. Together, the local constraints and
+cross-circuit lookups check that the recorded calls agree with the program
+and with one another.
 
 \subsection{IxVM: the kernel computation}
 \label{sec:ixvm}
@@ -592,8 +592,9 @@ IxVM loads authenticated Ixon constants into an anonymous kernel
 representation and checks universe-polymorphic dependent types, definitions
 and theorem bodies, inductive families and their recursors, quotient
 primitives, and literal operations. Declaration checks include scope,
-universe arity, safety, inductive positivity, and recursor shape. The
-theorem branch requires a proposition-valued type and a body of that type.
+universe arity, safety, inductive positivity, and recursor types and
+computation rules. The theorem branch requires a proposition-valued type
+and a body of that type.
 
 For example, the checking routine is, with type annotations and diagnostic
 text elided:

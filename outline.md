@@ -215,12 +215,12 @@ stages at the level needed to follow the correctness argument: source
 checking and simplification, concretization, lowering to bytecode, and
 deduplication. Separate execution semantics from the constraint relation.
 
-Describe Aiur as inspired by our Lurk work (`amin2023lurk`) and say what
-changed: Aiur targets a multi-circuit STARK rather than running programs as
-data in Lurk's universal recursive interpreter circuit. Nova and SuperNova
-(`kothapalli2021nova`, `kothapalli2022supernova`) are useful context for the
-recursive and non-uniform-circuit design space, but not substitutes for this
-direct lineage statement.
+Identify Lair (`lair`) as Aiur's predecessor and explain Aiur's programming
+model, compilation, and function call lookups. The final Lurk implementation
+used Lair with Plonky3 primitives as its backend. Its recursive calls were
+linked through lookups; it did not implement recursive proof verification.
+At the system level, Ix compiles the kernel into circuits rather than running it
+as a Lurk program.
 
 **4.3 From execution to a multi-STARK.** Explain the division into function
 circuits, memory circuits, and shared byte gadgets; the lookup/channel

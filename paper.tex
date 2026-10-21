@@ -50,14 +50,7 @@ multi-circuit STARK proving system; Aiur, a functional zkDSL targeting
 multi-STARK; and IxVM, an Aiur kernel circuit for typechecking Lean~4
 programs expressed in Ixon. Under stated cryptographic assumptions,
 composable certificates attest that programs are well-typed without requiring
-rechecking of their bodies or dependency trees. We certify Mathlib in under
-24 hours for less than \$100 on a 64-core, 512-GB machine. Recursive
-aggregation feeds two terminal-compression paths: Groth16, producing a
-256-byte certificate, and
-Flock followed by KZG-FFLONK, producing a 1-kB certificate without a new
-circuit-specific trusted setup. Ix's Groth16 certificate for the Lean~4
-formalization of Fermat's Last Theorem is smaller than an ASCII encoding of
-Fermat's marginal note; in this sense, the proof does fit in the margin.
+rechecking of their bodies or dependency trees. We certify the typechecking of Mathlib in ~35 minutes for under \$10 on an AWS `g7e.24xlarge` machine with 4 Nvidia Blackwell 6000 GPUs. The Ix proving pipeline terminates in a recursively aggregated 260-byte Groth16 proof, which is smaller than an ASCII encoding of Fermat's marginal note; in this sense, the proof does fit in the margin. \footnote{Note that in practice we use a slightly larger 868-byte PLONK final SNARK to avoid the need for a circuit-specific trusted setup, described further in Section X.Y (Terminal Certificate)}.
 \end{abstract}
 
 \draftnote{The abstract's technical claims are provisional. Before
@@ -205,8 +198,8 @@ The Ix protocol applies this construction to Lean 4, using a Plonky3-based
 multi-STARK proving stack with recursive aggregation and terminal SNARK
 compression.
 
-Using our Groth16 backend, we can produce a single 256-byte certifate which
-verifes the Anthropic formalization of Fermat's Last Theorem. We are able to
+Using our Groth16 backend, we can produce a single 256-byte certificate which
+verifies the Anthropic formalization of Fermat's Last Theorem. We are able to
 generate this proof in X hours on an X core machine with X RAM and X GPU, at
 total reserved instance compute cost of X dollars. We explore this and other
 benchmarks in more detail in Section X.

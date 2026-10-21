@@ -18,7 +18,8 @@
 \definecolor{linkblue}{RGB}{28,66,120}
 \definecolor{draftblue}{RGB}{55,80,105}
 \hypersetup{
-  pdftitle={Ix: But It Does Fit in the Margin! Practical zkSNARKs of Formal Proofs},
+  pdftitle={Ix: But It Does Fit in the Margin! Practical zkSNARKs of
+  Formal Proofs},
   pdfauthor={G.A. Barreto, J.C. Burnham, S.B. Burnham, A.L. Paulino},
   colorlinks=true,
   linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue,
@@ -27,40 +28,49 @@
 % Draft notes are visible so the scaffold cannot be mistaken for results.
 % Replace each with manuscript prose as the corresponding evidence is ready.
 \newcommand{\draftnote}[1]{%
-  \par\noindent{\small\color{draftblue}\textbf{Drafting note.} #1}\par}
+\par\noindent{\small\color{draftblue}\textbf{Drafting note.} #1}\par}
 
 \title{Ix: But It Does Fit in the Margin!\\[0.3em]
-  \large Practical zkSNARKs of Formal Proofs}
-\author{G.A.~Barreto, J.C.~Burnham, S.B.~Burnham, A.L.~Paulino\\\small Argument Computer Corporation}
+\large Practical zkSNARKs of Formal Proofs}
+\author{G.A.~Barreto, J.C.~Burnham, S.B.~Burnham,
+A.L.~Paulino\\\small Argument Computer Corporation}
 \date{Draft scaffold, September 5, 2026}
 
 \begin{document}
 \maketitle
 \begin{abstract}
-Circa 1637, Fermat wrote in the margin of his copy of Bachet's 1621
-edition of Diophantus's \emph{Arithmetica}: (1)
-$a^n+b^n=c^n$ has no solutions in positive integers for $n>2$; and (2) he
-possessed a proof that would not fit in that margin. Andrew Wiles proved
-the first claim in 1994, and Anthropic completed its Lean~4 formalization
-in 2026. We now take up the challenge posed by the second. We present Ix,
-an end-to-end zero-knowledge certification system for Lean~4. Ix combines
-Ixon (Ix Object Notation), an alpha-invariant, content-addressed, compact
-export format for Lean~4 programs; multi-STARK, a Plonky3-based
-multi-circuit STARK proving system; Aiur, a functional zkDSL targeting
-multi-STARK; and IxVM, an Aiur kernel circuit for typechecking Lean~4
-programs expressed in Ixon. Under stated cryptographic assumptions,
-composable certificates attest that programs are well-typed without requiring
-rechecking of their bodies or dependency trees. We certify the typechecking of Mathlib in ~35 minutes for under \$10 on an AWS `g7e.24xlarge` machine with 4 Nvidia Blackwell 6000 GPUs. The Ix proving pipeline terminates in a recursively aggregated 260-byte Groth16 proof, which is smaller than an ASCII encoding of Fermat's marginal note; in this sense, the proof does fit in the margin. \footnote{Note that in practice we use a slightly larger 868-byte PLONK final SNARK to avoid the need for a circuit-specific trusted setup, described further in Section X.Y (Terminal Certificate)}.
+  Circa 1637, Fermat wrote in the margin of his copy of Bachet's 1621
+  edition of Diophantus's \emph{Arithmetica}: (1)
+  $a^n+b^n=c^n$ has no solutions in positive integers for $n>2$; and (2) he
+  possessed a proof that would not fit in that margin. Andrew Wiles proved
+  the first claim in 1994, and Anthropic completed its Lean~4 formalization
+  in 2026. We now take up the challenge posed by the second. We present Ix,
+  an end-to-end zero-knowledge certification system for Lean~4. Ix combines
+  Ixon (Ix Object Notation), an alpha-invariant, content-addressed, compact
+  export format for Lean~4 programs; multi-STARK, a Plonky3-based
+  multi-circuit STARK proving system; Aiur, a functional zkDSL targeting
+  multi-STARK; and IxVM, an Aiur kernel circuit for typechecking Lean~4
+  programs expressed in Ixon. Under stated cryptographic assumptions,
+  composable certificates attest that programs are well-typed without requiring
+  rechecking of their bodies or dependency trees. We certify the
+  typechecking of Mathlib in ~35 minutes for under \$10 on an AWS
+  `g7e.24xlarge` machine with 4 Nvidia Blackwell 6000 GPUs. The Ix
+  proving pipeline terminates in a recursively aggregated 260-byte
+  Groth16 proof, which is smaller than an ASCII encoding of Fermat's
+  marginal note; in this sense, the proof does fit in the margin.
+  \footnote{Note that in practice we use a slightly larger 868-byte
+    PLONK final SNARK to avoid the need for a circuit-specific trusted
+  setup, described further in Section X.Y (Terminal Certificate)}.
 \end{abstract}
 
 \draftnote{The abstract's technical claims are provisional. Before
-release, validate and update the precise Mathlib, FLT, and library scope;
-wall time, compute cost, and machine configuration; the Groth16 path and
-the alternative path through Flock to KZG-FFLONK, including certificate
-sizes and setup assumptions; the transcription and ASCII encoding of
-Fermat's marginal note; verification latency;
-and the end-to-end zero-knowledge claim, including trace blinding in the
-multi-STARK layer; and validate certificate reuse against pinned, released
+  release, validate and update the precise Mathlib, FLT, and library scope;
+  wall time, compute cost, and machine configuration; the Groth16 path and
+  the alternative path through Flock to KZG-FFLONK, including certificate
+  sizes and setup assumptions; the transcription and ASCII encoding of
+  Fermat's marginal note; verification latency;
+  and the end-to-end zero-knowledge claim, including trace blinding in the
+  multi-STARK layer; and validate certificate reuse against pinned, released
 artifacts.}
 
 \section{Introduction}
@@ -74,11 +84,11 @@ This is famously illustrated by Fermat's Last Theorem, a deceptively simple
 theorem, whose statement requires only elementary arithmetic:
 
 \begin{samepage}
-For every integer $n>2$, the equation
-\[
-  a^n+b^n=c^n
-\]
-has no solutions in positive integers $a,b,c$.
+  For every integer $n>2$, the equation
+  \[
+    a^n+b^n=c^n
+  \]
+  has no solutions in positive integers $a,b,c$.
 \end{samepage}
 
 This claim was recorded around 1637 by the mathematician Pierre de Fermat,
@@ -86,14 +96,17 @@ as a handwritten note in the margin of his copy of Bachet's 1621 edition of
 Diophantus's \emph{Arithmetica}:
 
 \begin{quote}
-It is impossible to separate a cube into two cubes, or a fourth power into two
-fourth powers, or in general, any power higher than the second, into two like
-powers. I have discovered a truly marvelous proof of this, which this margin is
-too narrow to contain.\footnote{Latin text: \emph{Cubum autem in duos cubos,
-aut quadratoquadratum in duos quadratoquadratos \& generaliter nullam in
-infinitum ultra quadratum potestatem in duas eiusdem nominis fas est dividere
-cuius rei demonstrationem mirabilem sane detexi. Hanc marginis exiguitas non
-caperet.}~\cite{diophantus1670arithmetica}}
+  It is impossible to separate a cube into two cubes, or a fourth power into two
+  fourth powers, or in general, any power higher than the second, into two like
+  powers. I have discovered a truly marvelous proof of this, which
+  this margin is
+  too narrow to contain.\footnote{Latin text: \emph{Cubum autem in duos cubos,
+      aut quadratoquadratum in duos quadratoquadratos \& generaliter nullam in
+      infinitum ultra quadratum potestatem in duas eiusdem nominis
+      fas est dividere
+      cuius rei demonstrationem mirabilem sane detexi. Hanc marginis
+      exiguitas non
+  caperet.}~\cite{diophantus1670arithmetica}}
 \end{quote}
 
 Fermat's claimed ``marvelous proof'' is lost to history. He therefore left two
@@ -118,7 +131,8 @@ mathematics~\cite{rocqHistory}. An elegant theoretical basis for this approach
 is the Curry--Howard correspondence: propositions can be represented as types,
 and proofs as terms inhabiting those types~\cite{wadler2015propositions}. Rocq
 and its intellectual descendants, including Lean, express this through variants
-of the Calculus of Inductive Constructions~\cite[Section~1.3.2]{ullrich2023frontend}.
+of the Calculus of Inductive
+Constructions~\cite[Section~1.3.2]{ullrich2023frontend}.
 
 By porting a mathematical proof to a suitable computer programming language,
 verifying the correctness of that proof can be done by typechecking the
@@ -149,14 +163,16 @@ rates~\cite{zhang2026leanmarathon}. At a larger scale, Gloeckle et~al.\ report
 formalizing 340 definitions and theorems from a graduate algebraic-combinatorics
 textbook in Lean in one week, at an estimated inference cost of \$100,000
 assuming prompt caching~\cite{gloeckle2026textbook}.\footnote{These figures
-describe subscription or inference costs, not complete project budgets including
+  describe subscription or inference costs, not complete project
+  budgets including
 human setup and review.} These examples indicate that AI can substantially lower
 the time and financial barriers to producing formal mathematics.
 
 Fermat's Last Theorem provides a striking example. In 2024, Kevin Buzzard
 received a nearly \pounds1 million grant from the Engineering and Physical
 Sciences Research Council for a five-year project to formalize mathematics
-underlying a proof of the theorem in Lean~4~\cite{ukri2024formalisingfermat,imperialflt}.
+underlying a proof of the theorem in
+Lean~4~\cite{ukri2024formalisingfermat,imperialflt}.
 In 2026, Anthropic completed its Lean~4 formalization, with Claude agents
 working largely autonomously over 11 days~\cite{anthropic2026flt}.
 This effort built on Mathlib and adapted work from Buzzard's Imperial College
@@ -170,7 +186,7 @@ code~\cite{anthropic2026flt}; its authors report a from-scratch build taking
 An independent check of the exported environment using their patched nanoda
 kernel took approximately 30 minutes with 16 threads and 40~GB of
 memory~\cite{anthropic2026fltrepo}.\footnote{Producing the 37.8-GB export took
-about an hour and 90~GB of memory. Separately, Lean's comparator kernel replay
+  about an hour and 90~GB of memory. Separately, Lean's comparator kernel replay
 took 14 hours 46 minutes and peaked at 230~GB~\cite{anthropic2026fltrepo}.}
 Checking an existing export avoids rebuilding the development, but still repeats
 the typechecking computation for each independent consumer.
@@ -231,7 +247,8 @@ ZisK, offer another route: compile a Lean-compatible checker to a RISC-V binary
 and certify its successful execution~\cite{sp1Overview,zisk}. This approach
 reuses conventional language toolchains; facilities such as SP1's cryptographic
 precompiles and proof aggregation also provide opportunities for specialization
-and composition~\cite{sp1Precompiles,sp1Aggregation}. Our implementation includes
+and composition~\cite{sp1Precompiles,sp1Aggregation}. Our
+implementation includes
 SP1 and ZisK backends that run the Ix Rust kernel on Ixon input, so the Ixon
 representation is not tied to our specialized proving backend.
 
@@ -246,8 +263,9 @@ the alternative backends. We begin with Ixon, the export format used to identify
 the declarations and dependencies being certified.
 
 \draftnote{For the comparison, pin zkPi's library snapshots and all prover
-revisions. Match checked dependency closures, admitted axioms, security targets,
-hardware, and final certificate formats; distinguish VM execution from proof
+  revisions. Match checked dependency closures, admitted axioms,
+  security targets,
+  hardware, and final certificate formats; distinguish VM execution from proof
 generation and report failures.}
 
 % Credit proof-carrying code, verified Lean checkers, dedicated proving
@@ -302,7 +320,8 @@ with their constructors.
 Expression nodes use small table indices instead of repeating full hashes,
 universe expressions, or shared subterms. For example,
 $\operatorname{Ref}(i,[u_1,\ldots,u_k])$ denotes the declaration at $R[i]$
-instantiated with universes $U[u_1],\ldots,U[u_k]$. Consequently, an expression's
+instantiated with universes $U[u_1],\ldots,U[u_k]$. Consequently, an
+expression's
 bytes alone do not identify its meaning: its tables must also be bound. Hashing
 the complete constant binds those tables, including the addresses of its
 dependencies and literal-data blobs. Under collision resistance, replacing
@@ -643,10 +662,10 @@ connect the proved circuit relations to the consumer contract, while
 aggregation and terminal compression are treated in Section~\ref{sec:reuse}.
 
 \draftnote{Validate the final parameter profile, lookup multiplicity bounds,
-and correspondence between compiler output and constraints against the
-evaluated revision. The pinned multi-STARK backend commits unblinded traces;
-specify and validate the complete witness-hiding construction before asserting
-end-to-end zero knowledge. Tie performance explanations to the ablations in
+  and correspondence between compiler output and constraints against the
+  evaluated revision. The pinned multi-STARK backend commits unblinded traces;
+  specify and validate the complete witness-hiding construction before asserting
+  end-to-end zero knowledge. Tie performance explanations to the ablations in
 Section~\ref{sec:evaluation}.}
 
 \section{Aggregation, Wrapping, and Reuse}
@@ -658,19 +677,20 @@ Distinguish the logical dependency graph from the recursive proof tree.}
 
 \subsection{Recursive aggregation}
 \draftnote{State the composition and membership rules, allowed verifier
-keys and entrypoints, closure conditions, and exclusion of circular
+  keys and entrypoints, closure conditions, and exclusion of circular
 justification. Distinguish discharging dependencies from accepting axioms.}
 
 \subsection{Terminal certificate}
 \draftnote{Describe the construction actually released, including the
-Groth16 path and the alternative path through Flock to KZG-FFLONK, public-input
-preservation, and their respective setup assumptions. Report intermediate
+  Groth16 path and the alternative path through Flock to KZG-FFLONK,
+  public-input
+  preservation, and their respective setup assumptions. Report intermediate
 and final artifacts separately.}
 
 \subsection{Productive reuse}
 \draftnote{Work through $A\vdash T$ and $A,T\vdash U$ composing to
-$A\vdash U$. Specify the frontend mechanism, retained interfaces and
-definitions, and avoided proof bodies. Explain how obligations are
+  $A\vdash U$. Specify the frontend mechanism, retained interfaces and
+  definitions, and avoided proof bodies. Explain how obligations are
 discharged rather than left as new trusted axioms.}
 
 \section{Security and Implementation Assurance}
@@ -678,21 +698,21 @@ discharged rather than left as new trusted axioms.}
 
 \subsection{End-to-end assurance}
 \draftnote{State the theorem, premises, and principal argument connecting
-final verification to the intended formal statement. Distinguish soundness,
-knowledge soundness for the specified witness, zero knowledge, and
+  final verification to the intended formal statement. Distinguish soundness,
+  knowledge soundness for the specified witness, zero knowledge, and
 non-interactivity under the actual recursive construction.}
 
 \subsection{Zero knowledge and public information}
 \draftnote{Specify permitted leakage and its simulation or hiding
-argument. Account for commitments, traces, recursion, and wrapping.
+  argument. Account for commitments, traces, recursion, and wrapping.
 Distinguish deterministic content addressing from hiding commitments.}
 
 \subsection{Implemented trust boundary}
 \draftnote{Add the assurance table, identifying mechanized results,
-tested correspondence, and assumptions for each boundary. Pin the audited
-revision, admitted dependencies, setup material, and key derivation.
-Specify the authenticated statement-binding and axiom-accounting evidence
-required by Section~\ref{sec:contract}, and which acceptance obligations the
+  tested correspondence, and assumptions for each boundary. Pin the audited
+  revision, admitted dependencies, setup material, and key derivation.
+  Specify the authenticated statement-binding and axiom-accounting evidence
+  required by Section~\ref{sec:contract}, and which acceptance obligations the
 released verifier discharges.}
 
 \section{Evaluation}
@@ -700,46 +720,46 @@ released verifier discharges.}
 
 \subsection{Coverage and production cost}
 \draftnote{Report pinned FLT and Mathlib scope, counts, roots, policies,
-exclusions, failures, and stage costs. Include hardware, parallelism,
+  exclusions, failures, and stage costs. Include hardware, parallelism,
 wall time, aggregate compute, memory, and the pricing basis.}
 
 \draftnote{Before release, pin the FLT artifact revision and benchmark hardware,
-and reproduce native build, export, and kernel-replay costs for the evaluation.
-The introduction's figures are Anthropic's reported measurements, not our own.
-Distinguish constructing the Lean proof, producing its certificate, and
-independently verifying the certificate. Retain credit for the formalization's
+  and reproduce native build, export, and kernel-replay costs for the
+  evaluation.
+  The introduction's figures are Anthropic's reported measurements, not our own.
+  Distinguish constructing the Lean proof, producing its certificate, and
+  independently verifying the certificate. Retain credit for the formalization's
 Mathlib foundation and its reuse of the Imperial College London FLT project.}
 
 \subsection{Independent verification}
 \draftnote{Measure complete query packages and cold versus warm client
-costs. Separate reusable parameters from per-query statement, certificate,
-and membership data. Use native checking as the appropriate consumer
+  costs. Separate reusable parameters from per-query statement, certificate,
+  and membership data. Use native checking as the appropriate consumer
 baseline, not as a cryptographic-prover speedup denominator.}
 
 \subsection{Comparison with prior systems}
 \draftnote{Reproduce matched zkPi workloads and available Ix kernel
-backends. Compare relations, coverage, parameters, assumptions, costs,
+  backends. Compare relations, coverage, parameters, assumptions, costs,
 and failures. Keep whole-corpus results distinct from per-theorem results.}
 
 \subsection{Ablations}
 \draftnote{Isolate representation and deduplication, the Aiur execution
-and proving path, and sharding/aggregation choices. State any reduced
+  and proving path, and sharding/aggregation choices. State any reduced
 workload scope used to keep comparisons tractable.}
 
 \subsection{Reuse for a new theorem}
 \draftnote{Certify and independently verify a new result using a prior
-certificate. Measure retrieval, verification, and new proving work against
-recertification from scratch. Record eliminated proof-body reads and
+  certificate. Measure retrieval, verification, and new proving work against
+  recertification from scratch. Record eliminated proof-body reads and
 checks, retained definitions, and invalidation on changed dependencies.}
 
 \section{Limitations and Conclusion}
 \label{sec:conclusion}
 
 \draftnote{State material limits in supported versions, formalization,
-setup, proving resources, and reuse. Close with the measured advance and
-its consequence for further certified work. The margin claim must match
+  setup, proving resources, and reuse. Close with the measured advance and
+  its consequence for further certified work. The margin claim must match
 the actual artifact-size accounting.}
-
 
 % The 12-page limit ends here. latexmk resolves this label in paper.aux.
 \label{page:main-end}
@@ -788,15 +808,15 @@ and checker configuration.
 The three encodings divide an eight-bit header as follows, with the most
 significant bit first. The number following each field is its width in bits.
 \begin{center}
-\begin{tabular}{@{}llll@{}}
-\toprule
-Encoding & Header & Inline scalar & Tag values \\
-\midrule
-\texttt{Tag4} & $[t:4][L:1][s:3]$ & $0$--$7$ & $0$--$15$ \\
-\texttt{Tag2} & $[t:2][L:1][s:5]$ & $0$--$31$ & $0$--$3$ \\
-\texttt{Tag0} & $[L:1][s:7]$ & $0$--$127$ & None \\
-\bottomrule
-\end{tabular}
+  \begin{tabular}{@{}llll@{}}
+    \toprule
+    Encoding & Header & Inline scalar & Tag values \\
+    \midrule
+    \texttt{Tag4} & $[t:4][L:1][s:3]$ & $0$--$7$ & $0$--$15$ \\
+    \texttt{Tag2} & $[t:2][L:1][s:5]$ & $0$--$31$ & $0$--$3$ \\
+    \texttt{Tag0} & $[L:1][s:7]$ & $0$--$127$ & None \\
+    \bottomrule
+  \end{tabular}
 \end{center}
 For an inline scalar $n$, the writer sets $L=0$ and $s=n$. Otherwise, let
 $b=\lceil\log_{256}(n+1)\rceil$ be the minimum number of bytes required
@@ -828,17 +848,17 @@ otherwise takes the maximum. Lean's proposition universe is
 $\operatorname{Sort}(0)=\operatorname{Prop}$; \texttt{Type} is
 $\operatorname{Sort}(\operatorname{succ}(0))$.
 \begin{center}
-\begin{tabular}{@{}lll@{}}
-\toprule
-\texttt{Tag2} & Meaning & Following bytes \\
-\midrule
-$T_2(0,0)$ & Zero & None \\
-$T_2(0,n)$, $n>0$ & $n$ successors & Base universe \\
-$T_2(1,0)$ & Maximum & Two universes \\
-$T_2(2,0)$ & Impredicative maximum & Two universes \\
-$T_2(3,i)$ & Universe variable $i$ & None \\
-\bottomrule
-\end{tabular}
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+    \texttt{Tag2} & Meaning & Following bytes \\
+    \midrule
+    $T_2(0,0)$ & Zero & None \\
+    $T_2(0,n)$, $n>0$ & $n$ successors & Base universe \\
+    $T_2(1,0)$ & Maximum & Two universes \\
+    $T_2(2,0)$ & Impredicative maximum & Two universes \\
+    $T_2(3,i)$ & Universe variable $i$ & None \\
+    \bottomrule
+  \end{tabular}
 \end{center}
 Successor runs include their base: three successors of zero occupy
 \mbox{\texttt{03 00}}, not just \texttt{03}. The structural encoding of
@@ -853,23 +873,32 @@ constant's address table, $U$ its universe table, and $S$ its sharing table.
 An indicated list of $n$ items has no additional count prefix.
 \begingroup\small
 \begin{longtable}{@{}L{0.45in}L{1.55in}L{3.6in}@{}}
-\toprule
-Tag & Scalar $n$ / constructor & Following fields and interpretation \\
-\midrule
-\endhead
-\texttt{0} & Universe index / Sort & None; universe $U[n]$. \\
-\texttt{1} & Variable index / Var & None; de Bruijn index, zero for the innermost binder. \\
-\texttt{2} & Universe arity / Ref & $N(i)$ then $n$ universe indices; reference $R[i]$ instantiated from $U$. \\
-\texttt{3} & Universe arity / Rec & $N(i)$ then $n$ universe indices; entry $i$ in the mutual context, not in $R$. \\
-\texttt{4} & Field index / Prj & $N(i)$ then $E$; project field $n$ from $E$, using structure-type address $R[i]$. \\
-\texttt{5} & Blob index / Str & None; $R[n]$ identifies UTF-8 string bytes. \\
-\texttt{6} & Blob index / Nat & None; $R[n]$ identifies natural-number bytes. \\
-\texttt{7} & Run length / App & Function $E$, then $n$ argument expressions, in application order. \\
-\texttt{8} & Binder count / Lam & $n$ pairs of mode byte and domain $E$, then the body $E$. \\
-\texttt{9} & Binder count / All & $n$ pairs of mode byte and domain $E$, then the codomain $E$. \\
-\texttt{A} & Dependency flag / Let & Type $E$, value $E$, body $E$; scalar zero for dependent, one for nondependent. \\
-\texttt{B} & Sharing index / Share & None; expression $S[n]$. \\
-\bottomrule
+  \toprule
+  Tag & Scalar $n$ / constructor & Following fields and interpretation \\
+  \midrule
+  \endhead
+  \texttt{0} & Universe index / Sort & None; universe $U[n]$. \\
+  \texttt{1} & Variable index / Var & None; de Bruijn index, zero for
+  the innermost binder. \\
+  \texttt{2} & Universe arity / Ref & $N(i)$ then $n$ universe
+  indices; reference $R[i]$ instantiated from $U$. \\
+  \texttt{3} & Universe arity / Rec & $N(i)$ then $n$ universe
+  indices; entry $i$ in the mutual context, not in $R$. \\
+  \texttt{4} & Field index / Prj & $N(i)$ then $E$; project field $n$
+  from $E$, using structure-type address $R[i]$. \\
+  \texttt{5} & Blob index / Str & None; $R[n]$ identifies UTF-8 string bytes. \\
+  \texttt{6} & Blob index / Nat & None; $R[n]$ identifies
+  natural-number bytes. \\
+  \texttt{7} & Run length / App & Function $E$, then $n$ argument
+  expressions, in application order. \\
+  \texttt{8} & Binder count / Lam & $n$ pairs of mode byte and domain
+  $E$, then the body $E$. \\
+  \texttt{9} & Binder count / All & $n$ pairs of mode byte and domain
+  $E$, then the codomain $E$. \\
+  \texttt{A} & Dependency flag / Let & Type $E$, value $E$, body $E$;
+  scalar zero for dependent, one for nondependent. \\
+  \texttt{B} & Sharing index / Share & None; expression $S[n]$. \\
+  \bottomrule
 \end{longtable}
 \endgroup
 
@@ -913,19 +942,27 @@ constant, including all members of a mutual block.
 
 \begingroup\small
 \begin{longtable}{@{}L{0.5in}L{1.1in}L{4in}@{}}
-\toprule
-Byte & Variant & Payload, in wire order \\
-\midrule
-\endhead
-\texttt{D0} & Definition & Packed kind/safety byte; universe-parameter count; type $E$; value $E$. Includes definitions, opaques, and theorems. \\
-\texttt{D1} & Recursor & Packed flags byte; universe, parameter, index, motive, and minor-premise counts; type $E$; vector of rules. \\
-\texttt{D2} & Axiom & Unsafe Boolean; universe-parameter count; type $E$. No value field. \\
-\texttt{D3} & Quotient & Quotient-kind byte; universe-parameter count; type $E$. \\
-\texttt{D4} & Constructor projection & Mutual-member index; constructor index; block address $A$. \\
-\texttt{D5} & Recursor projection & Mutual-member index; block address $A$. \\
-\texttt{D6} & Inductive projection & Mutual-member index; block address $A$. \\
-\texttt{D7} & Definition projection & Mutual-member index; block address $A$. \\
-\bottomrule
+  \toprule
+  Byte & Variant & Payload, in wire order \\
+  \midrule
+  \endhead
+  \texttt{D0} & Definition & Packed kind/safety byte;
+  universe-parameter count; type $E$; value $E$. Includes
+  definitions, opaques, and theorems. \\
+  \texttt{D1} & Recursor & Packed flags byte; universe, parameter,
+  index, motive, and minor-premise counts; type $E$; vector of rules. \\
+  \texttt{D2} & Axiom & Unsafe Boolean; universe-parameter count;
+  type $E$. No value field. \\
+  \texttt{D3} & Quotient & Quotient-kind byte; universe-parameter
+  count; type $E$. \\
+  \texttt{D4} & Constructor projection & Mutual-member index;
+  constructor index; block address $A$. \\
+  \texttt{D5} & Recursor projection & Mutual-member index; block address $A$. \\
+  \texttt{D6} & Inductive projection & Mutual-member index; block
+  address $A$. \\
+  \texttt{D7} & Definition projection & Mutual-member index; block
+  address $A$. \\
+  \bottomrule
 \end{longtable}
 \endgroup
 Every count and index in this table is \texttt{Tag0}. Booleans are single
@@ -1042,17 +1079,20 @@ their byte lengths are shown below. Write $o$ for the encoded length of
 the optional assumption root: one byte when absent, 33 when present.
 \begingroup\small
 \begin{longtable}{@{}L{0.7in}L{1in}L{2.8in}L{0.7in}@{}}
-\toprule
-Tag bytes & Claim & Payload, in order & Bytes \\
-\midrule
-\endhead
-\texttt{E3} & Eval & Input address, output address, optional assumptions & $65+o$ \\
-\texttt{E4} & Check & Constant address, optional assumptions & $33+o$ \\
-\texttt{E5} & CheckEnv & Constant-set root, optional assumptions & $33+o$ \\
-\texttt{E6} & Reveal & Commitment address, selective-field record $F$ & $33+|F|$ \\
-\texttt{E7} & Contains & Tree root, constant address & $65$ \\
-\texttt{E8 08} & Catalog & Member-set root, content-set root, optional assumptions & $66+o$ \\
-\bottomrule
+  \toprule
+  Tag bytes & Claim & Payload, in order & Bytes \\
+  \midrule
+  \endhead
+  \texttt{E3} & Eval & Input address, output address, optional
+  assumptions & $65+o$ \\
+  \texttt{E4} & Check & Constant address, optional assumptions & $33+o$ \\
+  \texttt{E5} & CheckEnv & Constant-set root, optional assumptions & $33+o$ \\
+  \texttt{E6} & Reveal & Commitment address, selective-field record
+  $F$ & $33+|F|$ \\
+  \texttt{E7} & Contains & Tree root, constant address & $65$ \\
+  \texttt{E8 08} & Catalog & Member-set root, content-set root,
+  optional assumptions & $66+o$ \\
+  \bottomrule
 \end{longtable}
 \endgroup
 The catalog's two-byte tag is $T_4(\mathtt{E},8)$, not a new fixed-width
@@ -1121,18 +1161,20 @@ from mask bit 0 upward. Counts and indices use \texttt{Tag0}; flags and
 enumerations use single bytes; expression fields use 32-byte hashes.
 \begingroup\small
 \begin{longtable}{@{}L{0.5in}L{1.1in}L{4in}@{}}
-\toprule
-Variant & Record & Mask fields, least-significant first \\
-\midrule
-\endhead
-0 & Definition & kind, safety, universe count, type hash, value hash \\
-1 & Recursor & K-like flag, unsafe, universe count, parameters, indices, motives, minors, type hash, rules \\
-2 & Axiom & unsafe, universe count, type hash \\
-3 & Quotient & kind, universe count, type hash \\
-4 & Constructor projection & member index, constructor index, block address \\
-5--7 & Other projections & member index, block address (recursor, inductive, definition, respectively) \\
-8 & Mutual block & components \\
-\bottomrule
+  \toprule
+  Variant & Record & Mask fields, least-significant first \\
+  \midrule
+  \endhead
+  0 & Definition & kind, safety, universe count, type hash, value hash \\
+  1 & Recursor & K-like flag, unsafe, universe count, parameters,
+  indices, motives, minors, type hash, rules \\
+  2 & Axiom & unsafe, universe count, type hash \\
+  3 & Quotient & kind, universe count, type hash \\
+  4 & Constructor projection & member index, constructor index, block address \\
+  5--7 & Other projections & member index, block address (recursor,
+  inductive, definition, respectively) \\
+  8 & Mutual block & components \\
+  \bottomrule
 \end{longtable}
 \endgroup
 The mutual-block components field pairs member indices with
@@ -1322,20 +1364,23 @@ index/count is \texttt{Tag0}. Node tags are ordinary single bytes,
 listed in decimal in the following table.
 \begingroup\small
 \begin{longtable}{@{}L{0.4in}L{1.05in}L{4.15in}@{}}
-\toprule
-Tag & Node & Following fields \\
-\midrule
-\endhead
-0 & Leaf & None \\
-1 & App & function-child, argument-child \\
-2--5 & Binder & name, type-child, body-child; tags select default, implicit, strict-implicit, instance-implicit \\
-6 & LetBinder & name, type-child, value-child, body-child \\
-7 & Ref & name \\
-8 & Prj & structure-name, child \\
-9 & Mdata & vector of key/value maps, child \\
-10 & CallSite & name, source-entry vector, canonical-metadata-index vector, optional original-head pair \\
-11 & EtaCallSite & synthesized-binder count, name, source-entry vector, canonical-metadata-index vector, wrapper-metadata index \\
-\bottomrule
+  \toprule
+  Tag & Node & Following fields \\
+  \midrule
+  \endhead
+  0 & Leaf & None \\
+  1 & App & function-child, argument-child \\
+  2--5 & Binder & name, type-child, body-child; tags select default,
+  implicit, strict-implicit, instance-implicit \\
+  6 & LetBinder & name, type-child, value-child, body-child \\
+  7 & Ref & name \\
+  8 & Prj & structure-name, child \\
+  9 & Mdata & vector of key/value maps, child \\
+  10 & CallSite & name, source-entry vector, canonical-metadata-index
+  vector, optional original-head pair \\
+  11 & EtaCallSite & synthesized-binder count, name, source-entry
+  vector, canonical-metadata-index vector, wrapper-metadata index \\
+  \bottomrule
 \end{longtable}
 \endgroup
 A call-site source entry is \texttt{00 canon-index:N meta-index:N} for a
@@ -1475,12 +1520,12 @@ theorem propId (P : Prop) (h : P) : P := h
 An unshared Ixon representation has no references, no universe parameters,
 and universe table $U=[0]$. The type and body are
 \[
-\begin{aligned}
- T &= \operatorname{All}(\operatorname{Sort}(0),
-          \operatorname{All}(\operatorname{Var}(0),\operatorname{Var}(1))),\\
- p &= \operatorname{Lam}(\operatorname{Sort}(0),
-          \operatorname{Lam}(\operatorname{Var}(0),\operatorname{Var}(0))),
-\end{aligned}
+  \begin{aligned}
+    T &= \operatorname{All}(\operatorname{Sort}(0),
+    \operatorname{All}(\operatorname{Var}(0),\operatorname{Var}(1))),\\
+    p &= \operatorname{Lam}(\operatorname{Sort}(0),
+    \operatorname{Lam}(\operatorname{Var}(0),\operatorname{Var}(0))),
+  \end{aligned}
 \]
 with ordinary Lean binder modes. In the inner domain, index zero denotes
 $P$; in the final codomain, index one denotes $P$ under the additional
@@ -1564,25 +1609,25 @@ nonminimal scalar encodings, reserved bits and masks, invalid indices,
 malformed trees, and agreement between Lean, Rust, and circuit readers.
 
 \draftnote{This appendix is pinned to a development snapshot. Before release,
-regenerate its vectors against the evaluated revision; settle the accepted
-decoder language and version migration rules; validate normalization and
-source-reconstruction transformations; and document the statement-binding
-procedure for selective revelation. Align the supported claim variants and
-aggregation rules with the released verifier, and keep proof-payload sizes
+  regenerate its vectors against the evaluated revision; settle the accepted
+  decoder language and version migration rules; validate normalization and
+  source-reconstruction transformations; and document the statement-binding
+  procedure for selective revelation. Align the supported claim variants and
+  aggregation rules with the released verifier, and keep proof-payload sizes
 distinct from complete verification packages.}
 
 \section{Compilation and Kernel Correctness}
 \label{app:correctness}
 \draftnote{Give precise invariance, preservation, and round-trip
-statements; detailed arguments; and links to pinned mechanized theorems.
-Expand Section~\ref{sec:ixon-compilation} with the dependency/SCC pipeline,
-universe normalization, canonical mutual-member ordering and identification,
-auxiliary regeneration, and call-site adaptation, including partial
-applications. Specify the supported source equivalence and the interpretation
-of compiled statements and dependencies. Distinguish codec and reconstruction
-results from typing preservation and source correspondence; identify
-assumptions and unfinished correspondence proofs explicitly. As the
-formalization expands, update both this inventory and the main-text summary
+  statements; detailed arguments; and links to pinned mechanized theorems.
+  Expand Section~\ref{sec:ixon-compilation} with the dependency/SCC pipeline,
+  universe normalization, canonical mutual-member ordering and identification,
+  auxiliary regeneration, and call-site adaptation, including partial
+  applications. Specify the supported source equivalence and the interpretation
+  of compiled statements and dependencies. Distinguish codec and reconstruction
+  results from typing preservation and source correspondence; identify
+  assumptions and unfinished correspondence proofs explicitly. As the
+  formalization expands, update both this inventory and the main-text summary
 against the revision evaluated for publication.}
 
 \section{Aiur Semantics and Constraints}
@@ -1599,40 +1644,40 @@ The parameter names below are the Lean interface fields in
 \texttt{GoldilocksBlake3Config}.
 
 \begin{center}
-\begin{tabular}{@{}lll@{}}
-\toprule
-Parameter & Value & Interpretation \\
-\midrule
-\texttt{logBlowup} & 2 & Fourfold low-degree extension \\
-\texttt{capHeight} & 0 & One Merkle root per cap \\
-\texttt{logFinalPolyLen} & 0 & Final FRI polynomial length one \\
-\texttt{maxLogArity} & 1 & Binary FRI folds \\
-\texttt{numQueries} & 100 & FRI query count \\
-\texttt{commitProofOfWorkBits} & 0 & No commitment-stage grinding \\
-\texttt{queryProofOfWorkBits} & 20 & Query-stage grinding \\
-\bottomrule
-\end{tabular}
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+    Parameter & Value & Interpretation \\
+    \midrule
+    \texttt{logBlowup} & 2 & Fourfold low-degree extension \\
+    \texttt{capHeight} & 0 & One Merkle root per cap \\
+    \texttt{logFinalPolyLen} & 0 & Final FRI polynomial length one \\
+    \texttt{maxLogArity} & 1 & Binary FRI folds \\
+    \texttt{numQueries} & 100 & FRI query count \\
+    \texttt{commitProofOfWorkBits} & 0 & No commitment-stage grinding \\
+    \texttt{queryProofOfWorkBits} & 20 & Query-stage grinding \\
+    \bottomrule
+  \end{tabular}
 \end{center}
 
 \draftnote{Expand the source/bytecode semantics, constraint generation,
-function-call and immutable-memory lookup relations, byte gadgets, native
-witness construction, and the treatment of unconstrained advice. State the
-conditions under which the circuit relation represents accepting execution,
-including recursive calls and multiplicities. Inventory mechanized results
-and remaining assumptions separately. Refresh the pinned profile for the
-evaluation and give the complete soundness and hiding arguments in
+  function-call and immutable-memory lookup relations, byte gadgets, native
+  witness construction, and the treatment of unconstrained advice. State the
+  conditions under which the circuit relation represents accepting execution,
+  including recursive calls and multiplicities. Inventory mechanized results
+  and remaining assumptions separately. Refresh the pinned profile for the
+  evaluation and give the complete soundness and hiding arguments in
 Section~\ref{sec:security} and Appendix~\ref{app:security}.}
 
 \section{Security Arguments}
 \label{app:security}
 \draftnote{Supply the full reductions and composition assumptions,
-parameter analysis, allowed leakage, and the terminal wrapper's guarantee.
+  parameter analysis, allowed leakage, and the terminal wrapper's guarantee.
 Tie statements to the construction identified in the main text.}
 
 \section{Extended Evaluation and Reproduction}
 \label{app:evaluation}
 \draftnote{Include expanded workload tables, failures, additional
-ablations, and reproduction commands. Link the versioned manifests,
+  ablations, and reproduction commands. Link the versioned manifests,
 raw results, certificates, and independent verifier artifact.}
 
 \end{document}

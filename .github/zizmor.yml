@@ -1,0 +1,6 @@
+rules:
+  unpinned-uses:
+    config:
+      policies:
+        "argumentcomputer/ci-workflows/*": ref-pin
+        "*": hash-pin

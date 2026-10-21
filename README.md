@@ -81,12 +81,13 @@ preprint and drafting format; all manuscript text remains in `paper.tex`.
 
 ## Continuous integration
 
-Pull requests and pushes to `main` run four checks:
+Pull requests and pushes to `main` run five checks:
 
 | Check | Action | Result |
 |---|---|---|
 | Links | [lycheeverse/lychee-action](https://github.com/lycheeverse/lychee-action) | Checks local Markdown links and URLs in Markdown, LaTeX, and BibTeX; publishes a link report |
 | Spelling | [crate-ci/typos](https://github.com/crate-ci/typos) | Reports known misspellings, with narrow exceptions in [.typos.toml](.typos.toml) for names and quoted Latin |
+| Workflow lint | [argumentcomputer/ci-workflows](https://github.com/argumentcomputer/ci-workflows/tree/main/.github/actions/lint-workflows) | Runs actionlint, shellcheck, pinact pin and version-comment verification, and zizmor |
 | Nix checks | [cachix/install-nix-action](https://github.com/cachix/install-nix-action) | Checks LaTeX and BibTeX formatting with `tex-fmt`, then verifies that `.#paper` builds using `flake.lock` |
 | LaTeX PDF | [xu-cheng/latex-action](https://github.com/xu-cheng/latex-action) | Builds `paper.tex` with `latexmk`, including Biber, and uploads the `paper-pdf` artifact |
 
@@ -102,9 +103,14 @@ Both workflows run only on pushes to `main` and pull requests. Link reports
 appear in the job summary and as artifacts retained for 14 days. Request timeouts,
 retries, and any documented URL exceptions live in [lychee.toml](lychee.toml).
 
-Actions are pinned to full commit hashes, with Dependabot proposing weekly
-updates grouped into one `actions` pull request. The workflows use read-only
-repository permissions and work on fork pull requests without additional secrets.
+Third-party actions are pinned to full commit hashes, with Dependabot proposing
+weekly updates grouped into one `actions` pull request. The shared organization
+workflow-lint action tracks `main`, with scoped exceptions in
+[.github/pinact.yaml](.github/pinact.yaml) and
+[.github/zizmor.yml](.github/zizmor.yml). Its pinact check uses `fix: false` and
+`verify: true`, so it reports invalid pins or version comments without editing
+or pushing files. The workflows use read-only repository permissions and work
+on fork pull requests without additional secrets.
 
 To run the checks locally:
 

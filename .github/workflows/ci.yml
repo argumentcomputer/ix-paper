@@ -13,6 +13,17 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  lints:
+    name: Lint workflows
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: argumentcomputer/ci-workflows/.github/actions/lint-workflows@main
+
   spelling:
     name: Spelling
     runs-on: ubuntu-24.04

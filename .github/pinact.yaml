@@ -1,0 +1,6 @@
+version: 3
+rules:
+  # Shared organization actions track main; third-party actions stay SHA-pinned.
+  - ignore: true
+    conditions:
+      - expr: ActionName matches "^argumentcomputer/ci-workflows/"

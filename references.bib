@@ -210,25 +210,6 @@
   url        = {https://arxiv.org/abs/2403.14064},
 }
 
-@article{ho2022aeneas,
-  author  = {Son Ho and Jonathan Protzenko},
-  title   = {Aeneas: Rust Verification by Functional Translation},
-  journal = {Proceedings of the ACM on Programming Languages},
-  volume  = {6},
-  number  = {ICFP},
-  year    = {2022},
-}
-
-@article{leroy2009compcert,
-  author  = {Xavier Leroy},
-  title   = {Formal Verification of a Realistic Compiler},
-  journal = {Communications of the ACM},
-  volume  = {52},
-  number  = {7},
-  pages   = {107--115},
-  year    = {2009},
-}
-
 @inproceedings{kumar2014cakeml,
   author    = {Ramana Kumar and Magnus O. Myreen and Michael Norrish and Scott Owens},
   title     = {{CakeML}: A Verified Implementation of {ML}},
@@ -295,10 +276,18 @@
   author  = {{Argument Computer Corporation}},
   title   = {{Ix}: Reference Implementation},
   year    = {2026},
-  version = {a527d950185f},
-  % Full source revision: a527d950185f242d01dbe45f246578fef121589a.
-  url     = {https://github.com/argumentcomputer/ix/tree/a527d950185f},
-  urldate = {2026-09-06},
+  version = {d2ee4c46c},
+  url     = {https://github.com/argumentcomputer/ix/tree/d2ee4c46c},
+  urldate = {2026-11-01},
+}
+
+@software{blake3lean,
+  author  = {{Argument Computer Corporation}},
+  title   = {{Blake3.lean}: Verified Pure {Lean~4} Implementation and Proofs of {BLAKE3}},
+  year    = {2026},
+  version = {b690e36},
+  url     = {https://github.com/argumentcomputer/Blake3.lean},
+  urldate = {2026-11-01},
 }
 
 @article{amin2023lurk,
@@ -367,17 +356,6 @@
   url       = {https://drops.dagstuhl.de/entities/document/10.4230/DagSemProc.06051.4},
 }
 
-@article{elias1975universal,
-  author  = {Peter Elias},
-  title   = {Universal Codeword Sets and Representations of the Integers},
-  journal = {IEEE Transactions on Information Theory},
-  volume  = {21},
-  number  = {2},
-  pages   = {194--203},
-  year    = {1975},
-  doi     = {10.1109/TIT.1975.1055349},
-}
-
 % ---- composition and proof-carrying computation ----
 
 @inproceedings{appel2001fpcc,
@@ -422,12 +400,17 @@
   url          = {https://eprint.iacr.org/2015/377},
 }
 
-@misc{kothapalli2021nova,
-  author       = {Abhiram Kothapalli and Srinath Setty and Ioanna Tzialla},
-  title        = {Nova: Recursive Zero-Knowledge Arguments from Folding Schemes},
-  howpublished = {Cryptology ePrint Archive, Paper 2021/370},
-  year         = {2021},
-  url          = {https://eprint.iacr.org/2021/370},
+@inproceedings{kothapalli2021nova,
+  author    = {Abhiram Kothapalli and Srinath Setty and Ioanna Tzialla},
+  title     = {Nova: Recursive Zero-Knowledge Arguments from Folding Schemes},
+  booktitle = {Advances in Cryptology --- CRYPTO 2022},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {13510},
+  pages     = {359--388},
+  publisher = {Springer},
+  year      = {2022},
+  doi       = {10.1007/978-3-031-15985-5_13},
+  url       = {https://eprint.iacr.org/2021/370},
 }
 
 @misc{kothapalli2022supernova,
@@ -442,13 +425,12 @@
 % ---- deployed proving and terminal-compression stack ----
 
 @software{multistark,
-  author = {{Argument Computer}},
-  title  = {multi-{STARK}: A Multi-Circuit {STARK} Proving System},
-  year   = {2026},
-  version = {a8aab731af8d},
-  % Full source revision: a8aab731af8d2a5e15f390cd2ef14af4fc42d7d3.
-  url    = {https://github.com/argumentcomputer/multi-stark/tree/a8aab731af8d},
-  urldate = {2026-09-08},
+  author  = {{Argument Computer Corporation}},
+  title   = {multi-{STARK}: A Multi-Circuit {STARK} Proving System},
+  year    = {2026},
+  version = {acfc370a2e74},
+  url     = {https://github.com/argumentcomputer/multi-stark/tree/acfc370a2e74},
+  urldate = {2026-11-01},
 }
 
 @misc{haboeck2022lookups,
@@ -457,22 +439,6 @@
   howpublished = {Cryptology ePrint Archive, Paper 2022/1530},
   year         = {2022},
   url          = {https://eprint.iacr.org/2022/1530},
-}
-
-@misc{buenz2026flock,
-  author       = {Benedikt B\"unz and Ron D. Rothblum and William Wang},
-  title        = {Flock: Fast Proving for Batch Boolean Computations},
-  howpublished = {Cryptology ePrint Archive, Paper 2026/1329},
-  year         = {2026},
-  url          = {https://eprint.iacr.org/2026/1329},
-}
-
-@misc{novakovic2025ligerito,
-  author       = {Andrija Novakovic and Guillermo Angeris},
-  title        = {Ligerito: A Small and Concretely Fast Polynomial Commitment Scheme},
-  howpublished = {Cryptology ePrint Archive, Paper 2025/1187},
-  year         = {2025},
-  url          = {https://eprint.iacr.org/2025/1187},
 }
 
 @inproceedings{kate2010commitments,
@@ -486,15 +452,6 @@
   year      = {2010},
   doi       = {10.1007/978-3-642-17373-8_11},
   url       = {https://www.iacr.org/archive/asiacrypt2010/6477178/6477178.pdf},
-}
-
-@misc{gabizon2021fflonk,
-  author       = {Ariel Gabizon and Zachary J. Williamson},
-  title        = {{fflonK}: A Fast-Fourier Inspired Verifier Efficient Version
-                  of {PlonK}},
-  howpublished = {Cryptology ePrint Archive, Paper 2021/1167},
-  year         = {2021},
-  url          = {https://eprint.iacr.org/2021/1167},
 }
 
 % ---- AI-assisted formalization: time, scale, and cost ----
@@ -596,4 +553,213 @@
   year      = {1670},
   doi       = {10.3931/e-rara-9423},
   url       = {https://www.e-rara.ch/zut/content/titleinfo/2790606},
+}
+
+@software{conleche2026,
+  author = {{Lean FRO and Contributors}},
+  title  = {{con-leche}: A Verified {Lean}~4 Kernel and Metatheory in {Lean}~4},
+  year   = {2026},
+  url    = {https://github.com/leanprover/con-leche},
+  note   = {Commit \texttt{ae0c0c4e4ce6}},
+}
+
+@software{conron2026,
+  author = {{Lean FRO and Contributors}},
+  title  = {{con-ron}: An {Aeneas}-Verified {Rust} Port of \texttt{con-leche}},
+  year   = {2026},
+  url    = {https://github.com/leanprover/con-ron},
+  note   = {Commit \texttt{cb54c9a4e5f6}},
+}
+
+@inproceedings{klein2009sel4,
+  author    = {Gerwin Klein and Kevin Elphinstone and Gernot Heiser and
+               June Andronick and David Cock and Philip Derrin and
+               Dhammika Elkaduwe and Kai Engelhardt and Rafal Kolanski and
+               Michael Norrish and Thomas Sewell and Harvey Tuch and
+               Simon Winwood},
+  title     = {{seL4}: Formal Verification of an {OS} Kernel},
+  booktitle = {Proceedings of the ACM SIGOPS 22nd Symposium on Operating
+               Systems Principles (SOSP)},
+  pages     = {207--220},
+  year      = {2009},
+  doi       = {10.1145/1629575.1629596},
+}
+
+@article{leroy2009formal,
+  author  = {Xavier Leroy},
+  title   = {Formal Verification of a Realistic Compiler},
+  journal = {Communications of the ACM},
+  volume  = {52},
+  number  = {7},
+  pages   = {107--115},
+  year    = {2009},
+  doi     = {10.1145/1538788.1538814},
+}
+
+@book{diophantus1621arithmetica,
+  author    = {Diophantus of Alexandria},
+  editor    = {Claude Gaspard Bachet de M{\'e}ziriac},
+  title     = {Diophanti Alexandrini Arithmeticorum Libri Sex, et de Numeris
+               Multangulis Liber Unus},
+  publisher = {S{\'e}bastien Cramoisy},
+  location  = {Paris},
+  year      = {1621},
+}
+
+@mastersthesis{carneiro2019type,
+  author = {Mario Carneiro},
+  title  = {The Type Theory of {Lean}},
+  school = {Carnegie Mellon University},
+  year   = {2019},
+  url    = {https://github.com/digama0/lean-type-theory/releases/download/v1.0/main.pdf},
+}
+
+@software{gnark,
+  author  = {Gautam Botrel and Thomas Piellard and Youssef El Housni and
+             Arya Tabaie and Gus Gutoski and Ivo Kubjas},
+  title   = {gnark: fast {zk-SNARK} library},
+  year    = {2023},
+  version = {262cf453c107},
+  url     = {https://github.com/Consensys/gnark},
+}
+
+@software{lean4export,
+  author  = {Gabriel Ebner and Sebastian Ullrich and {The Lean Prover Community}},
+  title   = {\texttt{lean4export}: Export {Lean~4} Declarations to a Text/NDJSON Format},
+  year    = {2023},
+  version = {3.1.0},
+  url     = {https://github.com/leanprover/lean4export},
+}
+
+@misc{schlesinger2026hashmath,
+  author       = {Samuel Schlesinger},
+  title        = {{HashMath}: A Content-Addressed Proof Assistant and Peer-to-Peer Verification Network},
+  year         = {2026},
+  howpublished = {\url{https://github.com/SamuelSchlesinger/HashMath}},
+  note         = {Whitepaper and Lean~4/Rust prototype},
+}
+
+@software{nanoda,
+  author = {Connor Bailey},
+  title  = {\texttt{nanoda\_lib}: An External Type Checker for {Lean~4} Written in {Rust}},
+  year   = {2024},
+  url    = {https://github.com/ammkrn/nanoda_lib},
+}
+
+@software{comparator,
+  author = {Scott Morrison and {The Lean Prover Community}},
+  title  = {\texttt{comparator}: Verify {Lean~4} Proof Submissions Against a Target Specification},
+  year   = {2024},
+  url    = {https://github.com/leanprover/comparator},
+}
+
+@inproceedings{carneiro2020mm0,
+  author    = {Mario Carneiro},
+  title     = {Metamath Zero: Designing a Theorem Prover Prover},
+  booktitle = {Intelligent Computer Mathematics (CICM 2020)},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {12236},
+  pages     = {71--88},
+  publisher = {Springer},
+  year      = {2020},
+  doi       = {10.1007/978-3-030-53518-6_5},
+}
+
+@misc{assaf2016dedukti,
+  author = {Ali Assaf and Guillaume Burel and Rapha{\"e}l Cauderlier and David Delahaye and Gilles Dowek and Catherine Dubois and Fr{\'e}d{\'e}ric Gilbert and Pierre Halmagrand and Olivier Hermant and Ronan Saillard},
+  title  = {Dedukti: a Logical Framework based on the $\lambda\Pi$-Calculus Modulo Theory},
+  year   = {2016},
+  url    = {https://deducteam.github.io/},
+}
+
+@inproceedings{luo2022unsat,
+  author    = {Luo, Ning and Antonopoulos, Timos and Harris, William R. and Piskac, Ruzica and Tromer, Eran and Wang, Xiao},
+  title     = {Proving {UNSAT} in Zero Knowledge},
+  booktitle = {Proceedings of the 2022 ACM SIGSAC Conference on Computer and Communications Security (CCS '22)},
+  pages     = {2203--2217},
+  publisher = {ACM},
+  year      = {2022},
+  doi       = {10.1145/3548606.3559373},
+}
+
+@inproceedings{luick2024zksmt,
+  author    = {Luick, Daniel and Kolesar, John C. and Antonopoulos, Timos and Harris, William R. and Parker, James and Piskac, Ruzica and Tromer, Eran and Wang, Xiao and Luo, Ning},
+  title     = {{ZKSMT}: A {VM} for Proving {SMT} Theorems in Zero Knowledge},
+  booktitle = {33rd USENIX Security Symposium (USENIX Security 24)},
+  pages     = {389--406},
+  publisher = {USENIX Association},
+  year      = {2024},
+  url       = {https://www.usenix.org/conference/usenixsecurity24/presentation/luick},
+}
+
+@article{sozeau2020metacoq,
+  author  = {Sozeau, Matthieu and Anand, Abhishek and Boulier, Simon and Cohen, Cyril and Forster, Yannick and Kunze, Fabian and Malecha, Gregory and Tabareau, Nicolas and Winterhalter, Th{\'e}o},
+  title   = {The {MetaCoq} Project},
+  journal = {Journal of Automated Reasoning},
+  volume  = {64},
+  number  = {5},
+  pages   = {947--999},
+  year    = {2020},
+  doi     = {10.1007/s10817-019-09540-0},
+}
+
+@inproceedings{anand2017certicoq,
+  author    = {Anand, Abhishek and Appel, Andrew W. and Morrisett, Greg and Paraskevopoulou, Zoe and Pollack, Randy and Belanger, Olivier Savary and Sozeau, Matthieu and Weaver, Matthew},
+  title     = {{CertiCoq}: A verified compiler for {Coq}},
+  booktitle = {CoqPL},
+  year      = {2017},
+}
+
+@inproceedings{ozdemir2022circ,
+  author    = {Ozdemir, Alex and Brown, Fraser and Boneh, Dan},
+  title     = {{CirC}: Compiler Infrastructure for Proof Systems, Software Verification, and More},
+  booktitle = {2022 IEEE Symposium on Security and Privacy (SP)},
+  pages     = {2248--2266},
+  publisher = {IEEE},
+  year      = {2022},
+  doi       = {10.1109/SP46214.2022.9833782},
+}
+
+@article{maziarz2021hashing,
+  author  = {Maziarz, Krzysztof and Ellis, Tom and Lawrence, Alan and Fitzgibbon, Andrew and Peyton Jones, Simon},
+  title   = {Hashing modulo alpha-equivalence},
+  journal = {Proceedings of the ACM on Programming Languages},
+  volume  = {5},
+  number  = {PLDI},
+  pages   = {1--24},
+  year    = {2021},
+  doi     = {10.1145/3453483.3454064},
+}
+
+@inproceedings{grassi2023poseidon2,
+  author    = {Lorenzo Grassi and Dmitry Khovratovich and Markus Schofnegger},
+  title     = {Poseidon2: A Faster Version of the Poseidon Hash Function},
+  booktitle = {Progress in Cryptology --- AFRICACRYPT 2023},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {14064},
+  pages     = {177--203},
+  publisher = {Springer},
+  year      = {2023},
+  doi       = {10.1007/978-3-031-37679-5_8},
+  url       = {https://eprint.iacr.org/2023/323},
+}
+
+@article{bariant2022algebraic,
+  author  = {Augustin Bariant and Cl{\'e}mence Bouvier and Ga{\"e}tan Leurent and L{\'e}o Perrin},
+  title   = {Algebraic Attacks against Some Arithmetization-Oriented Primitives},
+  journal = {IACR Transactions on Symmetric Cryptology},
+  volume  = {2022},
+  number  = {3},
+  pages   = {73--101},
+  year    = {2022},
+  doi     = {10.46586/tosc.v2022.i3.73-101},
+  url     = {https://eprint.iacr.org/2022/559},
+}
+
+@misc{merz2026skipping,
+  author       = {Simon-Philipp Merz and {\`A}lex Rodr{\'i}guez Garc{\'i}a},
+  title        = {Skipping Class: Algebraic Attacks Exploiting Weak Matrices and Operation Modes of {Poseidon2(b)}},
+  howpublished = {Cryptology ePrint Archive, Paper 2026/306},
+  year         = {2026},
+  url          = {https://eprint.iacr.org/2026/306},
 }

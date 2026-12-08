@@ -1,0 +1,161 @@
+% Figure 2: IxCC Multi-Target Produce-and-Recheck IR & Grounding Ladder
+% Modular TikZ/PGF fragment for \input{figures/fig2_ixcc_ir_ladder.tex}.
+% Preamble requirements:
+%   \usepackage{amsmath,amssymb,graphicx,xcolor,tikz}
+%   \usetikzlibrary{arrows.meta,positioning,fit,backgrounds,calc}
+{%
+\definecolor{linkblue}{RGB}{28,66,120}%
+\definecolor{draftblue}{RGB}{55,80,105}%
+\definecolor{boxbg}{RGB}{246,248,251}%
+\definecolor{boxborder}{RGB}{185,198,214}%
+\definecolor{ixBlueFill}{RGB}{237,243,252}%
+\definecolor{ixBlueEdge}{RGB}{45,92,154}%
+\definecolor{ixTealFill}{RGB}{234,246,245}%
+\definecolor{ixTealEdge}{RGB}{28,112,110}%
+\definecolor{ixAmberFill}{RGB}{253,246,234}%
+\definecolor{ixAmberEdge}{RGB}{164,104,30}%
+\definecolor{ixGreenFill}{RGB}{231,246,235}%
+\definecolor{ixGreenEdge}{RGB}{32,110,56}%
+\definecolor{ixGroupBg}{RGB}{249,250,252}%
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[
+  font=\footnotesize,
+  >=Stealth,
+  basebox/.style={
+    rectangle, rounded corners=2.5pt, draw=#1, line width=0.65pt,
+    align=center, inner xsep=4.5pt, inner ysep=4pt
+  },
+  ground/.style={
+    rectangle, rounded corners=2.5pt, draw=ixGreenEdge, fill=ixGreenFill,
+    line width=0.95pt, align=center, inner xsep=5.5pt, inner ysep=4.5pt
+  },
+  front/.style={basebox=ixBlueEdge, fill=ixBlueFill},
+  zk/.style={basebox=ixTealEdge, fill=ixTealFill},
+  native/.style={basebox=ixAmberEdge, fill=ixAmberFill},
+  arr/.style={->, draw=linkblue, line width=0.75pt, rounded corners=2pt},
+  garr/.style={->, draw=ixGreenEdge, line width=1.15pt, rounded corners=2.5pt},
+  lbl/.style={font=\scriptsize\itshape, text=linkblue, fill=white, inner sep=1.5pt},
+  glbl/.style={font=\scriptsize\bfseries, text=ixGreenEdge, fill=ixGreenFill!55, draw=ixGreenEdge!60, rounded corners=1.5pt, inner xsep=3pt, inner ysep=1.2pt},
+  grphdr/.style={font=\scriptsize\bfseries, text=#1, inner sep=1pt}
+]
+  % ---- Top Row: Prominent Denotational Grounding Spine ----
+  \node[ground, minimum width=5.95cm] (model) at (2.85, 0.45) {%
+    \textbf{\texttt{Ix.Kernel.Model V env}}\\
+    {\scriptsize \texttt{IxCK} set-theoretic semantics ($\mathsf{ZFC}/\texttt{VSet}$)}
+  };
+  \node[ground, minimum width=6.85cm, right=1.15cm of model] (bridge) {%
+    \textbf{\texttt{IxCCGrounding}} + \textbf{Exactness Bridge (\texttt{KeptExactX})}\\
+    {\scriptsize Model-backed denotational preservation into \texttt{Src}/\texttt{SrcShape}}
+  };
+
+  % ---- Middle Row: Shared Produce-and-Recheck Front-Half (6 stages) ----
+  \node[front, minimum width=1.80cm] (ixon) at (0.00, -2.05) {%
+    \textbf{\texttt{IxON v5}}\\
+    {\scriptsize \texttt{.ixe} bytes}
+  };
+  \node[front, minimum width=2.40cm, right=0.38cm of ixon] (src) {%
+    \textbf{\texttt{Src} + \texttt{SrcShape}}\\
+    {\scriptsize Escape-free progress}
+  };
+  \node[front, minimum width=2.35cm, right=0.38cm of src] (srcg) {%
+    \textbf{\texttt{SrcG}}\\
+    {\scriptsize Advice \texttt{guess} $f\,c\,\theta$}
+  };
+  \node[front, minimum width=2.15cm, right=0.38cm of srcg] (lam) {%
+    \textbf{\texttt{Lam}}\\
+    {\scriptsize Level-exact erase}
+  };
+  \node[front, minimum width=2.35cm, right=0.38cm of lam] (anf) {%
+    \textbf{\texttt{Anf}}\\
+    {\scriptsize Defun, 0-CFA, direct}
+  };
+  \node[front, minimum width=2.20cm, right=0.38cm of anf] (fir) {%
+    \textbf{\texttt{Fir}}\\
+    {\scriptsize Typed value shapes}
+  };
+  \node[grphdr=ixBlueEdge, above=0.14cm of fir.north east, anchor=south east] (hdrFront) {%
+    Shared Front-Half: \texttt{Recheck.produce} / \texttt{Recheck.run} (\texttt{TLang} / \texttt{TSim} / \texttt{TRefines})
+  };
+
+  % ---- Bottom Left (matching Figure 1!): Formal Aiur ZK Backend ----
+  \node[zk, minimum width=7.25cm] (tlo) at (2.88, -4.85) {%
+    \textbf{\texttt{TypedLower} (Typed Circuit Lowering)}\\
+    {\scriptsize Shape unboxing, \texttt{\&D$\langle d\rangle$} boxing (\texttt{PtrEqReflect}), \texttt{FuelErase}}
+  };
+  \node[grphdr=ixTealEdge, above=0.14cm of tlo.north west, anchor=south west] (hdrZK) {%
+    Formal \texttt{Aiur} ZK Backend (Backward-Sound)
+  };
+  \node[zk, minimum width=7.25cm, below=0.42cm of tlo] (opt) {%
+    \textbf{Circuit Optimizations}\\
+    {\scriptsize \texttt{PartialEval}, \texttt{SplitFastpath}, \texttt{Grouping}, \texttt{DegreeBudget}}
+  };
+  \node[zk, minimum width=7.25cm, below=0.42cm of opt] (air) {%
+    \textbf{Formal \texttt{Aiur} AIR \& \texttt{Depth} Acyclicity}\\
+    {\scriptsize Multi-field verified constraints $\to$ \texttt{MultiStarkBridge}}
+  };
+  \node[zk, minimum width=7.25cm, below=0.42cm of air] (cert) {%
+    \textbf{\texttt{CompiledCert} (\texttt{.ixa} Package)}\\
+    {\scriptsize Certified circuits for \texttt{IxVM}, \texttt{ElabClaim}, \texttt{verifySoundShipped}}
+  };
+
+  % ---- Bottom Right (matching Figure 1!): Native x86-64 Backend ----
+  \node[native, minimum width=6.95cm, right=1.00cm of tlo] (own) {%
+    \textbf{\texttt{Own} (Ownership \& Reuse)}\\
+    {\scriptsize Inline RC, \texttt{@borrowed}, FBIP in-place reuse}
+  };
+  \node[grphdr=ixAmberEdge, above=0.14cm of own.north west, anchor=south west] (hdrNat) {%
+    Native x86-64 Backend (Forward-Refined)
+  };
+  \node[native, minimum width=6.95cm, below=0.42cm of own] (cfg) {%
+    \textbf{\texttt{Cfg} (Control-Flow Graph)}\\
+    {\scriptsize Unboxed scalar arrays (\texttt{.w8}--\texttt{.w64}), \texttt{IxMP} \texttt{BigNat}}
+  };
+  \node[native, minimum width=6.95cm, below=0.42cm of cfg] (lir) {%
+    \textbf{\texttt{Lir} / \texttt{Opt} (Validated SSA)}\\
+    {\scriptsize GVN, LICM, bounds-check elimination, inlining}
+  };
+  \node[native, minimum width=6.95cm, below=0.42cm of lir] (xv) {%
+    \textbf{\texttt{Xv} (14-GPR IRC) $\to$ X86 ELF64}\\
+    {\scriptsize Zero-libc binary + \texttt{.ix.cert} mode \texttt{0x02} trailer}
+  };
+
+  % ---- Background Containers ----
+  \begin{scope}[on background layer]
+    \node[rectangle, rounded corners=3.5pt, draw=ixBlueEdge!65, dashed, line width=0.55pt,
+          fill=ixGroupBg, inner xsep=6pt, inner ysep=6pt,
+          fit=(hdrFront)(ixon)(src)(srcg)(lam)(anf)(fir)] (grpFront) {};
+    \node[rectangle, rounded corners=3.5pt, draw=ixTealEdge!65, dashed, line width=0.55pt,
+          fill=ixGroupBg, inner xsep=6pt, inner ysep=6pt,
+          fit=(hdrZK)(tlo)(opt)(air)(cert)] (grpZK) {};
+    \node[rectangle, rounded corners=3.5pt, draw=ixAmberEdge!65, dashed, line width=0.55pt,
+          fill=ixGroupBg, inner xsep=6pt, inner ysep=6pt,
+          fit=(hdrNat)(own)(cfg)(lir)(xv)] (grpNat) {};
+  \end{scope}
+
+  % ---- Prominent Denotational Grounding Arc ----
+  \draw[garr] (model.east) -- (bridge.west);
+  \draw[garr] (bridge.south) -- ++(0,-0.38) -| node[glbl, pos=0.25, above=1.5pt] {denotational grounding} (src.north);
+
+  % ---- Front-Half Spine ----
+  \draw[arr] (ixon.east) -- (src.west);
+  \draw[arr] (src.east) -- (srcg.west);
+  \draw[arr] (srcg.east) -- (lam.west);
+  \draw[arr] (lam.east) -- (anf.west);
+  \draw[arr] (anf.east) -- (fir.west);
+
+  % ---- Branch from Fir to Formal Aiur (Left) & Native x86-64 (Right) ----
+  \draw[arr] (fir.south) -- ++(0,-0.52) -| node[lbl, pos=0.28, above=1.5pt] {backward soundness} ($(tlo.north east)-(1.10cm,0)$);
+  \draw[arr] (fir.south) -- ++(0,-0.52) -| node[lbl, pos=0.62, above=1.5pt] {forward refinement} ($(own.north east)-(1.10cm,0)$);
+
+  % ---- Aiur Spine ----
+  \draw[arr] (tlo.south) -- (opt.north);
+  \draw[arr] (opt.south) -- (air.north);
+  \draw[arr] (air.south) -- (cert.north);
+
+  % ---- Native Spine ----
+  \draw[arr] (own.south) -- (cfg.north);
+  \draw[arr] (cfg.south) -- (lir.north);
+  \draw[arr] (lir.south) -- (xv.north);
+\end{tikzpicture}%
+}%
+}%

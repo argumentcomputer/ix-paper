@@ -163,6 +163,8 @@ pages single-column archival preprint).
   `IxStore` (replacing file-level merge rejection & `.olean` caching with
   declaration-level semantic merges & content-addressed caching).
 
+The [IxDE product sketch](ixde.md) follows two developers using these primitives to evaluate a proposed change and review their agents' work.
+
 ### 4. Non-invasive substructural & dual-target surface (`Ix.Modes`, `IxCK/Resource`, `Ix.Circuit`) — 2.50 pages
 - **Zero-`TokenTable` scoped `@`-modes (`open scoped Ix.Modes`):**
   `atomic ("@" >> checkNoWsBefore ... >> nonReservedSymbol w)` adding zero

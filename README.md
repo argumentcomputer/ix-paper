@@ -1,77 +1,65 @@
 # Ix research paper
 
 **Ix: But It Does Fit in the Margin!**\
-**Practical zkSNARKs of Formal Proofs**
+**Argument-Carrying Code with Certified zkSTARK Compilation**
 
-G.A. Barreto, J.C. Burnham, S.B. Burnham, A.L. Paulino
+J.C. Burnham, G.A. Barreto, A.L. Paulino, S.B. Burnham
 
-This repository is the drafting home for the Ix research paper: a
-12-page main text, with references and technical appendices outside that
-limit. The public preprint is the first publication milestone. The
-manuscript currently compiles as an article scaffold with explicit
-drafting notes; results and assurance claims remain to be established.
+This repository is the drafting home for the Release 0.5 Ix research paper
+(archival preprint and companion paper outlines). Numeric macros, tables, and
+scannable margin QR codes are generated deterministically from
+[data/v05_manifest.json](data/v05_manifest.json).
 
-Start with [outline.md](outline.md), the authoritative drafting guide.
+Start with [paper.tex](paper.tex), [outline.md](outline.md), and
+[claims.md](claims.md).
 
 ## Layout
 
 | Path | Purpose |
 |---|---|
-| [paper.tex](paper.tex) | Complete manuscript: preamble, abstract, nine sections, references, and appendices |
-| [outline.md](outline.md) | Section budgets, contribution/evidence map, and drafting sources |
+| [paper.tex](paper.tex) | Complete Release 0.5 manuscript: abstract, Page-1 margin QR, sections, references, and Appendices A–C |
+| [outline.md](outline.md) | Authoritative Release 0.5 outline, section budgets, and drafting plan |
+| [claims.md](claims.md) | Claim-to-evidence ledger mapping every technical claim to proof/manifest status |
+| [data/v05_manifest.json](data/v05_manifest.json) | Machine-readable measurement and margin-QR manifest (validated by `data/v05_manifest.schema.json`) |
+| [generated/](generated/) | Deterministic LaTeX macros (`numbers_v05.tex`), tables (`tab_*.tex`), and vector QR codes (`qr_*.pdf`) |
+| [figures/](figures/README.md) | Vector TikZ/PGF architectural and proof-stack figures |
+| [references.bib](references.bib) | Unified BibTeX bibliography |
 | [literature.md](literature.md) | Claim-to-citation map, prior-work positioning, and attribution guardrails |
-| [figures/](figures/README.md) | Figure sources and generated assets used by the paper |
-| [references.bib](references.bib) | Active bibliography, seeded from the book and extended for the paper |
+| [scripts/gen_paper_assets.py](scripts/gen_paper_assets.py) | Stdlib Python 3 manifest validator and asset/QR generator |
+| [scripts/check_paper_guards.py](scripts/check_paper_guards.py) | Automated consistency, Appendix C theorem-grounding, BibTeX, and privacy checks |
+| `outline_*.md`, [ixde.md](ixde.md) | Companion paper outlines (`IxCK`, `IxCC`, `CertiFRI`, `IxPL`, `TruthLib`, `Valus`) and `IxDE` spec |
 
 ## Building
 
-The default package is the research paper:
+The default Nix package builds the paper reproducibly into `result/paper.pdf`:
 
 ```sh
 nix build
+nix flake check
 ```
 
-The output is `result/paper.pdf`. While files are newly added and have
-not yet been captured by jj, use `path:.` so Nix includes the working tree:
+While editing untracked files, use `path:.`:
 
 ```sh
 nix build path:.
-nix flake check path:.
 ```
 
-For editing with rebuild-on-save:
+For interactive editing with rebuild-on-save:
 
 ```sh
-nix develop path:.
+nix develop
 latexmk -pdf -pvc paper.tex
 ```
 
+To validate the manifest, regenerate `generated/`, and run the guard suite:
+
+```sh
+python3 scripts/gen_paper_assets.py --check
+python3 scripts/gen_paper_assets.py --out-dir generated
+python3 scripts/check_paper_guards.py --verbose
+```
+
 The preprint uses the standard LaTeX `article` class in a single-column,
-11-point layout, with a centered 6-inch by 9-inch text block on US Letter
-paper. Its title spans two lines. References and appendices
-start after the main text; the `page:main-end` label in the generated
-`paper.aux` records the main-text page count. The limit includes the title,
-abstract, figures, and tables. The current scaffold is shorter than the
-intended paper.
-
-Prepare conference-specific versions later, using the selected venue's
-required template and page limit. The plain article is the primary
-preprint and drafting format; all manuscript text remains in `paper.tex`.
-
-## Drafting
-
-Replace the visible drafting notes as evidence and prose become ready.
-The outline owns the page budget and scope. Write all manuscript text
-and LaTeX setup directly in `paper.tex`, including the appendices. Keep
-citations tied to the claims they support, pin implementation and corpus
-revisions, and distinguish measured results from proposed work.
-
-Check technical statements against the current implementation. The old
-book's chapter structure and historical proof pipeline do not govern the
-article. Cybernet.ix's protocol and economic whitepaper remain a separate
-publication workstream.
-
-## Version control
-
-This is a jj repository colocated with Git. Use `jj status`,
-`jj describe`, and `jj new` for the usual workflow.
+11-point layout with a centered 6-inch by 9-inch text block on US Letter paper.
+References and appendices follow the main body; the `page:main-end` label in
+`paper.aux` records the main-text page count.

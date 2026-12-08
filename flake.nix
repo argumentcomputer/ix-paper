@@ -18,44 +18,45 @@
         units xcolor xifthen
         palatino mathpazo fpl helvetic bera
         booktabs fancyvrb microtype latexmk
+        pgf
       ]);
-
-      mkDocument = pkgs: { pname, version, src, main }:
-        pkgs.stdenvNoCC.mkDerivation {
-          inherit pname version src;
-          nativeBuildInputs = [ (texliveFor pkgs) ];
-          FORCE_SOURCE_DATE = "1";
-
-          buildPhase = ''
-            runHook preBuild
-            export TEXMFVAR="$TMPDIR/texmf-var"
-            export TEXMFCONFIG="$TMPDIR/texmf-config"
-            export TEXMFCACHE="$TMPDIR/texmf-cache"
-            mkdir -p "$TEXMFVAR" "$TEXMFCONFIG" "$TEXMFCACHE"
-            latexmk -pdf -interaction=nonstopmode -halt-on-error ${main}.tex
-            runHook postBuild
-          '';
-
-          installPhase = ''
-            runHook preInstall
-            install -Dm444 ${main}.pdf "$out/${main}.pdf"
-            runHook postInstall
-          '';
-        };
     in
     {
       packages = forEachSystem (pkgs:
         let
-          paper = mkDocument pkgs {
+          paper = pkgs.stdenvNoCC.mkDerivation {
             pname = "ix-paper";
-            version = "2026-09-05";
-            main = "paper";
+            version = "0.5.0-draft";
             src = nixpkgs.lib.fileset.toSource {
               root = ./.;
               fileset = nixpkgs.lib.fileset.unions [
-                ./paper.tex ./figures ./references.bib
+                ./paper.tex
+                ./references.bib
+                ./figures
+                ./data
+                ./scripts/gen_paper_assets.py
               ];
             };
+            nativeBuildInputs = [ (texliveFor pkgs) pkgs.python3 ];
+            FORCE_SOURCE_DATE = "1";
+
+            buildPhase = ''
+              runHook preBuild
+              export TEXMFVAR="$TMPDIR/texmf-var"
+              export TEXMFCONFIG="$TMPDIR/texmf-config"
+              export TEXMFCACHE="$TMPDIR/texmf-cache"
+              mkdir -p "$TEXMFVAR" "$TEXMFCONFIG" "$TEXMFCACHE"
+              python3 scripts/gen_paper_assets.py --check
+              python3 scripts/gen_paper_assets.py --out-dir generated
+              latexmk -pdf -interaction=nonstopmode -halt-on-error paper.tex
+              runHook postBuild
+            '';
+
+            installPhase = ''
+              runHook preInstall
+              install -Dm444 paper.pdf "$out/paper.pdf"
+              runHook postInstall
+            '';
           };
         in {
           inherit paper;
@@ -68,7 +69,7 @@
 
       devShells = forEachSystem (pkgs: {
         default = pkgs.mkShell {
-          packages = [ (texliveFor pkgs) pkgs.jujutsu pkgs.poppler-utils ];
+          packages = [ (texliveFor pkgs) pkgs.python3 pkgs.jujutsu pkgs.poppler-utils ];
         };
       });
     };

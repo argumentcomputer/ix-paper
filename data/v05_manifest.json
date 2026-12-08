@@ -1,0 +1,2417 @@
+{
+  "schema_version": "ix-paper/v05-manifest/2",
+  "release_target": "v0.5.0",
+  "status": "placeholder",
+  "generated_utc": "2026-12-06T00:00:00Z",
+  "pins": {
+    "status": "placeholder",
+    "ix_commit": "TBD_V05_PIN",
+    "certifri_commit": "TBD_V05_PIN",
+    "soundcalc_commit": "TBD_V05_PIN",
+    "lean_host_toolchain": "leanprover/lean4:v4.34.1",
+    "ixon_wire_format": "ixon-v5",
+    "corpora": {
+      "init_std": {
+        "repo": "https://github.com/leanprover/lean4",
+        "toolchain": "leanprover/lean4:v4.34.1",
+        "commit": "TBD_V05_PIN",
+        "status": "placeholder",
+        "unrefereed": false,
+        "notes": "Standard Lean 4 Init+Std core libraries."
+      },
+      "mathlib": {
+        "repo": "https://github.com/leanprover-community/mathlib4",
+        "toolchain": "leanprover/lean4:v4.34.1",
+        "commit": "d13f23b723b8a846827a245b89c10fc7d3f11612",
+        "status": "placeholder",
+        "unrefereed": false,
+        "notes": "Pinned Mathlib 4 spine; v0.5.0 clean-room re-measurement pending freeze."
+      },
+      "anthropic_flt": {
+        "repo": "https://github.com/anthropics/fermats-last-theorem",
+        "toolchain": "leanprover/lean4:v4.33.1",
+        "commit": "aa2d8b34692b16c70f699536de0d8e75b9a3e9ef",
+        "status": "placeholder",
+        "unrefereed": false,
+        "notes": "Anthropic Fermat's Last Theorem formalization (Lean v4.33.1)."
+      },
+      "navier_stokes_and_euler": {
+        "repo": "https://github.com/openai/NavierStokesAndEuler",
+        "toolchain": "leanprover/lean4:v4.34.0-rc2",
+        "commit": "f9e8bc5b38b6e212696e8a30e3e91517af887bbd",
+        "status": "placeholder",
+        "unrefereed": true,
+        "notes": "Unrefereed 2026 research formalization claiming finite-time blowup."
+      },
+      "alpoge_riemann_full": {
+        "repo": "https://github.com/lsernau/grh-lean",
+        "toolchain": "leanprover/lean4:v4.35.0",
+        "commit": "72fead102f663d5c7a407964a13dc0cf9d977207",
+        "status": "placeholder",
+        "unrefereed": true,
+        "notes": "Full Alpoge-based Riemann/GRH Lean 4 artifact (unrefereed)."
+      },
+      "minified_grh": {
+        "repo": "https://github.com/grh-lean/grh",
+        "toolchain": "leanprover/lean4:v4.35.0",
+        "commit": "TBD_V05_PIN",
+        "status": "placeholder",
+        "unrefereed": true,
+        "notes": "Minimal standalone GRH dependency closure extracted from full Alpoge artifact."
+      },
+      "truthlib_catalog": {
+        "repo": "https://github.com/argumentcomputer/ix",
+        "toolchain": "leanprover/lean4:v4.34.1",
+        "commit": "TBD_V05_PIN",
+        "status": "placeholder",
+        "unrefereed": false,
+        "notes": "Prototype TruthLib ecosystem catalog (ix-corpus-v4: 120 git packages, 78 native member drivers; 29-library paper cohort for the companion TruthLib paper)."
+      }
+    }
+  },
+  "security_profile": {
+    "protocol_version": "v6",
+    "base_field": "Goldilocks (p = 2^64 - 2^32 + 1)",
+    "extension_polynomial": "X^3 - X - 1",
+    "hash_function": "BLAKE3-256 (32-byte digest, derive_key domain separation)",
+    "stage1_pinning": true,
+    "classical_rom_sponge_ceiling_bits": 127.71,
+    "compiled_ixvm_single_run_bits": 124,
+    "compiled_ixvm_two_run_bits": 123,
+    "certifri_rbr_tight_bits": 133,
+    "qrom_concrete_bits": 64.0,
+    "qrom_full_cap_bits": 61.7,
+    "qrom_hash_bht_bits": 84.0,
+    "margin_note_bytes": 262,
+    "margin_note_latin_phrase": "in duas eiusdem",
+    "margin_proof_bytes": 257,
+    "margin_path_max_theorems": 256,
+    "margin_embedded_max_theorems": 128,
+    "elab_flt_source_bytes": 252,
+    "elab_flt_ixon_bytes": 232,
+    "ix10_roadmap": {
+      "target_window": "Early 2027",
+      "protocol_version": "v7",
+      "extension_field": "Goldilocks F_{p^5}",
+      "hash_function": "BLAKE2b-512 (RFC 7693, 64-byte digest)",
+      "pcs_scheme": "Akita transparent Module-SIS PCS (ePrint 2026/1983)",
+      "target_rom_bits": 256,
+      "target_qrom_bits": 128,
+      "target_proof_max_kb": 100
+    }
+  },
+  "ec2_hardware": [
+    {
+      "instance_type": "g7e.8xlarge",
+      "accelerator": "1x NVIDIA RTX PRO 6000 Blackwell (96 GB GDDR7)",
+      "gpu_count": 1,
+      "vram_gb_total": 96,
+      "vcpu": 32,
+      "ram_gib": 256,
+      "region": "us-east-1",
+      "on_demand_usd_per_hr": null,
+      "status": "placeholder",
+      "notes": "Single-GPU Blackwell reference prover."
+    },
+    {
+      "instance_type": "g7e.24xlarge",
+      "accelerator": "4x NVIDIA RTX PRO 6000 Blackwell (384 GB GDDR7)",
+      "gpu_count": 4,
+      "vram_gb_total": 384,
+      "vcpu": 96,
+      "ram_gib": 1024,
+      "region": "us-east-1",
+      "on_demand_usd_per_hr": null,
+      "status": "placeholder",
+      "notes": "Four-GPU Blackwell prover used for Init+Std, Mathlib, and all 5 Table 5 flagships."
+    },
+    {
+      "instance_type": "p5en.48xlarge",
+      "accelerator": "8x NVIDIA H200 (141 GB HBM3e each, 1.13 TB total)",
+      "gpu_count": 8,
+      "vram_gb_total": 1128,
+      "vcpu": 192,
+      "ram_gib": 2048,
+      "region": "us-east-1",
+      "on_demand_usd_per_hr": null,
+      "status": "placeholder",
+      "notes": "Normalized 1x (0.125), 4x (0.5), and 8x (1.0) H200 slices for Table 4."
+    },
+    {
+      "instance_type": "r8i.16xlarge",
+      "accelerator": "CPU-only (Intel Xeon 6975P-C, 32 physical cores)",
+      "gpu_count": 0,
+      "vram_gb_total": 0,
+      "vcpu": 64,
+      "ram_gib": 512,
+      "region": "us-east-1",
+      "on_demand_usd_per_hr": null,
+      "status": "placeholder",
+      "notes": "CPU reference host for IxCK, OuterCompiled verifier, and clean-room IxCC 34-fixture benchmark suite."
+    }
+  ],
+  "proving_multihardware": {
+    "status": "placeholder",
+    "rows": [
+      {
+        "corpus": "Init+Std",
+        "instance_type": "g7e.8xlarge",
+        "gpu_slice": "1x RTX PRO 6000 Blackwell (96 GB)",
+        "ec2_norm_factor": 1.0,
+        "status": "placeholder",
+        "shards": null,
+        "leaf_aggr_s": null,
+        "shrink_4hop_s": null,
+        "total_wall_s": null,
+        "stark_kb": null,
+        "stark_zk_kb": null,
+        "verify_lean_ms": null,
+        "verify_outer_compiled_ms": null,
+        "peak_vram_gib": null,
+        "peak_rss_gib": null,
+        "ec2_cost_usd": null
+      },
+      {
+        "corpus": "Init+Std",
+        "instance_type": "g7e.24xlarge",
+        "gpu_slice": "4x RTX PRO 6000 Blackwell (384 GB)",
+        "ec2_norm_factor": 1.0,
+        "status": "placeholder",
+        "shards": null,
+        "leaf_aggr_s": null,
+        "shrink_4hop_s": null,
+        "total_wall_s": null,
+        "stark_kb": null,
+        "stark_zk_kb": null,
+        "verify_lean_ms": null,
+        "verify_outer_compiled_ms": null,
+        "peak_vram_gib": null,
+        "peak_rss_gib": null,
+        "ec2_cost_usd": null
+      },
+      {
+        "corpus": "Init+Std",
+        "instance_type": "p5en.48xlarge",
+        "gpu_slice": "1x H200 (141 GB, 1/8 p5en.48xlarge)",
+        "ec2_norm_factor": 0.125,
+        "status": "placeholder",
+        "shards": null,
+        "leaf_aggr_s": null,
+        "shrink_4hop_s": null,
+        "total_wall_s": null,
+        "stark_kb": null,
+        "stark_zk_kb": null,
+        "verify_lean_ms": null,
+        "verify_outer_compiled_ms": null,
+        "peak_vram_gib": null,
+        "peak_rss_gib": null,
+        "ec2_cost_usd": null
+      },
+      {
+        "corpus": "Init+Std",
+        "instance_type": "p5en.48xlarge",
+        "gpu_slice": "4x H200 (564 GB, 4/8 p5en.48xlarge)",
+        "ec2_norm_factor": 0.5,
+        "status": "placeholder",
+        "shards": null,
+        "leaf_aggr_s": null,
+        "shrink_4hop_s": null,
+        "total_wall_s": null,
+        "stark_kb": null,
+        "stark_zk_kb": null,
+        "verify_lean_ms": null,
+        "verify_outer_compiled_ms": null,
+        "peak_vram_gib": null,
+        "peak_rss_gib": null,
+        "ec2_cost_usd": null
+      },
+      {
+        "corpus": "Init+Std",
+        "instance_type": "r8i.16xlarge",
+        "gpu_slice": "CPU-only (64 vCPU)",
+        "ec2_norm_factor": 1.0,
+        "status": "placeholder",
+        "shards": null,
+        "leaf_aggr_s": null,
+        "shrink_4hop_s": null,
+        "total_wall_s": null,
+        "stark_kb": null,
+        "stark_zk_kb": null,
+        "verify_lean_ms": null,
+        "verify_outer_compiled_ms": null,
+        "peak_vram_gib": null,
+        "peak_rss_gib": null,
+        "ec2_cost_usd": null
+      },
+      {
+        "corpus": "Mathlib",
+        "instance_type": "g7e.8xlarge",
+        "gpu_slice": "1x RTX PRO 6000 Blackwell (96 GB)",
+        "ec2_norm_factor": 1.0,
+        "status": "placeholder",
+        "shards": null,
+        "leaf_aggr_s": null,
+        "shrink_4hop_s": null,
+        "total_wall_s": null,
+        "stark_kb": null,
+        "stark_zk_kb": null,
+        "verify_lean_ms": null,
+        "verify_outer_compiled_ms": null,
+        "peak_vram_gib": null,
+        "peak_rss_gib": null,
+        "ec2_cost_usd": null
+      },
+      {
+        "corpus": "Mathlib",
+        "instance_type": "g7e.24xlarge",
+        "gpu_slice": "4x RTX PRO 6000 Blackwell (384 GB)",
+        "ec2_norm_factor": 1.0,
+        "status": "placeholder",
+        "shards": null,
+        "leaf_aggr_s": null,
+        "shrink_4hop_s": null,
+        "total_wall_s": null,
+        "stark_kb": null,
+        "stark_zk_kb": null,
+        "verify_lean_ms": null,
+        "verify_outer_compiled_ms": null,
+        "peak_vram_gib": null,
+        "peak_rss_gib": null,
+        "ec2_cost_usd": null
+      },
+      {
+        "corpus": "Mathlib",
+        "instance_type": "p5en.48xlarge",
+        "gpu_slice": "8x H200 (1.13 TB, full p5en.48xlarge)",
+        "ec2_norm_factor": 1.0,
+        "status": "placeholder",
+        "shards": null,
+        "leaf_aggr_s": null,
+        "shrink_4hop_s": null,
+        "total_wall_s": null,
+        "stark_kb": null,
+        "stark_zk_kb": null,
+        "verify_lean_ms": null,
+        "verify_outer_compiled_ms": null,
+        "peak_vram_gib": null,
+        "peak_rss_gib": null,
+        "ec2_cost_usd": null
+      }
+    ],
+    "historical_ixvm_hw_reference": [
+      {
+        "corpus": "Init+Std",
+        "gpu": "1x NVIDIA RTX PRO 6000 Blackwell (96 GB)",
+        "trace_shards": null,
+        "total_wall_s": 470.7,
+        "peak_vram_gib": null,
+        "peak_rss_gib": null,
+        "note": "Historical hand-written IxVM-HW single-GPU reference (7m 50.7s)."
+      },
+      {
+        "corpus": "Mathlib",
+        "gpu": "1x NVIDIA RTX PRO 6000 Blackwell (96 GB)",
+        "trace_shards": 992,
+        "total_wall_s": 3349.8,
+        "peak_vram_gib": 95.0,
+        "peak_rss_gib": 200.7,
+        "note": "Historical hand-written IxVM-HW single-GPU reference (55m 49.8s, 23 claim shards / 992 trace shards)."
+      }
+    ]
+  },
+  "proving_flagships_g7e24": {
+    "instance_type": "g7e.24xlarge",
+    "status": "placeholder",
+    "rows": [
+      {
+        "id": "AnthropicFLT",
+        "workload": "Anthropic Fermat's Last Theorem",
+        "toolchain": "Lean v4.33.1",
+        "unrefereed": false,
+        "status": "placeholder",
+        "source_scale": "60,474 mods / 49.7 GB .olean",
+        "ixon_consts": null,
+        "ixck_32cpu_s": null,
+        "ixvm_leaf_aggr_s": null,
+        "shrink_4hop_s": null,
+        "stark_kb": null,
+        "stark_zk_kb": null,
+        "verify_outer_compiled_ms": null,
+        "margin_proof_bytes": 257,
+        "notes": "Full FLT formalization; 257 B depth-8 demonstration Merkle path (256-theorem table <= 262 B; 1--2 kB at d=32..64 over unlimited environments)."
+      },
+      {
+        "id": "ElabFLT",
+        "workload": "Certified Statement Elaboration (ElabFLT)",
+        "toolchain": "Lean v4.33.1",
+        "unrefereed": false,
+        "status": "placeholder",
+        "source_scale": "252 B UTF-8 stmt -> 232 B IxON",
+        "ixon_consts": null,
+        "ixck_32cpu_s": null,
+        "ixvm_leaf_aggr_s": null,
+        "shrink_4hop_s": null,
+        "stark_kb": null,
+        "stark_zk_kb": null,
+        "verify_outer_compiled_ms": null,
+        "margin_proof_bytes": 257,
+        "notes": "Dynamically linked ElabClaim circuit (Shapes 17-18, EvalAbi) binding FLT statement text to IxON commitment."
+      },
+      {
+        "id": "NavierStokesAndEuler",
+        "workload": "OpenAI NavierStokesAndEuler*",
+        "toolchain": "Lean v4.34.0-rc2",
+        "unrefereed": true,
+        "status": "placeholder",
+        "source_scale": "2,659 files / 58,510 LOC",
+        "ixon_consts": null,
+        "ixck_32cpu_s": null,
+        "ixvm_leaf_aggr_s": null,
+        "shrink_4hop_s": null,
+        "stark_kb": null,
+        "stark_zk_kb": null,
+        "verify_outer_compiled_ms": null,
+        "margin_proof_bytes": 257,
+        "notes": "Unrefereed research formalization; checked and proven as a stress-test artifact."
+      },
+      {
+        "id": "AlpogeRiemannFull",
+        "workload": "Full Alpoge Riemann (grh-lean)*",
+        "toolchain": "Lean v4.35.0",
+        "unrefereed": true,
+        "status": "placeholder",
+        "source_scale": "1,601 files / 590,005 LOC",
+        "ixon_consts": null,
+        "ixck_32cpu_s": null,
+        "ixvm_leaf_aggr_s": null,
+        "shrink_4hop_s": null,
+        "stark_kb": null,
+        "stark_zk_kb": null,
+        "verify_outer_compiled_ms": null,
+        "margin_proof_bytes": 257,
+        "notes": "Unrefereed full RH/GRH formalization (lsernau/grh-lean @ 72fead1)."
+      },
+      {
+        "id": "MinifiedGRH",
+        "workload": "Minified GRH Closure*",
+        "toolchain": "Lean v4.35.0",
+        "unrefereed": true,
+        "status": "placeholder",
+        "source_scale": "[TBD: v0.5 pin]",
+        "ixon_consts": null,
+        "ixck_32cpu_s": null,
+        "ixvm_leaf_aggr_s": null,
+        "shrink_4hop_s": null,
+        "stark_kb": null,
+        "stark_zk_kb": null,
+        "verify_outer_compiled_ms": null,
+        "margin_proof_bytes": 257,
+        "notes": "Extracted minimal dependency closure for GRH statement from Alpoge Riemann artifact."
+      }
+    ]
+  },
+  "ixcc_benchmarks": {
+    "status": "placeholder",
+    "fixture_count": 34,
+    "compiler_count": 10,
+    "audit_ref": {
+      "production_modules": 1278,
+      "proof_axiom_assertions": 8357,
+      "grounding_axiom_assertions": 609,
+      "target_axiom_assertions": 289,
+      "trusted_native_blake3_externs": 0
+    },
+    "fixtures": [
+      {
+        "id": "fib",
+        "suite": "scalars",
+        "input": "40",
+        "profile": "entry",
+        "stratification": "rc",
+        "status": "placeholder",
+        "v05_cleanroom": {
+          "ixcc_ms": null,
+          "rss_mib": null,
+          "text_bytes": null,
+          "compile_s": null,
+          "recheck_s": null,
+          "verify_exe_s": null,
+          "peers": {
+            "lean4_ms": null,
+            "compcert_ms": null,
+            "cakeml_ms": null,
+            "ocaml_ms": null,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": null,
+            "clang_ms": null,
+            "gcc_ms": null
+          }
+        },
+        "directional_ref": {
+          "ixcc_ms": 236.3,
+          "rss_mib": 0.375,
+          "peers": {
+            "lean4_ms": 404.1,
+            "compcert_ms": 423.5,
+            "cakeml_ms": 553.3,
+            "ocaml_ms": 373.0,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": 183.4,
+            "clang_ms": 173.6,
+            "gcc_ms": 84.22
+          }
+        }
+      },
+      {
+        "id": "sum-loop",
+        "suite": "scalars",
+        "input": "100000000",
+        "profile": "entry",
+        "stratification": "rc",
+        "status": "placeholder",
+        "v05_cleanroom": {
+          "ixcc_ms": null,
+          "rss_mib": null,
+          "text_bytes": null,
+          "compile_s": null,
+          "recheck_s": null,
+          "verify_exe_s": null,
+          "peers": {
+            "lean4_ms": null,
+            "compcert_ms": null,
+            "cakeml_ms": null,
+            "ocaml_ms": null,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": null,
+            "clang_ms": null,
+            "gcc_ms": null
+          }
+        },
+        "directional_ref": {
+          "ixcc_ms": 20.81,
+          "rss_mib": 0.375,
+          "peers": {
+            "lean4_ms": 93.35,
+            "compcert_ms": 21.36,
+            "cakeml_ms": 132.7,
+            "ocaml_ms": 41.9,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": null,
+            "clang_ms": null,
+            "gcc_ms": 20.8
+          },
+          "notes": "Rust/Clang collapse loop to O(1) closed form (excluded from geomeans)."
+        }
+      },
+      {
+        "id": "ackermann",
+        "suite": "scalars",
+        "input": "3 10",
+        "profile": "entry",
+        "stratification": "rc",
+        "status": "placeholder",
+        "v05_cleanroom": {
+          "ixcc_ms": null,
+          "rss_mib": null,
+          "text_bytes": null,
+          "compile_s": null,
+          "recheck_s": null,
+          "verify_exe_s": null,
+          "peers": {
+            "lean4_ms": null,
+            "compcert_ms": null,
+            "cakeml_ms": null,
+            "ocaml_ms": null,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": null,
+            "clang_ms": null,
+            "gcc_ms": null
+          }
+        },
+        "directional_ref": {
+          "ixcc_ms": 28.95,
+          "rss_mib": 0.391,
+          "peers": {
+            "lean4_ms": 36.01,
+            "compcert_ms": 41.64,
+            "cakeml_ms": 52.98,
+            "ocaml_ms": 32.21,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": 24.43,
+            "clang_ms": 28.46,
+            "gcc_ms": 13.38
+          }
+        }
+      },
+      {
+        "id": "tak",
+        "suite": "scalars",
+        "input": "24 24 16 8",
+        "profile": "entry",
+        "stratification": "rc",
+        "status": "placeholder",
+        "v05_cleanroom": {
+          "ixcc_ms": null,
+          "rss_mib": null,
+          "text_bytes": null,
+          "compile_s": null,
+          "recheck_s": null,
+          "verify_exe_s": null,
+          "peers": {
+            "lean4_ms": null,
+            "compcert_ms": null,
+            "cakeml_ms": null,
+            "ocaml_ms": null,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": null,
+            "clang_ms": null,
+            "gcc_ms": null
+          }
+        },
+        "directional_ref": {
+          "ixcc_ms": 3.12,
+          "rss_mib": 0.387,
+          "peers": {
+            "lean4_ms": 4.52,
+            "compcert_ms": 4.37,
+            "cakeml_ms": 5.74,
+            "ocaml_ms": 3.16,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": 2.81,
+            "clang_ms": 2.76,
+            "gcc_ms": 1.7
+          }
+        }
+      },
+      {
+        "id": "gcd",
+        "suite": "scalars",
+        "input": "4.66e18, 2.88e18",
+        "profile": "entry",
+        "stratification": "rc",
+        "status": "placeholder",
+        "v05_cleanroom": {
+          "ixcc_ms": null,
+          "rss_mib": null,
+          "text_bytes": null,
+          "compile_s": null,
+          "recheck_s": null,
+          "verify_exe_s": null,
+          "peers": {
+            "lean4_ms": null,
+            "compcert_ms": null,
+            "cakeml_ms": null,
+            "ocaml_ms": null,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": null,
+            "clang_ms": null,
+            "gcc_ms": null
+          }
+        },
+        "directional_ref": {
+          "ixcc_ms": 0.00023,
+          "rss_mib": 0.391,
+          "peers": {
+            "lean4_ms": 0.000226,
+            "compcert_ms": 0.000158,
+            "cakeml_ms": 0.0002674,
+            "ocaml_ms": 0.000212,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": 0.0001633,
+            "clang_ms": 0.0001666,
+            "gcc_ms": 0.0001604
+          }
+        }
+      },
+      {
+        "id": "collatz",
+        "suite": "scalars",
+        "input": "1000000",
+        "profile": "entry",
+        "stratification": "rc",
+        "status": "placeholder",
+        "v05_cleanroom": {
+          "ixcc_ms": null,
+          "rss_mib": null,
+          "text_bytes": null,
+          "compile_s": null,
+          "recheck_s": null,
+          "verify_exe_s": null,
+          "peers": {
+            "lean4_ms": null,
+            "compcert_ms": null,
+            "cakeml_ms": null,
+            "ocaml_ms": null,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": null,
+            "clang_ms": null,
+            "gcc_ms": null
+          }
+        },
+        "directional_ref": {
+          "ixcc_ms": 100.3,
+          "rss_mib": 0.391,
+          "peers": {
+            "lean4_ms": 260.1,
+            "compcert_ms": 144.1,
+            "cakeml_ms": 564.7,
+            "ocaml_ms": 228.2,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": 82.04,
+            "clang_ms": 83.24,
+            "gcc_ms": 112.1
+          }
+        }
+      },
+      {
+        "id": "prime-count",
+        "suite": "scalars",
+        "input": "2000000",
+        "profile": "entry",
+        "stratification": "rc",
+        "status": "placeholder",
+        "v05_cleanroom": {
+          "ixcc_ms": null,
+          "rss_mib": null,
+          "text_bytes": null,
+          "compile_s": null,
+          "recheck_s": null,
+          "verify_exe_s": null,
+          "peers": {
+            "lean4_ms": null,
+            "compcert_ms": null,
+            "cakeml_ms": null,
+            "ocaml_ms": null,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": null,
+            "clang_ms": null,
+            "gcc_ms": null
+          }
+        },
+        "directional_ref": {
+          "ixcc_ms": 234.5,
+          "rss_mib": 0.414,
+          "peers": {
+            "lean4_ms": 375.4,
+            "compcert_ms": 258.2,
+            "cakeml_ms": 622.0,
+            "ocaml_ms": 254.0,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": 224.0,
+            "clang_ms": 219.6,
+            "gcc_ms": 259.4
+          }
+        }
+      },
+      {
+        "id": "even-odd",
+        "suite": "scalars",
+        "input": "200000",
+        "profile": "entry",
+        "stratification": "rc",
+        "status": "placeholder",
+        "v05_cleanroom": {
+          "ixcc_ms": null,
+          "rss_mib": null,
+          "text_bytes": null,
+          "compile_s": null,
+          "recheck_s": null,
+          "verify_exe_s": null,
+          "peers": {
+            "lean4_ms": null,
+            "compcert_ms": null,
+            "cakeml_ms": null,
+            "ocaml_ms": null,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": null,
+            "clang_ms": null,
+            "gcc_ms": null
+          }
+        },
+        "directional_ref": {
+          "ixcc_ms": 0.04038,
+          "rss_mib": 0.41,
+          "peers": {
+            "lean4_ms": 0.9516,
+            "compcert_ms": 0.06076,
+            "cakeml_ms": 0.1479,
+            "ocaml_ms": 0.08056,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": 0.04142,
+            "clang_ms": 0.04097,
+            "gcc_ms": 0.08029
+          }
+        }
+      },
+      {
+        "id": "sfib",
+        "suite": "scalars",
+        "input": "100000000",
+        "profile": "entry",
+        "stratification": "rc",
+        "status": "placeholder",
+        "v05_cleanroom": {
+          "ixcc_ms": null,
+          "rss_mib": null,
+          "text_bytes": null,
+          "compile_s": null,
+          "recheck_s": null,
+          "verify_exe_s": null,
+          "peers": {
+            "lean4_ms": null,
+            "compcert_ms": null,
+            "cakeml_ms": null,
+            "ocaml_ms": null,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": null,
+            "clang_ms": null,
+            "gcc_ms": null
+          }
+        },
+        "directional_ref": {
+          "ixcc_ms": 43.63,
+          "rss_mib": 0.375,
+          "peers": {
+            "lean4_ms": 130.3,
+            "compcert_ms": 119.9,
+            "cakeml_ms": 265.3,
+            "ocaml_ms": 59.98,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": 30.23,
+            "clang_ms": 29.32,
+            "gcc_ms": 30.66
+          }
+        }
+      },
+      {
+        "id": "nqueens",
+        "suite": "lists",
+        "input": "13",
+        "profile": "process",
+        "stratification": "rc",
+        "status": "placeholder",
+        "v05_cleanroom": {
+          "ixcc_ms": null,
+          "rss_mib": null,
+          "text_bytes": null,
+          "compile_s": null,
+          "recheck_s": null,
+          "verify_exe_s": null,
+          "peers": {
+            "lean4_ms": null,
+            "compcert_ms": null,
+            "cakeml_ms": null,
+            "ocaml_ms": null,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": null,
+            "clang_ms": null,
+            "gcc_ms": null
+          }
+        },
+        "directional_ref": {
+          "ixcc_ms": 505.8,
+          "rss_mib": 93.0,
+          "peers": {
+            "lean4_ms": 956.0,
+            "compcert_ms": 762.5,
+            "cakeml_ms": 1316.0,
+            "ocaml_ms": 746.4,
+            "koka_ms": 507.9,
+            "oxcaml_ms": null,
+            "rust_ms": 694.7,
+            "clang_ms": 702.1,
+            "gcc_ms": 718.7
+          }
+        }
+      },
+      {
+        "id": "queue",
+        "suite": "lists",
+        "input": "5000000",
+        "profile": "process",
+        "stratification": "rc",
+        "status": "placeholder",
+        "v05_cleanroom": {
+          "ixcc_ms": null,
+          "rss_mib": null,
+          "text_bytes": null,
+          "compile_s": null,
+          "recheck_s": null,
+          "verify_exe_s": null,
+          "peers": {
+            "lean4_ms": null,
+            "compcert_ms": null,
+            "cakeml_ms": null,
+            "ocaml_ms": null,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": null,
+            "clang_ms": null,
+            "gcc_ms": null
+          }
+        },
+        "directional_ref": {
+          "ixcc_ms": 113.1,
+          "rss_mib": 114.0,
+          "peers": {
+            "lean4_ms": 202.1,
+            "compcert_ms": 196.6,
+            "cakeml_ms": 486.1,
+            "ocaml_ms": 435.5,
+            "koka_ms": 271.3,
+            "oxcaml_ms": null,
+            "rust_ms": 276.7,
+            "clang_ms": 167.2,
+            "gcc_ms": 167.4
+          }
+        }
+      },
+      {
+        "id": "reverse",
+        "suite": "lists",
+        "input": "50000",
+        "profile": "process",
+        "stratification": "rc",
+        "status": "placeholder",
+        "v05_cleanroom": {
+          "ixcc_ms": null,
+          "rss_mib": null,
+          "text_bytes": null,
+          "compile_s": null,
+          "recheck_s": null,
+          "verify_exe_s": null,
+          "peers": {
+            "lean4_ms": null,
+            "compcert_ms": null,
+            "cakeml_ms": null,
+            "ocaml_ms": null,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": null,
+            "clang_ms": null,
+            "gcc_ms": null
+          }
+        },
+        "directional_ref": {
+          "ixcc_ms": 2143.0,
+          "rss_mib": 3.6,
+          "peers": {
+            "lean4_ms": 2358.0,
+            "compcert_ms": 1931.0,
+            "cakeml_ms": 2675.0,
+            "ocaml_ms": 26722.0,
+            "koka_ms": 1152.0,
+            "oxcaml_ms": null,
+            "rust_ms": 1335.0,
+            "clang_ms": 1684.0,
+            "gcc_ms": 1576.0
+          }
+        }
+      },
+      {
+        "id": "foldl",
+        "suite": "lists",
+        "input": "40000",
+        "profile": "process",
+        "stratification": "rc",
+        "status": "placeholder",
+        "v05_cleanroom": {
+          "ixcc_ms": null,
+          "rss_mib": null,
+          "text_bytes": null,
+          "compile_s": null,
+          "recheck_s": null,
+          "verify_exe_s": null,
+          "peers": {
+            "lean4_ms": null,
+            "compcert_ms": null,
+            "cakeml_ms": null,
+            "ocaml_ms": null,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": null,
+            "clang_ms": null,
+            "gcc_ms": null
+          }
+        },
+        "directional_ref": {
+          "ixcc_ms": 1471.0,
+          "rss_mib": 1.9,
+          "peers": {
+            "lean4_ms": 6451.0,
+            "compcert_ms": 1914.0,
+            "cakeml_ms": 4409.0,
+            "ocaml_ms": 1380.0,
+            "koka_ms": 2837.0,
+            "oxcaml_ms": null,
+            "rust_ms": 1592.0,
+            "clang_ms": 1576.0,
+            "gcc_ms": 1454.0
+          }
+        }
+      },
+      {
+        "id": "list-qsort",
+        "suite": "lists",
+        "input": "10000",
+        "profile": "process",
+        "stratification": "rc",
+        "status": "placeholder",
+        "v05_cleanroom": {
+          "ixcc_ms": null,
+          "rss_mib": null,
+          "text_bytes": null,
+          "compile_s": null,
+          "recheck_s": null,
+          "verify_exe_s": null,
+          "peers": {
+            "lean4_ms": null,
+            "compcert_ms": null,
+            "cakeml_ms": null,
+            "ocaml_ms": null,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": null,
+            "clang_ms": null,
+            "gcc_ms": null
+          }
+        },
+        "directional_ref": {
+          "ixcc_ms": 170.4,
+          "rss_mib": 2.6,
+          "peers": {
+            "lean4_ms": 900.3,
+            "compcert_ms": 160.0,
+            "cakeml_ms": 930.8,
+            "ocaml_ms": 2660.0,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": 183.3,
+            "clang_ms": 159.7,
+            "gcc_ms": 142.4
+          }
+        }
+      },
+      {
+        "id": "rbmap",
+        "suite": "trees",
+        "input": "2000000",
+        "profile": "process",
+        "stratification": "rc",
+        "status": "placeholder",
+        "v05_cleanroom": {
+          "ixcc_ms": null,
+          "rss_mib": null,
+          "text_bytes": null,
+          "compile_s": null,
+          "recheck_s": null,
+          "verify_exe_s": null,
+          "peers": {
+            "lean4_ms": null,
+            "compcert_ms": null,
+            "cakeml_ms": null,
+            "ocaml_ms": null,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": null,
+            "clang_ms": null,
+            "gcc_ms": null
+          }
+        },
+        "directional_ref": {
+          "ixcc_ms": 516.2,
+          "rss_mib": 91.5,
+          "peers": {
+            "lean4_ms": 515.3,
+            "compcert_ms": 585.3,
+            "cakeml_ms": 922.6,
+            "ocaml_ms": 329.0,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": 680.3,
+            "clang_ms": 326.4,
+            "gcc_ms": 278.2
+          }
+        }
+      },
+      {
+        "id": "rbmap_fbip",
+        "suite": "trees",
+        "input": "2000000",
+        "profile": "process",
+        "stratification": "rc",
+        "status": "placeholder",
+        "v05_cleanroom": {
+          "ixcc_ms": null,
+          "rss_mib": null,
+          "text_bytes": null,
+          "compile_s": null,
+          "recheck_s": null,
+          "verify_exe_s": null,
+          "peers": {
+            "lean4_ms": null,
+            "compcert_ms": null,
+            "cakeml_ms": null,
+            "ocaml_ms": null,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": null,
+            "clang_ms": null,
+            "gcc_ms": null
+          }
+        },
+        "directional_ref": {
+          "ixcc_ms": 301.4,
+          "rss_mib": 91.5,
+          "peers": {
+            "lean4_ms": 494.9,
+            "compcert_ms": 609.9,
+            "cakeml_ms": 1024.0,
+            "ocaml_ms": 288.0,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": 767.8,
+            "clang_ms": 354.4,
+            "gcc_ms": 296.0
+          }
+        }
+      },
+      {
+        "id": "rbmap_checkpoint",
+        "suite": "trees",
+        "input": "2000000 1",
+        "profile": "process",
+        "stratification": "rc",
+        "status": "placeholder",
+        "v05_cleanroom": {
+          "ixcc_ms": null,
+          "rss_mib": null,
+          "text_bytes": null,
+          "compile_s": null,
+          "recheck_s": null,
+          "verify_exe_s": null,
+          "peers": {
+            "lean4_ms": null,
+            "compcert_ms": null,
+            "cakeml_ms": null,
+            "ocaml_ms": null,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": null,
+            "clang_ms": null,
+            "gcc_ms": null
+          }
+        },
+        "directional_ref": {
+          "ixcc_ms": 4744.0,
+          "rss_mib": 3502.1,
+          "peers": {
+            "lean4_ms": 5104.0,
+            "compcert_ms": null,
+            "cakeml_ms": 2377.0,
+            "ocaml_ms": 3531.0,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": 3543.0,
+            "clang_ms": 4216.0,
+            "gcc_ms": 4093.0
+          }
+        }
+      },
+      {
+        "id": "const_fold",
+        "suite": "trees",
+        "input": "23",
+        "profile": "process",
+        "stratification": "rc",
+        "status": "placeholder",
+        "v05_cleanroom": {
+          "ixcc_ms": null,
+          "rss_mib": null,
+          "text_bytes": null,
+          "compile_s": null,
+          "recheck_s": null,
+          "verify_exe_s": null,
+          "peers": {
+            "lean4_ms": null,
+            "compcert_ms": null,
+            "cakeml_ms": null,
+            "ocaml_ms": null,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": null,
+            "clang_ms": null,
+            "gcc_ms": null
+          }
+        },
+        "directional_ref": {
+          "ixcc_ms": 1129.0,
+          "rss_mib": 578.0,
+          "peers": {
+            "lean4_ms": 2435.0,
+            "compcert_ms": 2638.0,
+            "cakeml_ms": 2271.0,
+            "ocaml_ms": 6809.0,
+            "koka_ms": 1405.0,
+            "oxcaml_ms": null,
+            "rust_ms": 3286.0,
+            "clang_ms": 2667.0,
+            "gcc_ms": 2374.0
+          }
+        }
+      },
+      {
+        "id": "binarytrees",
+        "suite": "trees",
+        "input": "21",
+        "profile": "process",
+        "stratification": "rc",
+        "status": "placeholder",
+        "v05_cleanroom": {
+          "ixcc_ms": null,
+          "rss_mib": null,
+          "text_bytes": null,
+          "compile_s": null,
+          "recheck_s": null,
+          "verify_exe_s": null,
+          "peers": {
+            "lean4_ms": null,
+            "compcert_ms": null,
+            "cakeml_ms": null,
+            "ocaml_ms": null,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": null,
+            "clang_ms": null,
+            "gcc_ms": null
+          }
+        },
+        "directional_ref": {
+          "ixcc_ms": 3957.0,
+          "rss_mib": 194.0,
+          "peers": {
+            "lean4_ms": 4237.0,
+            "compcert_ms": null,
+            "cakeml_ms": 7029.0,
+            "ocaml_ms": 4223.0,
+            "koka_ms": 4687.0,
+            "oxcaml_ms": null,
+            "rust_ms": 9898.0,
+            "clang_ms": 2601.0,
+            "gcc_ms": 1354.0
+          }
+        }
+      },
+      {
+        "id": "deriv",
+        "suite": "trees",
+        "input": "9",
+        "profile": "process",
+        "stratification": "rc",
+        "status": "placeholder",
+        "v05_cleanroom": {
+          "ixcc_ms": null,
+          "rss_mib": null,
+          "text_bytes": null,
+          "compile_s": null,
+          "recheck_s": null,
+          "verify_exe_s": null,
+          "peers": {
+            "lean4_ms": null,
+            "compcert_ms": null,
+            "cakeml_ms": null,
+            "ocaml_ms": null,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": null,
+            "clang_ms": null,
+            "gcc_ms": null
+          }
+        },
+        "directional_ref": {
+          "ixcc_ms": 27.14,
+          "rss_mib": 13.0,
+          "peers": {
+            "lean4_ms": 22.01,
+            "compcert_ms": 59.31,
+            "cakeml_ms": 36.46,
+            "ocaml_ms": 26.86,
+            "koka_ms": 15.96,
+            "oxcaml_ms": null,
+            "rust_ms": 55.22,
+            "clang_ms": 45.75,
+            "gcc_ms": 43.33
+          }
+        }
+      },
+      {
+        "id": "knuth-bendix",
+        "suite": "trees",
+        "input": "1500",
+        "profile": "process",
+        "stratification": "rc",
+        "status": "placeholder",
+        "v05_cleanroom": {
+          "ixcc_ms": null,
+          "rss_mib": null,
+          "text_bytes": null,
+          "compile_s": null,
+          "recheck_s": null,
+          "verify_exe_s": null,
+          "peers": {
+            "lean4_ms": null,
+            "compcert_ms": null,
+            "cakeml_ms": null,
+            "ocaml_ms": null,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": null,
+            "clang_ms": null,
+            "gcc_ms": null
+          }
+        },
+        "directional_ref": {
+          "ixcc_ms": 474.5,
+          "rss_mib": 0.383,
+          "peers": {
+            "lean4_ms": 582.7,
+            "compcert_ms": 343.2,
+            "cakeml_ms": 745.1,
+            "ocaml_ms": 279.9,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": 346.6,
+            "clang_ms": 335.4,
+            "gcc_ms": 277.8
+          }
+        }
+      },
+      {
+        "id": "boyer",
+        "suite": "trees",
+        "input": "300",
+        "profile": "process",
+        "stratification": "rc",
+        "status": "placeholder",
+        "v05_cleanroom": {
+          "ixcc_ms": null,
+          "rss_mib": null,
+          "text_bytes": null,
+          "compile_s": null,
+          "recheck_s": null,
+          "verify_exe_s": null,
+          "peers": {
+            "lean4_ms": null,
+            "compcert_ms": null,
+            "cakeml_ms": null,
+            "ocaml_ms": null,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": null,
+            "clang_ms": null,
+            "gcc_ms": null
+          }
+        },
+        "directional_ref": {
+          "ixcc_ms": 452.1,
+          "rss_mib": 1.3,
+          "peers": {
+            "lean4_ms": 509.4,
+            "compcert_ms": 557.0,
+            "cakeml_ms": 900.2,
+            "ocaml_ms": 375.6,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": 442.0,
+            "clang_ms": 551.1,
+            "gcc_ms": 488.0
+          }
+        }
+      },
+      {
+        "id": "fannkuch",
+        "suite": "arrays_crypto",
+        "input": "10",
+        "profile": "process",
+        "stratification": "rc",
+        "status": "placeholder",
+        "v05_cleanroom": {
+          "ixcc_ms": null,
+          "rss_mib": null,
+          "text_bytes": null,
+          "compile_s": null,
+          "recheck_s": null,
+          "verify_exe_s": null,
+          "peers": {
+            "lean4_ms": null,
+            "compcert_ms": null,
+            "cakeml_ms": null,
+            "ocaml_ms": null,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": null,
+            "clang_ms": null,
+            "gcc_ms": null
+          }
+        },
+        "directional_ref": {
+          "ixcc_ms": 950.5,
+          "rss_mib": 0.414,
+          "unboxed_opt_ms": 451.5,
+          "peers": {
+            "lean4_ms": 1159.0,
+            "compcert_ms": 146.7,
+            "cakeml_ms": 497.7,
+            "ocaml_ms": 159.3,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": 164.3,
+            "clang_ms": 156.0,
+            "gcc_ms": 160.7
+          }
+        }
+      },
+      {
+        "id": "nsieve",
+        "suite": "arrays_crypto",
+        "input": "10",
+        "profile": "process",
+        "stratification": "rc",
+        "status": "placeholder",
+        "v05_cleanroom": {
+          "ixcc_ms": null,
+          "rss_mib": null,
+          "text_bytes": null,
+          "compile_s": null,
+          "recheck_s": null,
+          "verify_exe_s": null,
+          "peers": {
+            "lean4_ms": null,
+            "compcert_ms": null,
+            "cakeml_ms": null,
+            "ocaml_ms": null,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": null,
+            "clang_ms": null,
+            "gcc_ms": null
+          }
+        },
+        "directional_ref": {
+          "ixcc_ms": 119.0,
+          "rss_mib": 25.7,
+          "unboxed_opt_ms": 91.5,
+          "peers": {
+            "lean4_ms": 142.3,
+            "compcert_ms": 40.88,
+            "cakeml_ms": 137.1,
+            "ocaml_ms": 62.84,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": 35.39,
+            "clang_ms": 38.0,
+            "gcc_ms": 35.62
+          }
+        }
+      },
+      {
+        "id": "array-qsort",
+        "suite": "arrays_crypto",
+        "input": "1000000",
+        "profile": "process",
+        "stratification": "rc",
+        "status": "placeholder",
+        "v05_cleanroom": {
+          "ixcc_ms": null,
+          "rss_mib": null,
+          "text_bytes": null,
+          "compile_s": null,
+          "recheck_s": null,
+          "verify_exe_s": null,
+          "peers": {
+            "lean4_ms": null,
+            "compcert_ms": null,
+            "cakeml_ms": null,
+            "ocaml_ms": null,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": null,
+            "clang_ms": null,
+            "gcc_ms": null
+          }
+        },
+        "directional_ref": {
+          "ixcc_ms": 139.2,
+          "rss_mib": 7.7,
+          "unboxed_opt_ms": 93.0,
+          "peers": {
+            "lean4_ms": 116.1,
+            "compcert_ms": 57.81,
+            "cakeml_ms": 139.4,
+            "ocaml_ms": 89.99,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": 55.82,
+            "clang_ms": 55.31,
+            "gcc_ms": 55.93
+          }
+        }
+      },
+      {
+        "id": "aes",
+        "suite": "arrays_crypto",
+        "input": "200000",
+        "profile": "process",
+        "stratification": "rc",
+        "status": "placeholder",
+        "v05_cleanroom": {
+          "ixcc_ms": null,
+          "rss_mib": null,
+          "text_bytes": null,
+          "compile_s": null,
+          "recheck_s": null,
+          "verify_exe_s": null,
+          "peers": {
+            "lean4_ms": null,
+            "compcert_ms": null,
+            "cakeml_ms": null,
+            "ocaml_ms": null,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": null,
+            "clang_ms": null,
+            "gcc_ms": null
+          }
+        },
+        "directional_ref": {
+          "ixcc_ms": 1684.0,
+          "rss_mib": 0.391,
+          "unboxed_opt_ms": 575.0,
+          "peers": {
+            "lean4_ms": 390.6,
+            "compcert_ms": 569.0,
+            "cakeml_ms": 3660.0,
+            "ocaml_ms": 1066.0,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": 65.53,
+            "clang_ms": 61.29,
+            "gcc_ms": 78.44
+          }
+        }
+      },
+      {
+        "id": "blake3",
+        "suite": "arrays_crypto",
+        "input": "4194304",
+        "profile": "process",
+        "stratification": "rc",
+        "status": "placeholder",
+        "v05_cleanroom": {
+          "ixcc_ms": null,
+          "rss_mib": null,
+          "text_bytes": null,
+          "compile_s": null,
+          "recheck_s": null,
+          "verify_exe_s": null,
+          "peers": {
+            "lean4_ms": null,
+            "compcert_ms": null,
+            "cakeml_ms": null,
+            "ocaml_ms": null,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": null,
+            "clang_ms": null,
+            "gcc_ms": null
+          }
+        },
+        "directional_ref": {
+          "ixcc_ms": 107.0,
+          "rss_mib": 13.7,
+          "unboxed_opt_ms": 55.0,
+          "peers": {
+            "lean4_ms": 49.4,
+            "compcert_ms": 21.61,
+            "cakeml_ms": 756.8,
+            "ocaml_ms": 31.85,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": 11.41,
+            "clang_ms": 9.85,
+            "gcc_ms": 11.29
+          }
+        }
+      },
+      {
+        "id": "stark-key-validate",
+        "suite": "arrays_crypto",
+        "input": "4000",
+        "profile": "process",
+        "stratification": "rc",
+        "status": "placeholder",
+        "v05_cleanroom": {
+          "ixcc_ms": null,
+          "rss_mib": null,
+          "text_bytes": null,
+          "compile_s": null,
+          "recheck_s": null,
+          "verify_exe_s": null,
+          "peers": {
+            "lean4_ms": null,
+            "compcert_ms": null,
+            "cakeml_ms": null,
+            "ocaml_ms": null,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": null,
+            "clang_ms": null,
+            "gcc_ms": null
+          }
+        },
+        "directional_ref": {
+          "ixcc_ms": 558.3,
+          "rss_mib": 0.375,
+          "unboxed_opt_ms": 295.0,
+          "peers": {
+            "lean4_ms": 332.8,
+            "compcert_ms": 175.1,
+            "cakeml_ms": 2649.0,
+            "ocaml_ms": 184.6,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": 38.14,
+            "clang_ms": 45.3,
+            "gcc_ms": 55.36
+          }
+        }
+      },
+      {
+        "id": "big-fib",
+        "suite": "bignums",
+        "input": "5000000",
+        "profile": "process",
+        "stratification": "pure_bignat",
+        "status": "placeholder",
+        "v05_cleanroom": {
+          "ixcc_ms": null,
+          "rss_mib": null,
+          "text_bytes": null,
+          "compile_s": null,
+          "recheck_s": null,
+          "verify_exe_s": null,
+          "peers": {
+            "lean4_ms": null,
+            "compcert_ms": null,
+            "cakeml_ms": null,
+            "ocaml_ms": null,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": null,
+            "clang_ms": null,
+            "gcc_ms": null
+          }
+        },
+        "directional_ref": {
+          "ixcc_ms": 325.7,
+          "rss_mib": 8.4,
+          "peers": {
+            "lean4_ms": 27.79,
+            "compcert_ms": 21.25,
+            "cakeml_ms": 70204.0,
+            "ocaml_ms": 21.49,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": 20.19,
+            "clang_ms": 19.62,
+            "gcc_ms": 19.5
+          }
+        }
+      },
+      {
+        "id": "factorial",
+        "suite": "bignums",
+        "input": "300000",
+        "profile": "process",
+        "stratification": "pure_bignat",
+        "status": "placeholder",
+        "v05_cleanroom": {
+          "ixcc_ms": null,
+          "rss_mib": null,
+          "text_bytes": null,
+          "compile_s": null,
+          "recheck_s": null,
+          "verify_exe_s": null,
+          "peers": {
+            "lean4_ms": null,
+            "compcert_ms": null,
+            "cakeml_ms": null,
+            "ocaml_ms": null,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": null,
+            "clang_ms": null,
+            "gcc_ms": null
+          }
+        },
+        "directional_ref": {
+          "ixcc_ms": 465.2,
+          "rss_mib": 19.7,
+          "peers": {
+            "lean4_ms": 68.14,
+            "compcert_ms": 52.36,
+            "cakeml_ms": 166463.0,
+            "ocaml_ms": 49.35,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": 47.79,
+            "clang_ms": 46.96,
+            "gcc_ms": 49.65
+          }
+        }
+      },
+      {
+        "id": "pi-digits",
+        "suite": "bignums",
+        "input": "5000",
+        "profile": "process",
+        "stratification": "pure_bignat",
+        "status": "placeholder",
+        "v05_cleanroom": {
+          "ixcc_ms": null,
+          "rss_mib": null,
+          "text_bytes": null,
+          "compile_s": null,
+          "recheck_s": null,
+          "verify_exe_s": null,
+          "peers": {
+            "lean4_ms": null,
+            "compcert_ms": null,
+            "cakeml_ms": null,
+            "ocaml_ms": null,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": null,
+            "clang_ms": null,
+            "gcc_ms": null
+          }
+        },
+        "directional_ref": {
+          "ixcc_ms": 232.6,
+          "rss_mib": 1.3,
+          "peers": {
+            "lean4_ms": 292.1,
+            "compcert_ms": 105.1,
+            "cakeml_ms": 2973.0,
+            "ocaml_ms": 253.5,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": 97.45,
+            "clang_ms": 93.65,
+            "gcc_ms": 100.5
+          }
+        }
+      },
+      {
+        "id": "big-mul",
+        "suite": "bignums",
+        "input": "2048 300",
+        "profile": "process",
+        "stratification": "pure_bignat",
+        "status": "placeholder",
+        "v05_cleanroom": {
+          "ixcc_ms": null,
+          "rss_mib": null,
+          "text_bytes": null,
+          "compile_s": null,
+          "recheck_s": null,
+          "verify_exe_s": null,
+          "peers": {
+            "lean4_ms": null,
+            "compcert_ms": null,
+            "cakeml_ms": null,
+            "ocaml_ms": null,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": null,
+            "clang_ms": null,
+            "gcc_ms": null
+          }
+        },
+        "directional_ref": {
+          "ixcc_ms": 486.1,
+          "rss_mib": 2.3,
+          "peers": {
+            "lean4_ms": 68.31,
+            "compcert_ms": 60.28,
+            "cakeml_ms": 30630.0,
+            "ocaml_ms": 64.89,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": 62.27,
+            "clang_ms": 62.21,
+            "gcc_ms": 60.24
+          }
+        }
+      },
+      {
+        "id": "big-div",
+        "suite": "bignums",
+        "input": "1024 200",
+        "profile": "process",
+        "stratification": "pure_bignat",
+        "status": "placeholder",
+        "v05_cleanroom": {
+          "ixcc_ms": null,
+          "rss_mib": null,
+          "text_bytes": null,
+          "compile_s": null,
+          "recheck_s": null,
+          "verify_exe_s": null,
+          "peers": {
+            "lean4_ms": null,
+            "compcert_ms": null,
+            "cakeml_ms": null,
+            "ocaml_ms": null,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": null,
+            "clang_ms": null,
+            "gcc_ms": null
+          }
+        },
+        "directional_ref": {
+          "ixcc_ms": 580.7,
+          "rss_mib": 1.7,
+          "peers": {
+            "lean4_ms": 73.0,
+            "compcert_ms": 73.69,
+            "cakeml_ms": 3715.0,
+            "ocaml_ms": 93.4,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": 69.99,
+            "clang_ms": 69.05,
+            "gcc_ms": 73.14
+          }
+        }
+      },
+      {
+        "id": "big-gcd",
+        "suite": "bignums",
+        "input": "512 100",
+        "profile": "process",
+        "stratification": "pure_bignat",
+        "status": "placeholder",
+        "v05_cleanroom": {
+          "ixcc_ms": null,
+          "rss_mib": null,
+          "text_bytes": null,
+          "compile_s": null,
+          "recheck_s": null,
+          "verify_exe_s": null,
+          "peers": {
+            "lean4_ms": null,
+            "compcert_ms": null,
+            "cakeml_ms": null,
+            "ocaml_ms": null,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": null,
+            "clang_ms": null,
+            "gcc_ms": null
+          }
+        },
+        "directional_ref": {
+          "ixcc_ms": 106.3,
+          "rss_mib": 8.3,
+          "peers": {
+            "lean4_ms": 37.32,
+            "compcert_ms": 38.58,
+            "cakeml_ms": 10504.0,
+            "ocaml_ms": 36.83,
+            "koka_ms": null,
+            "oxcaml_ms": null,
+            "rust_ms": 34.79,
+            "clang_ms": 34.88,
+            "gcc_ms": 33.53
+          }
+        }
+      }
+    ],
+    "outer_compiled_verifier": {
+      "module": "Ix.Cert.MultiStark.OuterCompiled",
+      "theorem_eq": "Ix.Cert.MultiStark.OuterCompiled.verifyEp1BalancedCompiled_eq",
+      "theorem_sound": "Ix.Cert.MultiStark.OuterCompiled.verifyEp1BalancedCompiled_sound_bits_124_ep1",
+      "status": "placeholder",
+      "text_kib": null,
+      "cert_mode02_kib": null,
+      "compile_s": null,
+      "verify_exe_s": null,
+      "verify_outer_elf_ms": null,
+      "verify_outer_lean_ms": null,
+      "verify_outer_rust_ms": null
+    },
+    "summary_suites": [
+      {
+        "id": "scalars",
+        "label": "Scalar loops & recursion",
+        "profile": "entry",
+        "fixtures": 9,
+        "status": "placeholder",
+        "v05_cleanroom_ratios": {
+          "lean4": null,
+          "compcert": null,
+          "cakeml": null,
+          "ocaml": null,
+          "koka": null,
+          "oxcaml": null,
+          "rust": null,
+          "clang": null,
+          "gcc": null
+        },
+        "directional_ref_ratios": {
+          "lean4": 2.49,
+          "compcert": 1.36,
+          "cakeml": 2.96,
+          "ocaml": 1.41,
+          "koka": null,
+          "oxcaml": null,
+          "rust": 0.83,
+          "clang": 0.84,
+          "gcc": 0.75
+        }
+      },
+      {
+        "id": "lists",
+        "label": "Linked lists & FBIP reuse",
+        "profile": "process",
+        "fixtures": 5,
+        "status": "placeholder",
+        "v05_cleanroom_ratios": {
+          "lean4": null,
+          "compcert": null,
+          "cakeml": null,
+          "ocaml": null,
+          "koka": null,
+          "oxcaml": null,
+          "rust": null,
+          "clang": null,
+          "gcc": null
+        },
+        "directional_ref_ratios": {
+          "lean4": 2.24,
+          "compcert": 1.25,
+          "cakeml": 2.95,
+          "ocaml": 4.02,
+          "koka": 1.19,
+          "oxcaml": null,
+          "rust": 1.21,
+          "clang": 1.14,
+          "gcc": 1.04
+        }
+      },
+      {
+        "id": "trees",
+        "label": "Trees & symbolic rewriting",
+        "profile": "process",
+        "fixtures": 8,
+        "status": "placeholder",
+        "v05_cleanroom_ratios": {
+          "lean4": null,
+          "compcert": null,
+          "cakeml": null,
+          "ocaml": null,
+          "koka": null,
+          "oxcaml": null,
+          "rust": null,
+          "clang": null,
+          "gcc": null
+        },
+        "directional_ref_ratios": {
+          "lean4": 1.26,
+          "compcert": 1.52,
+          "cakeml": 1.64,
+          "ocaml": 1.06,
+          "koka": 1.01,
+          "oxcaml": null,
+          "rust": 1.5,
+          "clang": 1.05,
+          "gcc": 0.88
+        }
+      },
+      {
+        "id": "arrays_crypto",
+        "label": "Unboxed arrays, crypto & verifier",
+        "profile": "process",
+        "fixtures": 6,
+        "status": "placeholder",
+        "v05_cleanroom_ratios": {
+          "lean4": null,
+          "compcert": null,
+          "cakeml": null,
+          "ocaml": null,
+          "koka": null,
+          "oxcaml": null,
+          "rust": null,
+          "clang": null,
+          "gcc": null
+        },
+        "directional_ref_ratios": {
+          "lean4": 0.63,
+          "compcert": 0.27,
+          "cakeml": 1.88,
+          "ocaml": 0.38,
+          "koka": null,
+          "oxcaml": null,
+          "rust": 0.13,
+          "clang": 0.13,
+          "gcc": 0.14
+        }
+      },
+      {
+        "id": "rc_all",
+        "label": "All certified RC workloads combined",
+        "profile": "process",
+        "fixtures": 28,
+        "status": "placeholder",
+        "v05_cleanroom_ratios": {
+          "lean4": null,
+          "compcert": null,
+          "cakeml": null,
+          "ocaml": null,
+          "koka": null,
+          "oxcaml": null,
+          "rust": null,
+          "clang": null,
+          "gcc": null
+        },
+        "directional_ref_ratios": {
+          "lean4": 1.62,
+          "compcert": 1.03,
+          "cakeml": 2.3,
+          "ocaml": 1.29,
+          "koka": 1.15,
+          "oxcaml": null,
+          "rust": 0.79,
+          "clang": 0.69,
+          "gcc": 0.62
+        }
+      },
+      {
+        "id": "bignums_pure",
+        "label": "Pure bignums (IxMP vs. pure CakeML)",
+        "profile": "process",
+        "fixtures": 6,
+        "status": "placeholder",
+        "v05_cleanroom_ratios": {
+          "lean4": null,
+          "compcert": null,
+          "cakeml": null,
+          "ocaml": null,
+          "koka": null,
+          "oxcaml": null,
+          "rust": null,
+          "clang": null,
+          "gcc": null
+        },
+        "directional_ref_ratios": {
+          "lean4": null,
+          "compcert": null,
+          "cakeml": 57.2,
+          "ocaml": null,
+          "koka": null,
+          "oxcaml": null,
+          "rust": null,
+          "clang": null,
+          "gcc": null
+        }
+      },
+      {
+        "id": "bignums_gmp",
+        "label": "Pure bignums (IxMP vs. GMP assembly peers)",
+        "profile": "process",
+        "fixtures": 6,
+        "status": "placeholder",
+        "v05_cleanroom_ratios": {
+          "lean4": null,
+          "compcert": null,
+          "cakeml": null,
+          "ocaml": null,
+          "koka": null,
+          "oxcaml": null,
+          "rust": null,
+          "clang": null,
+          "gcc": null
+        },
+        "directional_ref_ratios": {
+          "lean4": 0.22,
+          "compcert": 0.16,
+          "cakeml": null,
+          "ocaml": 0.19,
+          "koka": null,
+          "oxcaml": null,
+          "rust": 0.15,
+          "clang": 0.15,
+          "gcc": 0.15
+        }
+      }
+    ],
+    "unboxed_array_ablation": [
+      {
+        "id": "aes",
+        "input": "200000",
+        "status": "placeholder",
+        "boxed_baseline_ms": 1577.0,
+        "lean_ref_ms": 1575.0,
+        "unboxed_opt_ms": 575.0,
+        "text_boxed_kib": 112.7,
+        "text_unboxed_kib": 65.9,
+        "v05_cleanroom_ms": null,
+        "v05_text_kib": null
+      },
+      {
+        "id": "stark-key-validate",
+        "input": "4000",
+        "status": "placeholder",
+        "boxed_baseline_ms": 534.3,
+        "lean_ref_ms": 481.3,
+        "unboxed_opt_ms": 295.0,
+        "text_boxed_kib": 249.5,
+        "text_unboxed_kib": 176.7,
+        "v05_cleanroom_ms": null,
+        "v05_text_kib": null
+      },
+      {
+        "id": "blake3",
+        "input": "4194304",
+        "status": "placeholder",
+        "boxed_baseline_ms": 98.71,
+        "lean_ref_ms": 91.48,
+        "unboxed_opt_ms": 55.0,
+        "text_boxed_kib": 51.0,
+        "text_unboxed_kib": 22.8,
+        "v05_cleanroom_ms": null,
+        "v05_text_kib": null
+      },
+      {
+        "id": "fannkuch",
+        "input": "10",
+        "status": "placeholder",
+        "boxed_baseline_ms": 774.3,
+        "lean_ref_ms": 703.8,
+        "unboxed_opt_ms": 451.5,
+        "text_boxed_kib": 21.6,
+        "text_unboxed_kib": 13.7,
+        "v05_cleanroom_ms": null,
+        "v05_text_kib": null
+      },
+      {
+        "id": "array-qsort",
+        "input": "1000000",
+        "status": "placeholder",
+        "boxed_baseline_ms": 131.0,
+        "lean_ref_ms": 125.0,
+        "unboxed_opt_ms": 93.0,
+        "text_boxed_kib": 20.1,
+        "text_unboxed_kib": 8.8,
+        "v05_cleanroom_ms": null,
+        "v05_text_kib": null
+      },
+      {
+        "id": "nsieve",
+        "input": "10",
+        "status": "placeholder",
+        "boxed_baseline_ms": 119.0,
+        "lean_ref_ms": 118.5,
+        "unboxed_opt_ms": 91.5,
+        "text_boxed_kib": 8.7,
+        "text_unboxed_kib": 4.9,
+        "v05_cleanroom_ms": null,
+        "v05_text_kib": null
+      }
+    ]
+  },
+  "ixon_serialization": {
+    "status": "placeholder",
+    "formats": [
+      {
+        "id": "ixon_v5",
+        "name": "IxON (.ixe v5)",
+        "status": "placeholder",
+        "alpha_invariant": true,
+        "verified_codec": true,
+        "v05_pin": {
+          "init_std_raw_mb": null,
+          "init_std_zstd3_mb": null,
+          "init_std_zstd19_mb": null,
+          "mathlib_raw_mb": null,
+          "mathlib_zstd3_mb": null,
+          "mathlib_zstd19_mb": null
+        },
+        "prior_reference": {
+          "init_std_raw_mb": 122.7,
+          "init_std_zstd3_mb": 54.4,
+          "init_std_zstd19_mb": 38.1,
+          "mathlib_raw_mb": 1195.5,
+          "mathlib_zstd3_mb": 621.4,
+          "mathlib_zstd19_mb": 443.7,
+          "mathlib_body_raw_mb": 882.2,
+          "mathlib_body_zstd19_mb": 194.2,
+          "notes": "Anonymous .ixe (Sections 1-3); Mathlib constant bodies alone are 882.2 MB raw / 194.2 MB zstd -19."
+        }
+      },
+      {
+        "id": "olean",
+        "name": "Lean 4 .olean",
+        "status": "placeholder",
+        "alpha_invariant": false,
+        "verified_codec": false,
+        "v05_pin": {
+          "init_std_raw_mb": null,
+          "init_std_zstd3_mb": null,
+          "init_std_zstd19_mb": null,
+          "mathlib_raw_mb": null,
+          "mathlib_zstd3_mb": null,
+          "mathlib_zstd19_mb": null
+        },
+        "prior_reference": {
+          "init_std_raw_mb": null,
+          "init_std_zstd3_mb": null,
+          "init_std_zstd19_mb": 139.6,
+          "mathlib_raw_mb": null,
+          "mathlib_zstd3_mb": 1038.6,
+          "mathlib_zstd19_mb": 929.8,
+          "notes": "Per-module relocated C++ heap files."
+        }
+      },
+      {
+        "id": "lean4export_ndjson31",
+        "name": "lean4export (NDJSON 3.1)",
+        "status": "placeholder",
+        "alpha_invariant": false,
+        "verified_codec": false,
+        "v05_pin": {
+          "init_std_raw_mb": null,
+          "init_std_zstd3_mb": null,
+          "init_std_zstd19_mb": null,
+          "mathlib_raw_mb": null,
+          "mathlib_zstd3_mb": null,
+          "mathlib_zstd19_mb": null
+        },
+        "prior_reference": {
+          "init_std_raw_mb": 622.4,
+          "init_std_zstd3_mb": 106.9,
+          "init_std_zstd19_mb": 69.5,
+          "mathlib_raw_mb": 6342.7,
+          "mathlib_zstd3_mb": 1043.8,
+          "mathlib_zstd19_mb": 675.0,
+          "notes": "Patched exporter retaining isInternal roots; stock drops 13,630 Init+Std and 64,538 Mathlib decls."
+        }
+      },
+      {
+        "id": "hashmath_mode_a",
+        "name": "HashMath Mode A (Full Shatter >33 B)",
+        "status": "placeholder",
+        "alpha_invariant": true,
+        "verified_codec": false,
+        "v05_pin": {
+          "init_std_raw_mb": null,
+          "init_std_zstd3_mb": null,
+          "init_std_zstd19_mb": null,
+          "mathlib_raw_mb": null,
+          "mathlib_zstd3_mb": null,
+          "mathlib_zstd19_mb": null
+        },
+        "prior_reference": {
+          "init_std_raw_mb": 958.7,
+          "init_std_zstd3_mb": 904.3,
+          "init_std_zstd19_mb": 832.7,
+          "mathlib_raw_mb": 9280.1,
+          "mathlib_zstd3_mb": 9073.4,
+          "mathlib_zstd19_mb": null,
+          "mathlib_body_raw_mb": 5910.1,
+          "mathlib_body_zstd19_mb": 5263.7,
+          "notes": "Patched Subterm.lean; shatters all subterms >33 B (10.26M Init+Std / 101.11M Mathlib entries)."
+        }
+      },
+      {
+        "id": "hashmath_mode_b",
+        "name": "HashMath Mode B (DAG Shatter >33 B)",
+        "status": "placeholder",
+        "alpha_invariant": true,
+        "verified_codec": false,
+        "v05_pin": {
+          "init_std_raw_mb": null,
+          "init_std_zstd3_mb": null,
+          "init_std_zstd19_mb": null,
+          "mathlib_raw_mb": null,
+          "mathlib_zstd3_mb": null,
+          "mathlib_zstd19_mb": null
+        },
+        "prior_reference": {
+          "init_std_raw_mb": 451.4,
+          "init_std_zstd3_mb": 212.7,
+          "init_std_zstd19_mb": 161.1,
+          "mathlib_raw_mb": 4262.7,
+          "mathlib_zstd3_mb": 2413.8,
+          "mathlib_zstd19_mb": 1999.1,
+          "notes": "Patched Subterm.lean; shatters shared DAG nodes >33 B only (1.11M Init+Std / 11.03M Mathlib entries)."
+        }
+      }
+    ],
+    "prior_systems": [
+      {
+        "system": "zkPi (Lean 3 R1CS)",
+        "alpha_invariant": false,
+        "zk_argument": true,
+        "status": "placeholder",
+        "unit_or_init_std": "---",
+        "mathlib_scope": "14.1% sample",
+        "runtime_ref": "242 s/thm",
+        "peak_ram_ref": "OOM/TO (62.6%)"
+      },
+      {
+        "system": "Ixon-Rust (SP1 / ZisK)",
+        "alpha_invariant": true,
+        "zk_argument": true,
+        "status": "placeholder",
+        "unit_or_init_std": "14.0--17.6 s (1 thm)",
+        "mathlib_scope": "OOM",
+        "runtime_ref": "23.5 m (mergeSort)",
+        "peak_ram_ref": "147 GiB"
+      },
+      {
+        "system": "con-leche (NDJSON)",
+        "alpha_invariant": false,
+        "zk_argument": false,
+        "status": "placeholder",
+        "unit_or_init_std": "[TBD] (90.2 s)",
+        "mathlib_scope": "100% exported",
+        "runtime_ref": "[TBD] (17.8 m 1c)",
+        "peak_ram_ref": "---"
+      },
+      {
+        "system": "Ix 0.5 (IxCK + IxVM)",
+        "alpha_invariant": true,
+        "zk_argument": true,
+        "status": "placeholder",
+        "unit_or_init_std": "[TBD] (99.7 s)",
+        "mathlib_scope": "100% safe",
+        "runtime_ref": "[TBD] (6m 6.7s 32c)",
+        "peak_ram_ref": "84.4 GiB GPU"
+      }
+    ]
+  },
+  "truthlib_completeness": {
+    "catalog_revision": "ix-corpus-v4",
+    "catalog_packages": 120,
+    "excluded_packages": 4,
+    "native_drivers": 78,
+    "paper_cohort_count": 29,
+    "status": "placeholder",
+    "tiers": [
+      {
+        "tier": "Core Spine",
+        "count": 2,
+        "libraries": [
+          "Init+Std",
+          "Mathlib"
+        ],
+        "status": "placeholder"
+      },
+      {
+        "tier": "Mathlib Spine & Tactic Infrastructure",
+        "count": 7,
+        "libraries": [
+          "Batteries",
+          "Aesop",
+          "Qq",
+          "Plausible",
+          "ImportGraph",
+          "ProofWidgets",
+          "Cli"
+        ],
+        "status": "placeholder"
+      },
+      {
+        "tier": "Frontier Mathematics",
+        "count": 10,
+        "libraries": [
+          "FLT",
+          "Carleson",
+          "PrimeNumberTheoremAnd",
+          "PrimeGapsLib",
+          "Toric",
+          "Apportionmentlib",
+          "GibbsMeasure",
+          "Statlib",
+          "LeanCert",
+          "LeanMachineLearning"
+        ],
+        "status": "placeholder"
+      },
+      {
+        "tier": "CS, Verification, Crypto & Standalone",
+        "count": 10,
+        "libraries": [
+          "LeanSha256",
+          "Quantum4Lean",
+          "Pacioli",
+          "Parser",
+          "MD4Lean",
+          "LSpec",
+          "LeanSearchClient",
+          "TBD_Driver_27",
+          "TBD_Driver_28",
+          "TBD_Driver_29"
+        ],
+        "status": "placeholder"
+      }
+    ]
+  },
+  "margin_qr": {
+    "status": "placeholder",
+    "provenance": "deterministic-rc-demo",
+    "verifier_base_url": "https://argument.xyz/blog/ix-0-5",
+    "target_name": "ElabFLT",
+    "statement_utf8": "axiom flt_pinned (n : ℕ) (hn : 3 ≤ n) (a b c : ℕ) (ha : 0 < a) (hb : 0 < b) (hc : 0 < c) : a ^ n + b ^ n ≠ c ^ n\ndef FermatLastTheorem : Prop := ∀ n : ℕ, n > 2 → ∀ a b c : ℕ, a ≠ 0 → b ≠ 0 → c ≠ 0 → a ^ n + b ^ n ≠ c ^ n",
+    "leaf_hex": "8bb7a173939b4242775450a96b130c5f89f23762b279988c2a6f8065d28214b3",
+    "margin_257": {
+      "depth": 8,
+      "table_size": 256,
+      "proof_bytes": 257,
+      "index": 141,
+      "root_hex": "9864b914cff94c4b3eab16bab59c2a1071eca131d5d22034eae16da5a66b55be",
+      "proof_blake3_hex": "8e7ce60bc8132296fd3b3a9593dea86755c897d9dad915bb7ff6e854054294f4",
+      "proof_hex": null
+    },
+    "universal_2056": {
+      "depth": 64,
+      "proof_bytes": 2056,
+      "index_u64_hex": "495830350000008d",
+      "root_hex": "94a8c0ab22908b24bf34d86b4a970726400dc53fa2a0d1cf053e5ded5a99de5b",
+      "proof_blake3_hex": "4fb7ffa916518f226a50d0a463dbd2e03c7ae9355e5e59143324bdc5bada60a7",
+      "proof_hex": null
+    }
+  }
+}

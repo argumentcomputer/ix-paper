@@ -1,0 +1,133 @@
+% Figure 5 (in §6): End-to-End IxVM Consistency Proof Stack (No-False Chain)
+% Modular TikZ/PGF fragment for \input{figures/fig3_ixvm_proof_stack.tex}.
+% Preamble requirements:
+%   \usepackage{amsmath,amssymb,graphicx,xcolor,tikz}
+%   \usetikzlibrary{arrows.meta,positioning,fit,backgrounds,calc}
+%   \input{generated/numbers_v05.tex}
+{%
+\definecolor{linkblue}{RGB}{28,66,120}%
+\definecolor{draftblue}{RGB}{55,80,105}%
+\definecolor{boxbg}{RGB}{246,248,251}%
+\definecolor{boxborder}{RGB}{185,198,214}%
+\definecolor{ixBlueFill}{RGB}{237,243,252}%
+\definecolor{ixBlueEdge}{RGB}{45,92,154}%
+\definecolor{ixTealFill}{RGB}{234,246,245}%
+\definecolor{ixTealEdge}{RGB}{28,112,110}%
+\definecolor{ixAmberFill}{RGB}{253,246,234}%
+\definecolor{ixAmberEdge}{RGB}{164,104,30}%
+\definecolor{ixGreenFill}{RGB}{236,247,238}%
+\definecolor{ixGreenEdge}{RGB}{42,118,66}%
+\definecolor{ixWarnFill}{RGB}{252,242,242}%
+\definecolor{ixWarnEdge}{RGB}{162,66,66}%
+\definecolor{ixGroupBg}{RGB}{249,250,252}%
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[
+  font=\footnotesize,
+  >=Stealth,
+  layer/.style={
+    rectangle, rounded corners=2.5pt, draw=#1, line width=0.65pt,
+    text width=10.95cm, align=left, inner xsep=6pt, inner ysep=4.5pt,
+    execute at begin node=\raggedright
+  },
+  trust/.style={
+    rectangle, rounded corners=2.5pt, draw=ixWarnEdge, fill=ixWarnFill,
+    line width=0.6pt, text width=4.45cm, align=left, inner xsep=5.5pt, inner ysep=4pt,
+    font=\scriptsize\raggedright
+  },
+  arr/.style={->, draw=linkblue, line width=0.8pt},
+  tarr/.style={->, draw=ixWarnEdge, line width=0.65pt, dashed},
+  grphdr/.style={font=\scriptsize\bfseries, text=#1, inner sep=1pt}
+]
+  % ---- Bottom-to-Top 7-Layer Proof Stack (Layers 0-6) ----
+  \node[layer=ixBlueEdge, fill=ixBlueFill] (L0) at (0, 0) {%
+    \textbf{Layer 0: Foundational Axioms \& Set Model}\\
+    {\scriptsize Standard Lean axioms \texttt{[propext, Classical.choice, Quot.sound]} + \texttt{VSet.OmegaUniverses} ($\mathsf{ZFC}+\omega$ inacc.)}
+  };
+
+  \node[layer=ixBlueEdge, fill=ixBlueFill, above=0.44cm of L0] (L1) {%
+    \textbf{Layer 1: Certified Kernel \& Export (\texttt{IxCK} on Lean Terms \& \texttt{IxON})}\\
+    {\scriptsize Direct terms / $\mathrm{checkBytes}(E)\implies \exists\,\mathcal{M}\models E \;\land\; E\nvdash\bot$\; (\texttt{checkBytes\_no\_proof\_of\_False}, \texttt{CompileCorrect})}
+  };
+
+  \node[layer=ixTealEdge, fill=ixTealFill, above=0.44cm of L1] (L2) {%
+    \textbf{Layer 2: Eight-Stage Compiler-to-AIR Refinement (\texttt{IxCK} $\to$ \texttt{IxCC} $\to$ \texttt{Aiur})}\\
+    {\scriptsize $\mathrm{AIR}_{\mathrm{IxVM}}\text{ sat}\implies \mathrm{Fir}\text{ eval}\implies E\nvdash\bot$\quad (\texttt{CompiledDriverBridge}, \texttt{CompiledIxVM128}, \VZeroFiveCompiledIxvmTwoRunBits{}--\VZeroFiveCompiledIxvmSingleBits{}\,b)}
+  };
+
+  \node[layer=ixTealEdge, fill=ixTealFill, above=0.44cm of L2] (L3) {%
+    \textbf{Layer 3: \texttt{CertiFRI} Protocol Soundness on $\mathbb{F}_{p^3}=\mathbb{F}_p[X]/(X^3-X-1)$}\\
+    {\scriptsize $\mathrm{verify}(\pi)\implies\mathrm{AIR}\text{ sat}$:\; \VZeroFiveRomCeilingBits{}\,b ROM (\VZeroFiveCertiFriRbrBits{}\,b RBR) + \VZeroFiveQromConcreteBits{}\,b / \VZeroFiveQromFullCapBits{}\,b QRO + \texttt{v6-zk} HVZK}
+  };
+
+  \node[layer=ixTealEdge, fill=ixTealFill, above=0.44cm of L3] (L4) {%
+    \textbf{Layer 4: \VZeroFiveAggrShapes{}-Shape Recursive Aggregation \& Dynamic Linking (\texttt{ix\_aggr})}\\
+    {\scriptsize $\mathrm{DAG}\text{ sound}\land\mathrm{acyclic}\land\mathrm{ABI}\text{ valid}$\; (\texttt{MonolithicRom}, \texttt{Blake3BindingOn}, \texttt{RecursionMirrorH2}, \texttt{HashAcyclicity}, \texttt{EvalAbi})}
+  };
+
+  \node[layer=ixGreenEdge, fill=ixGreenFill, above=0.44cm of L4] (L5) {%
+    \textbf{Layer 5: \VZeroFiveShrinkerHops{}-Hop Outer Shrinker \& Merkle Inclusion (\texttt{Ix.Margin})}\\
+    {\scriptsize $\text{outer STARK }(<500\,\text{kB})\implies\text{root }R$ (\texttt{OuterTiling2Sound}, \texttt{OuterZkSound});\; +\,1--2\,kB (\VZeroFiveMarginProofBytes{}\,B demo) Merkle path}
+  };
+
+  \node[layer=ixAmberEdge, fill=ixAmberFill, above=0.44cm of L5] (L6) {%
+    \textbf{Layer 6: Self-Compiled Verifier Executable (\texttt{OuterCompiled})}\\
+    {\scriptsize $\text{ELF64 exit }0 \iff \mathrm{verifyCompact}=\mathsf{true}$\quad (\texttt{verifyEp1BalancedCompiled\_eq}, \texttt{plain\_exe\_sound})}
+  };
+
+  \node[grphdr=linkblue, above=0.14cm of L6.north west, anchor=south west] (hdrStack) {%
+    Mechanized No-\texttt{False} Stack (Layers 0--6, Bottom-Up Composition)
+  };
+
+  % ---- Right Rail: Key Cryptographic & Execution Boundaries ----
+  \node[trust, right=0.82cm of L2] (B0) {%
+    \textbf{Out-of-Circuit VK Derivation}\\
+    Deterministic $\mathrm{vk}_{\mathrm{IxVM}}$ (\texttt{ixvm\_vk}) re-derivation (non-circular G\"odel boundary)
+  };
+  \node[trust, right=0.82cm of L3] (B3) {%
+    \textbf{Idealized Hash Models}\\
+    Classical byte-ROM \& standard-QRO for BLAKE3 (ideal-sponge QRO; byte-level BLAKE3 post-0.5)
+  };
+  \node[trust, right=0.82cm of L4] (B2) {%
+    \textbf{Arbitrary-Depth PCD}\\
+    Recursive-composition knowledge assumption (\texttt{ChildKnowledgeAfter} + $\varepsilon_{\mathrm{hop}}$)
+  };
+  \node[trust, right=0.82cm of L5] (B1) {%
+    \textbf{Pinned Root \& Margin Path}\\
+    Out-of-circuit \texttt{FixedKeygen} (\texttt{hRoot}); textbook \texttt{Ix.Margin} path (DA via \texttt{TruthLib})
+  };
+  \node[trust, right=0.82cm of L6] (B4) {%
+    \textbf{Execution \& Prover Boundaries}\\
+    x86-64 Sail ISA agreement; host Lean/Rust/CUDA prover parity
+  };
+
+  \node[grphdr=ixWarnEdge, anchor=south west] (hdrTrust) at (B4.west |- hdrStack.south) {%
+    Key Trust Boundaries
+  };
+
+  % ---- Background Containers ----
+  \begin{scope}[on background layer]
+    \node[rectangle, rounded corners=3.5pt, draw=linkblue!55, dashed, line width=0.55pt,
+          fill=ixGroupBg, inner xsep=7pt, inner ysep=6pt,
+          fit=(hdrStack)(L0)(L1)(L2)(L3)(L4)(L5)(L6)] (grpStack) {};
+    \node[rectangle, rounded corners=3.5pt, draw=ixWarnEdge!65, dashed, line width=0.55pt,
+          fill=ixWarnFill!35, inner xsep=6pt, inner ysep=6pt,
+          fit=(hdrTrust)(B0)(B3)(B2)(B1)(B4)] (grpTrust) {};
+  \end{scope}
+
+  % ---- Bottom-up Spine Arrows ----
+  \draw[arr] (L0.north) -- (L1.south);
+  \draw[arr] (L1.north) -- (L2.south);
+  \draw[arr] (L2.north) -- (L3.south);
+  \draw[arr] (L3.north) -- (L4.south);
+  \draw[arr] (L4.north) -- (L5.south);
+  \draw[arr] (L5.north) -- (L6.south);
+
+  % ---- Boundary Connectors ----
+  \draw[tarr] (B0.west) -- (L2.east);
+  \draw[tarr] (B3.west) -- (L3.east);
+  \draw[tarr] (B2.west) -- (L4.east);
+  \draw[tarr] (B1.west) -- (L5.east);
+  \draw[tarr] (B4.west) -- (L6.east);
+\end{tikzpicture}%
+}%
+}%

@@ -7,11 +7,30 @@ J.C. Burnham, G.A. Barreto, A.L. Paulino, S.B. Burnham
 
 This repository is the drafting home for the Release 0.5 Ix research paper
 (archival preprint and companion paper outlines). Numeric macros, tables, and
-scannable margin QR codes are generated deterministically from
-[data/v05_manifest.json](data/v05_manifest.json).
+scannable margin QR codes are generated deterministically from typed Lean 4 data
+in [IxPaper/Manifest.lean](IxPaper/Manifest.lean).
 
 Start with [paper.tex](paper.tex), [outline.md](outline.md), and
 [claims.md](claims.md).
+
+## Release 0.5 Pin Status
+
+- **Pinned repositories:** `ix` @ `eb7dcc1339`,
+  `CertiFRI` @ `784c2b89` (including consolidated `multi-stark/`),
+  `Blake3.lean` @ `3f8b8056`, and `soundcalc` @ `aa65454`.
+- **Assurance manifests:** All 10 SHA-256 definitional closure manifests in
+  `ix@eb7dcc1339` match their pinned Lean digests bit-for-bit with zero
+  `sorry`, zero `Lean.ofReduceBool`/`Lean.trustCompiler`, and zero custom
+  axioms (`[propext, Classical.choice, Quot.sound]` only;
+  `CompiledIxVMClosureManifest`: 466 roots / 60,012 constants).
+- **Measurements & scope:** Completed 1× RTX PRO 6000 Blackwell (96 GiB VRAM)
+  4-hop blowup-32 (`lb=5`) runs for `Init+Std` and `Mathlib` (`IxVM-A` and
+  `IxVM-C`), quiet-box `r8i.16xlarge` Lean Kernel Arena and complete 28/28
+  certified `IxCC` / 10/10 `IxMP` / 6/6 grounded `ThreadShell` benchmarks, and
+  end-to-end certified statement elaboration (`ElabClaim`/`ElabFLT`, 4
+  `VerifyParams`-ABI frontend circuits) are recorded alongside remaining
+  multi-hardware, frontier, and `TruthLib` release-pin placeholders in
+  [IxPaper/Manifest.lean](IxPaper/Manifest.lean).
 
 ## Layout
 
@@ -19,14 +38,14 @@ Start with [paper.tex](paper.tex), [outline.md](outline.md), and
 |---|---|
 | [paper.tex](paper.tex) | Complete Release 0.5 manuscript: abstract, Page-1 margin QR, sections, references, and Appendices A–C |
 | [outline.md](outline.md) | Authoritative Release 0.5 outline, section budgets, and drafting plan |
-| [claims.md](claims.md) | Claim-to-evidence ledger mapping every technical claim to proof/manifest status |
-| [data/v05_manifest.json](data/v05_manifest.json) | Machine-readable measurement and margin-QR manifest (validated by `data/v05_manifest.schema.json`) |
+| [claims.md](claims.md) | Claim-to-evidence ledger (`C01`–`C17`) anchored to `ix@eb7dcc1339`, `CertiFRI@784c2b89`, and `IxPaper/Manifest.lean` |
+| [IxPaper/Schema.lean](IxPaper/Schema.lean), [IxPaper/Manifest.lean](IxPaper/Manifest.lean) | Strongly typed Lean 4.34.1 measurement/QR schema, compile-time invariant guards, and manifest data (`IxPaper/Data/*.lean`) |
 | [generated/](generated/) | Deterministic LaTeX macros (`numbers_v05.tex`), tables (`tab_*.tex`), and vector QR codes (`qr_*.pdf`) |
 | [figures/](figures/README.md) | Vector TikZ/PGF architectural and proof-stack figures |
 | [references.bib](references.bib) | Unified BibTeX bibliography |
 | [literature.md](literature.md) | Claim-to-citation map, prior-work positioning, and attribution guardrails |
-| [scripts/gen_paper_assets.py](scripts/gen_paper_assets.py) | Stdlib Python 3 manifest validator and asset/QR generator |
-| [scripts/check_paper_guards.py](scripts/check_paper_guards.py) | Automated consistency, Appendix C theorem-grounding, BibTeX, and privacy checks |
+| [scripts/GenPaperAssets.lean](scripts/GenPaperAssets.lean) | Pure Lean 4 manifest validator, BLAKE3/QR PDF generator, and LaTeX table/macro emitter (`lake exe gen-paper-assets`) |
+| [scripts/CheckPaperGuards.lean](scripts/CheckPaperGuards.lean) | Pure Lean 4 consistency, Appendix C theorem-grounding, BibTeX, claims, and privacy checker (`lake exe check-paper-guards`) |
 | `outline_*.md`, [ixde.md](ixde.md) | Companion paper outlines (`IxCK`, `IxCC`, `CertiFRI`, `IxPL`, `TruthLib`, `Valus`) and `IxDE` spec |
 
 ## Building
@@ -51,12 +70,13 @@ nix develop
 latexmk -pdf -pvc paper.tex
 ```
 
-To validate the manifest, regenerate `generated/`, and run the guard suite:
+To validate the Lean 4 manifest, regenerate `generated/`, and run the guard suite
+(inside `nix develop` if `lake` is not on your ambient `PATH`):
 
 ```sh
-python3 scripts/gen_paper_assets.py --check
-python3 scripts/gen_paper_assets.py --out-dir generated
-python3 scripts/check_paper_guards.py --verbose
+lake exe gen-paper-assets --check
+lake exe gen-paper-assets --out-dir generated
+lake exe check-paper-guards --repos <path-to-ix> <path-to-certifri> --verbose
 ```
 
 The preprint uses the standard LaTeX `article` class in a single-column,

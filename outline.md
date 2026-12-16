@@ -3,1217 +3,2560 @@
 
 ## Abstract
 
-Around 1637, Fermat wrote a note in the margin of Diophantus's Arithmetica
-claiming: (1) $a^n + b^n = c^n$ has no positive integer solutions for $n > 2$ and (2) a
-"marvelous proof" too large for that margin. Wiles proved (1) in 1994, and
-Anthropic PBC formalized it in Lean in 2026 using AI. As autoformalization makes
-proofs abundant, verification becomes a bottleneck. Succinct zero-knowledge
-arguments of Lean 4 typechecking refute (2), enabling efficient
-privacy-preserving deployment of formal proofs in resource-limited contexts and
-realizing a practical "argument-carrying code" instantiation of Necula and Lee's
-proof-carrying code paradigm.
+Around 1637, Fermat wrote a note in the margin of Diophantus's *Arithmetica* claiming that (1) $a^n + b^n = c^n$ has no positive integer solutions for $n > 2$ and (2) he possessed a "marvelous proof" too large for that margin. Wiles proved (1) in 1994, and Anthropic PBC formalized it in Lean in 2026 using AI. As autoformalization makes proofs abundant, verification becomes a bottleneck. Succinct zero-knowledge arguments of Lean 4 typechecking refute (2), enabling efficient privacy-preserving deployment of formal proofs in resource-limited contexts and realizing a practical "argument-carrying code" instantiation of Necula and Lee's proof-carrying code paradigm.
 
-We present Ix, an argument-carrying code system. The Ix Certified Compiler
-(IxCC) compiles Lean programs to Ix Objective Notation (IxON), an $\alpha$-invariant,
-content-addressed format checked by the Ix Certified Kernel (IxCK), proven
-sound relative to ZFC with countably many inaccessible cardinals; IxCC also
-supports certified elaboration binding a Lean syntax subset directly to IxON
-commitments. IxCC compiles IxON to zero-libc x86-64 binaries and AIR circuits
-via Aiur, a multi-field verified zkDSL. Compiling IxCK yields IxVM, a certified
-universal zkVM supporting recursive aggregation of dynamically linked circuits
-under a fixed verifying key. Over CertiFRI, a Lean-verified STARK protocol on
-Goldilocks $\mathbb{F}_{p^3}$, IxVM compresses Mathlib typechecking into a sub-500 kB
-zkSTARK in under an hour on one Blackwell GPU, with $\approx$128-bit
-Johnson-bound ROM and $\approx$64-bit QROM security. Pairing-based zkSNARKs
-reach sub-kilobyte proofs via trusted setups but are quantum-insecure. Instead,
-Ix amortizes an aggregated zkSTARK via transparent Merkle inclusion: a
-256-theorem table gives each a 257-byte path, so Fermat could have fit
-post-quantum evidence of his "marvelous proof" in his 262-byte margin note!
+We present Ix, an argument-carrying code system. Ix lowers Lean declarations to Ix Objective Notation (IxON), an $\alpha$-invariant, content-addressed format checked by the Ix Certified Kernel (IxCK), proven consistent relative to $\mathsf{ZFC}$ with countably many inaccessible cardinals, alongside certified elaboration binding a Lean syntax subset directly to IxON commitments. The Ix Certified Compiler (IxCC) compiles IxON to zero-`libc` x86-64 binaries and AIR circuits via Aiur, a multi-field verified zkDSL. Compiling IxCK through IxCC yields IxVM-C (paired with an independently verified hand-authored circuit twin, IxVM-A), a certified universal zkVM supporting recursive aggregation of dynamically linked circuits under a fixed verifying key. Over CertiFRI, a Lean-verified STARK protocol on Goldilocks $\mathbb{F}_{p^3}$, IxVM compresses Mathlib typechecking into a sub-500 KiB zkSTARK in 46 to 63 minutes on one Blackwell GPU, with 123–124-bit classical ROM and 61.5-bit post-quantum QROM security. Pairing-based zkSNARKs reach sub-kilobyte proofs via trusted setups but are quantum-insecure. Instead, Ix amortizes an aggregated zkSTARK via transparent Merkle inclusion: a 256-theorem table gives each a 257-byte path, while a practically unlimited $2^{64}$-theorem table gives a 2 KiB path. Fermat could have indeed fit evidence of his "marvelous proof" in his margin!
 
+## Introduction
 
+Propositions can be much smaller than their proofs. A simply stated theorem of one line can require hundreds of pages of justification. Yet despite this asymmetry between a proposition and its proof, in formal logic, proving and verifying are, over a concrete proof[^proof-search], *symmetric*: A typechecker must perform the same work on behalf of a proposer or a validator.
 
----
+[^proof-search]: Constructing such a proof artifact may require a proposer to
+    perform unbounded work, of course.
 
-## Document Metadata, 16-Page Budget, and Asset Index
+In 1670, Samuel de Fermat published the collected papers of his father, the mathematician Pierre de Fermat, including a curious note written in a copy of Bachet's 1621 edition of Diophantus's *Arithmetica*:
 
-- **Authors:** J.C. Burnham, G.A. Barreto, A.L. Paulino, S.B. Burnham *(Argument Computer Corporation)*
-- **Target Format:** Single-column archival preprint (`article`, 11 pt, centered 6" × 9" text block on US Letter; **16.00 pp** main text including title, abstract, figures, and tables; references and Appendices A–C outside the page limit).
-- **Release Baseline:** Ix **Release 0.5** (`v0.5.0` architecture: transparent post-quantum `CertiFRI` zkSTARKs `--stark` / `--stark-zk` + 257-byte BLAKE3 Merkle margin amortization as the sole production proof endpoint; pairing SNARKs demoted to `--allow-legacy`).
-- **Synchronized Paper Assets:**
-  - Vector TikZ/PGF sources: `figures/fig1_architecture.tex` … `figures/fig5_dynlink_elab.tex` (synchronized with inline Mermaid previews below; see `figures/README.md`).
-  - Manifest-driven reproducible numbers & tables: `data/v05_manifest.schema.json`, `data/v05_manifest.json`, `scripts/gen_paper_assets.py`.
-  - Claims & bibliography ledgers: `claims.md`, `references.bib`.
-  - Companion PL paper: `outline_ixpl.md` (*The Ix Programming Language*: `Ix.Frontend`, `IxVCS`, `IxStore`, `Lane`, and surface `Ix.Modes` metatheory).
+> It is impossible to separate a cube into two cubes, or a fourth power into two
+fourth powers, or in general, any power higher than the second, into two like
+powers. I have discovered a truly marvelous proof of this, which this margin is
+too narrow to contain.
 
-### Main-Text Page Budget (16.00 pp) & Appendices
+This note makes two claims, both intriguing. The first claim, which has since come to be known as "Fermat's Last Theorem", states that $a^n + b^n = c^n$ has no whole number solutions for $a, b, c$ all greater than $0$ and $n > 2$. This deceptively elementary statement puzzled mathematicians for centuries, until finally yielding to Andrew Wiles in 1994. Surprisingly, for such an elementary property of natural numbers, the proof of Fermat's Last Theorem required advanced modern mathematics, including theories of elliptic curves, well beyond the intellectual infrastructure of Fermat's time.
 
-| Section | Title | Budget | Key Visuals & Tables |
-|---|---|---:|---|
-| **Title & Abstract** | *Ix: But It Does Fit in the Margin!* (1,888-char ASCII abstract) | *(in §1)* | — |
-| **§1** | Introduction: From Proof-Carrying Code to Argument-Carrying Code | 2.00 pp | Figure 1 |
-| **§2** | Background and Related Work | 1.25 pp | Table 1 |
-| **§3** | Certificate Contract, IxON, and Certified Lean 4 Typechecking (`IxCK`) | 2.00 pp | — |
-| **§4** | `IxCC`: Certified Multi-Target Compilation (`Lean → IxON → {x86-64, Aiur}`) | 2.25 pp | Figure 2 |
-| **§5** | Compiled `IxVM`, `CertiFRI`, and Post-Quantum Soundness | 2.25 pp | — |
-| **§6** | Recursive Aggregation, Dynamic Linking, Certified Elaboration, & Marginal Compression | 2.00 pp | Table 2, Figures 4–5 |
-| **§7** | End-to-End Formal Assurance & Trust Architecture | 1.25 pp | Figure 3, Table 3 |
-| **§8** | Evaluation — Headline Results | 2.00 pp | Tables 4–7 |
-| **§9** | Limitations, Future Work: Ix 1.0, and Conclusion | 1.00 pp | — |
-| **Main Text Total** | **§§1–9** | **16.00 pp** | **5 Figures, 7 Main Tables** |
-| **Appendix A** | IxON — Wire Specification, Compact Margin Format, Worked Example, and Format Comparison | *outside* | TagN, Expr, Const, Claim, & Format Tables |
-| **Appendix B** | IxCC — IR Ladder, Dual Lowering, Compiled Verifier, and Full Compiler Benchmarks | *outside* | `OuterCompiled`, 34×10 K1–K5/`IxMP` Suite, `IxVM-C` vs. `IxVM-HW` |
-| **Appendix C** | IxVM Proofs — Mechanized Theorem Inventories, TruthLib Prototype Completeness, Hardware Normalization, and Reproducible 0.5 Build | *outside* | Tables C.1–C.5, 29-Library Cohort, AWS EC2 Tiers |
+But it is the second claim which has truly driven mathematic's long fascination with Fermat's Last Theorem: His confident assertion of a "truly marvelous proof", the demure declination by appeal to the margin, and the mystery of what his proof could have been, and whether it was right! Given what we now know about the Wiles proof, it seems probable that Fermat was in error, but for centuries the mathematical eye could imagine, just out of frame, a scrap of paper (Fermat does not make it sound like the proof was all that *much* bigger than the margin) with something wonderful on it. Alas for the size of the margin!
 
-### Figures Index (Inline Mermaid Previews & Vector TikZ Sources)
+Here, aptly to the tradition of the theorem, we examine Fermat's Marginal Claim using wildly anachronistic mathematical tools to show that, regardless of what Fermat's supposed "marvelous proof" was, his margin was in fact sufficient to contain strong cryptographic evidence of its correctness. Specifically, even if Fermat could not have fit the entire proof "in the clear" in his Diophantine margin, he could certainly have fit a succinct zero-knowledge proof of his proof's correctness[^merkle-inclusion].
 
-| Figure | Placement | Description | TikZ Source |
-|---|---|---|---|
-| **Figure 1** | §1.4 | Unified Ix 0.5 and Argument-Carrying Code architecture | `figures/fig1_architecture.tex` |
-| **Figure 2** | §4.2 | `IxCC` multi-target produce-and-recheck IR and grounding ladder | `figures/fig2_ixcc_ir_ladder.tex` |
-| **Figure 3** | §7.1 | End-to-end `IxVM` consistency proof stack (`No-False` chain) and trust boundaries | `figures/fig3_ixvm_proof_stack.tex` |
-| **Figure 4** | §6.4 | 4-hop compiled shrinker (`LeanTiling2V1`) and 257-byte transparent Merkle margin amortization | `figures/fig4_shrinker_margin.tex` |
-| **Figure 5** | §6.2 | Dynamic circuit linking (`ix_aggr` Shapes 17–18, `EvalAbi`) and certified statement elaboration (`ElabClaim`) | `figures/fig5_dynlink_elab.tex` |
+To be clear, on the theoretical basis, this result is a trivial composition of a computationally universal zkSNARK construction (of which there have been many) applied to the typechecker of a theorem proving system. Our contribution is a *specific* construction of such a protocol, implemented in the Lean programming language and proof assistant, with both extensive certification of correctness and security and practically useful performance. Additionally, our work touches on many other systems in programming languages, including certified compilation, content-addressing.
 
-### Tables Index (Main Text & Appendices)
+[^merkle-inclusion]: Or a Merkle path proving inclusion in the root of a zkSTARK, which is only able to fit in the margin on an *amortized* basis but has the great advantages of transparency and post-quantum security.
 
-| Table | Placement | Scope |
-|---|---|---|
-| **Table 1** | §2 | Comparative matrix across ZK proof checkers, RISC-V zkVMs, verified host kernels, verified compilers, FRI/STARK formalizations, content-addressed formats, and Ix 0.5 |
-| **Table 2** | §6.1 | Multi-toolchain 108-role bindings and cross-toolchain aggregation across Lean `v4.29.0`–`v4.36.0` under one fixed VK |
-| **Table 3** | §7.2 | Unified seven-layer trust architecture and explicit boundaries of Ix 0.5 |
-| **Table 4** | §8.2 | Multi-hardware AWS EC2-normalized whole-library proving (`Init+Std`, `Mathlib` across `g7e.8xlarge`, `g7e.24xlarge`, `p5en.48xlarge`, `r8i.16xlarge`) |
-| **Table 5** | §8.3 | Flagship 2026 frontier formalizations on `g7e.24xlarge` (`AnthropicFLT`, `ElabFLT`, OpenAI `NavierStokesAndEuler`, full Alpoge `Riemann`, extracted minified `GRH`, 257 B margin) |
-| **Table 6** | §8.4 | Headline `IxCC` native compiler ladder (34 fixtures × 10 compilers, K1–K5 / `IxMP`) and `OuterCompiled` EP1 balanced STARK verifier ELF + `.ix.cert` mode `0x02` |
-| **Table 7** | §8.5 | Headline IxON v5 serialization & hashing summary (vs. `.olean`, `lean4export`, `HashMath` Mode A/B) and matched prior-system comparisons (`zkPi`, `SP1`/`ZisK`, `con-leche`/`con-ron`) |
-| **App. A Tables** | Appendix A | `TagN(0/2/4)` rungs, expression flags, constant payloads, claim/proof wire framing, and full multi-format comparison (`HashMath`, `.olean`, `lean4export`, `.mmb`, `lean2dk`) |
-| **App. B Tables** | Appendix B | `OuterCompiled` verifier metrics, full 34-fixture × 10-compiler K1–K5/`IxMP` suite, K4 Pillars 1–3 ablations, and `IxVM-C` vs. `IxVM-HW` FFT & proof-LOC ablations |
-| **Tables C.1–C.5** | Appendix C | `git grep`-verified mechanized theorem inventories across all layers, 29-library TruthLib prototype completeness schema, and AWS EC2 cost-normalization table |
+While we hope the reader finds our *marginal* presentation amusing, there are
+serious consequences to our construction, particularly in an era where
+artificial intelligence is now capable of autonomously (or nearly autonomously)
+producing formal proofs to many storied problems in mathematics. A practical
+method of certifying formal properties succinctly and in zero-knowledge offers
+new primitives as we explore scientific questions of publication priority and
+human understanding and engineering questions around how to secure production
+systems.
 
----
+Section 0 traces the convergence of dependent type theory and succinct proofs
+and shows why naive zero-knowledge typechecking fails on both soundness and
+claim composition. Sections 1 and 2 introduce the `IxON` content-addressed wire
+representation and the set-theoretically grounded `IxCK` kernel. Sections 3
+through 5 build the `Aiur` circuit language, the `CertiFRI` post-quantum
+Multi-STARK verifier, and the direct `IxVM-A` circuit kernel with recursive
+aggregation and four-hop outer compression. Sections 6 and 7 introduce the
+dual-target `IxCC` compiler (emitting zero-`libc` x86-64 binaries and `Aiur`
+circuits) and compile `IxCK` itself into `IxVM-C` with dynamically linked
+circuits. Finally, Sections 8 and 9 synthesize argument-carrying code and return
+to Fermat's 262-byte margin.
 
-## §1. Introduction: From Proof-Carrying Code to Argument-Carrying Code *(2.00 pp)*
+**Release 0.5 scope and the path to Ix 1.0.** This working draft documents and
+evaluates **Ix Release 0.5**, a reproducible pre-1.0 snapshot of the stack
+(`ix@eb7dcc1339`, `CertiFRI@784c2b89`): the $\alpha$-invariant `IxON v5` wire
+format, the set-theoretically grounded `IxCK` kernel, the dual-target `IxCC`
+compiler (already shipping certified `1.3–31.5 KB` zero-`libc` static x86-64
+userspace ELFs under `seccomp` mode 2 with automatic count-free static reuse,
+leaf drops, and a backend `@[no_rc]` gate), both the hand-authored `IxVM-A` and
+compiled `IxVM-C` Multi-STARK virtual machines with dynamically linked circuits
+and certified statement elaboration, and `CertiFRI` Protocol `v6`/`v6-zk` at
+123 to 124 bits of classical random-oracle security and 61.5 bits of
+unconditional quantum-random-oracle security. We release this 0.5 draft
+alongside the pinned verifier toolchain and Fermat margin proof artifacts so
+that external contributors can audit and exercise the end-to-end construction
+immediately, ahead of a revised archival **Ix 1.0** edition of this paper.
+Between 0.6 and 1.0, that revision will incorporate four extensions detailed in
+the text: streamlining the `IxON` wire and container representation (§1);
+migrating the transcript hash and extension field to Protocol `v7` (64-byte
+BLAKE2b-512 over quintic Goldilocks $\mathbb{F}_{p^5}$) for Ix 1.0's 128-bit
+post-quantum soundness and composing the outer shrinker with the Module-SIS
+`Akita` commitment scheme for sub-100 KiB standalone post-quantum proofs (§4.3,
+alongside succinct mode-`0x02` `.ix.cert` executable certificates in §6.2);
+extending `IxCC` to a bare-metal, hard-real-time `no-rc` embedded profile with
+completed source-level `@[no_rc]`/`@[unique]` mode checking, no-allocator
+static-region and stack-only execution under certified stack and WCET bounds,
+MMIO/volatile semantics, and ARM/RISC-V backends (§6.2, §6.4); and publishing
+the assembled multi-toolchain `TruthLib` proved library catalog (§8.2).
 
-### 1.1 Fermat's Margin and the Shifting Economics of Formal Verification
-- **The three-way mathematical asymmetry:** Stating a proposition, discovering a proof, and independently verifying that proof occupy radically different resource regimes. Around 1637, Pierre de Fermat recorded a famous handwritten observation in his copy of Bachet's 1621 edition of Diophantus's *Arithmetica* (`diophantus1621arithmetica`), published posthumously by Samuel de Fermat in 1670 (`diophantus1670arithmetica`):
-  > *"It is impossible to separate a cube into two cubes, or a fourth power into two fourth powers, or in general, any power higher than the second, into two like powers. I have discovered a truly marvelous proof of this, which this margin is too narrow to contain."*
-  - Exact 262-byte ASCII Latin transcription (spaces and punctuation included; verified verbatim with `in duas eiusdem`):
-    `Cubum autem in duos cubos, aut quadratoquadratum in duos quadratoquadratos & generaliter nullam in infinitum ultra quadratum potestatem in duas eiusdem nominis fas est dividere cuius rei demonstrationem mirabilem sane detexi. Hanc marginis exiguitas non caperet.`
-  - Fermat's note makes two distinct claims: (1) $a^n + b^n = c^n$ has no positive integer solutions for $n > 2$, and (2) he possessed a "marvelous proof" too large to fit in that 262-byte margin. Andrew Wiles—with Richard Taylor—proved (1) in 1994 (published 1995, `wiles1995flt`, `taylor1995hecke`) across over a hundred pages of elliptic-curve and modular-form machinery.
-- **Interactive theorem provers and Curry–Howard:** Grounded in the Curry–Howard correspondence (`wadler2015propositions`), interactive theorem provers descended from the Calculus of Inductive Constructions (`coquand1988coc`)—such as Rocq (`rocqHistory`) and Lean 4 (`moura2021lean4`, `ullrich2023frontend`)—reduce proof verification to typechecking a proof term in a small trusted *kernel*, shifting human trust from individual arguments to a single general-purpose checker.
-- **Autoformalization flips the bottleneck from authoring to verification:** For decades, large formalizations—such as the four-color theorem (`gonthier2008fourcolor`), the seL4 microkernel (`klein2009sel4`), and CompCert (`leroy2009formal`)—were bottlenecked on multi-person-year specialist effort. In 2026, AI-assisted formalization has compressed authoring time by orders of magnitude:
-  - Josef Urban reported ~130,000 lines of formal topology in Megalodon over two weeks for roughly \$100 in subscription charges (`urban2026topology`);
-  - `LeanMarathon` produced 8,513 Lean 4 lines formalizing Erdős–Graham irrationality results in ~3 days for \$257.17 in API-equivalent usage (`zhang2026leanmarathon`);
-  - Automatic textbook formalization produced 340 definitions and theorems (130,000 Lean lines) in one week at an estimated \$100,000 cached inference cost (\$430,000 uncached list price, `gloeckle2026textbook`);
-  - Building on Mathlib (`mathlib2020`), Buzzard's Imperial College FLT project (`imperialflt`, `ukri2024formalisingfermat`), and `flt-regular` (`brasca2025regularflt`), Anthropic PBC formalized Fermat's Last Theorem in Lean 4 over 11 days using Claude agents (`anthropic2026flt`, `anthropic2026fltrepo`, alongside Vinogradov's Three Primes Theorem in 3 days on personal subscriptions);
-  - Parallel 2026 unrefereed research formalizations have targeted results toward the Generalized Riemann Hypothesis (`grhlean2026`, `alpoge2026remark`) and finite-time blowup for forced 3D Navier–Stokes and 3D Euler equations (`openai2026nsrepo`, `openai2026nsblog`).
-  - *(Economic caveat, per `literature.md`):* Subscription and inference tallies are case-study figures rather than full project budgets (excluding human setup, statement-fidelity review, and compute provisioning), and unrefereed 2026 research formalizations are treated strictly as stress-test workloads rather than peer-reviewed mathematical claims.
-- **The consumer verification wall:** Cheaper proof generation amplifies *verification* cost. Anthropic's 13-million-line FLT development requires 5 h 32 m to build from scratch (96 jobs, 153 GB peak RAM); independently rechecking its 37.8 GB export requires 30 minutes with a patched `nanoda` kernel (`nanoda`, 16 threads, 40 GB RAM, excluding export) or 14 h 46 m with Lean's `comparator` (`comparator_fro`, 230 GB peak RAM) (`anthropic2026fltrepo`). Every downstream consumer, embedded device, or protocol verifier must otherwise repeat this $O(|E|)$ replay—and see the full proof term in cleartext.
+## 0 Background and Motivation
 
-### 1.2 From Proof-Carrying Code to Argument-Carrying Code
-- **Refuting Fermat's second claim:** Succinct zero-knowledge arguments of Lean 4 typechecking (`goldwasser1989knowledge`, `bensasson2018stark`) collapse the verification asymmetry: a prover generates a compact, publicly verifiable cryptographic argument once, and any resource-limited verifier checks it in milliseconds without replaying or even inspecting the proof term.
-- **Argument-carrying code (ACC):** Necula and Lee's *proof-carrying code* (`necula1997pcc`) and Appel's *foundational proof-carrying code* (`appel2001fpcc`) envisioned binaries and data arriving alongside machine-checkable proofs of their safety. Under Curry–Howard, mathematical theorems, executable programs, elaborated surface statements, and committed datasets inhabit the same dependent type theory. Replacing linear-size proof terms with succinct, composable zero-knowledge arguments (`chiesa2010pcd`, `bitansky2013recursive`) yields practical **argument-carrying code**: a theorem (identified by content hash or provably elaborated source text), a compiled zero-libc x86-64 executable, or a committed dataset can each carry succinct post-quantum evidence of its own correctness across trust boundaries.
+Around the same time as Andrew Wiles was working on his proof of Fermat's Last
+Theorem, a group of researchers at the *Institut national de recherche en
+sciences et technologies du numérique* (INRIA) released an interactive theorem
+proving system, now called Rocq [^rocq]. While there are earlier examples of
+mechanized theorem proving, such as De Bruijn's work on Automath in the 1960s,
+Rocq approached formalization as a task for general *programming languages*,
+rather for specialized logic calculators. This extended the
+theoretical notion of the Curry-Howard correspondence between formal logic and
+type theory to the practical, blurring the line between a proof of an abstract
+mathematical proposition, such as the proof of the Four Color
+Theorem[^four-color], and a functional program whose types certified its
+invariants, such as the CompCert certified C compiler[^comp-cert].
 
-### 1.3 The Proving-Performance / Formal-Soundness / Extensibility Trilemma
-Realizing argument-carrying code for full Lean 4 confronts a three-way bind that no prior system resolves simultaneously:
-1. **Proving performance (general-purpose zkVMs vs. specialized circuits):** Running a host typechecker inside a static RISC-V zkVM (`sp1Overview`, `zisk`) or a double-interpreted Lisp step circuit (`amin2023lurk`, `yatima`) routes every pointer chase, tag dispatch, and heap allocation through instruction fetch/decode and byte-addressed memory (or per-cell Poseidon hashing), inflating each Lean kernel reduction heartbeat to 97,000–162,300 RISC-V cycles even on compact binary inputs (§8) and exhausting host RAM on single `Init` theorems.
-2. **Formal soundness under private witnesses (explosion resistance vs. manual proof burden):** Hand-written custom arithmetic circuits recover GPU proving speed, but under zero-knowledge/private witnesses any soundness bug admitting an inhabitant of `False` enables silent `@False.elim` (*ex falso quodlibet*) forgery of *any* public proposition without altering the statement. Yet manually verifying a hand-written Lean 4 kernel circuit (`IxVMRefinement`) required ~487k LOC of brittle, non-reusable per-circuit refinement proofs that break under every optimization.
-3. **Extensibility under a fixed verifying key:** Monolithic fixed-circuit zkVMs cannot absorb new verified workloads—such as compiling a binary soundness-trailer checker (`verifySoundShipped`), proving human-readable source-statement elaboration (`ElabClaim`), or linking domain precompiles—without forking the VM and rotating verifying keys across every downstream verifier.
+[^rocq]: First released in 1989 as Coq, after Thierry Coquand's work on the
+    Calculus of Constructions, and renamed Rocq in 2025 after INRIA's
+    Rocquencourt campus.
 
-### 1.4 Unified Ix 0.5 Overview
-- Ix resolves this trilemma via **certified multi-target compilation** from one $\alpha$-invariant, content-addressed representation (**IxON v5**) and one Mathlib-free certified Lean 4 typechecker (**`IxCK`**) through one produce-and-recheck certified compiler (**`IxCC`**) targeting *both* standalone zero-libc **x86-64 ELF64** binaries and multi-field circuits in **`Aiur`**, our formally verified zkDSL instantiated over **`CertiFRI`**:
-  - Compiling `IxCK` through `IxCC` into `Aiur` produces **`IxVM`**, a single-source certified universal zkVM supporting 19-shape recursive aggregation (`ix_aggr`) and **dynamic circuit linking** under a fixed verifying key (powering proof-carrying native binaries and certified source-statement elaboration `ElabClaim` / `ElabFLT`).
-  - Executing over **`CertiFRI`** on Goldilocks $\mathbb{F}_{p^3} = \mathbb{F}_p[X]/(X^3 - X - 1)$ with a 4-hop compiled shrinker compresses whole-library typechecking (e.g., Mathlib in under an hour on a single Blackwell GPU) into a single **sub-500 kB transparent post-quantum zkSTARK** (`--stark` / `--stark-zk`), verified either in Lean/Rust or by **`OuterCompiled`**—a standalone zero-libc x86-64 STARK verifier ELF compiled by `IxCC` itself.
-  - Rather than relying on pairing-based zkSNARKs (whose trusted setups remain unsatisfying and whose elliptic-curve assumptions are quantum-insecure, demoted to `--allow-legacy` in §6 and §9), Ix achieves sub-margin evidence transparently by **amortizing an aggregated zkSTARK over a 256-theorem BLAKE3 Merkle table**: each theorem carries a **257-byte** transparent post-quantum inclusion path (`1 B index + 8 × 32 B siblings`), fitting strictly inside Fermat's 262-byte margin note.
-- *Scope boundary with companion paper (`IxPL`):* Standalone programming-language ergonomics built atop this core—the full pure frontend (`Ix.Frontend`), semantic VCS (`IxVCS`), 4-tier content-addressed P2P store (`IxStore`), multi-agent proving workbench (`Lane`), and surface substructural mode metatheory (`Ix.Modes`)—are presented in a companion paper (`IxPL`).
+Over the subsequent years, this idea of a single unified dependently-typed
+system where the programmer performs mathematics in their types, and
+the mathematician programs in their proofs, went on to influence both
+popular industrial languages like OCaml, Haskell and Rust, as well as the
+subsequent theorem proving systems like Lean. While heavily steeped in the
+tradition of Rocq, Lean differs from it by defining a more minimal trusted
+kernel, but with additional support for features like quotient typing and
+first-class metaprogramming (unifying the term and tactics languages), and
+greater integration with a modern developments in functional runtime[^perceus]
+systems and compilation[^lcnf].
 
-#### Figure 1 — Unified Ix 0.5 and Argument-Carrying Code Architecture
+In 2026 [exact date], building on the *mathlib* formal mathematics library in Lean, and the
+formalization work of Kevin Buzzard, researchers at Anthropic used their Claude
+artificial intelligence system to complete a Lean formalization of Fermat Last's
+Theorem. The proof, although over 13 million lines long, took Anthropic only
+11 days. Over the following weeks, a wave of AI-assisted formal proofs
+shook mathematics, not just for solved but unformalized theorems, but
+proofs of many of the hardest, most famous open problems, such as Navier-Stokes,
+the Riemann Hypothesis, the abc conjecture, etc.[^ai-proofs]
 
-```mermaid
-flowchart TD
-    L4["Lean 4 Formal Proofs, Programs, and Statements"]
-    IXON["IxON v5 (.ixe, TagN 0/2/4, 5-Tuple Consts, BLAKE3, Sec. 7 Meta)"]
-    IXCK["IxCK (Certified Lean 4 Typechecker, ZFC + omega inacc., VSet)"]
-    FRONT["IxCC Shared Front-Half (Src -> SrcG -> Lam -> Anf -> Fir)"]
+[^ai-proofs]: The mood of many is perhaps best captured by the November 25th blog post by Scott Aaronson, Schlumberger Centennial Chair of Computer Science at the University of Texas at Austin, titled [HOLY SHIT HOLY SHIT HOLY SHIT HOLY SHIT](https://scottaaronson.blog/?p=10379). [cite riemann, abc, etc proofs (you're going to want to hedge, but trust me, if you look up the recent news, you don't need to)]
 
-    subgraph TargetZK["Target 1: Backward-Sound ZK Pipeline (Formal Aiur)"]
-        AIUR["IxCCAiur -> Formal Aiur (Multi-Field Verified zkDSL)"]
-        IXVM["Compiled IxVM (22.5 MB Certified .ixa, Fixed Verifying Key)"]
-        DYN["Dynamically Linked Circuits (ElabClaim, verifySoundShipped)"]
-        AGGR["ix_aggr (19-Shape Recursive Aggregation over CertiFRI F_p^3)"]
-        SHRINK["4-Hop Compiled Shrinker (LeanTiling2V1 -> Sub-500 kB zkSTARK)"]
-        MARGIN["Ix.Margin (256-Theorem BLAKE3 Tree -> 257 B Path vs. 262 B Margin)"]
-    end
+Yet this sudden super-abundance of formal proofs also mechanises the asymmetry
+between proposition and verification. The formal statement of Fermat's Last
+Theorem in Lean is compact [detail]:
 
-    subgraph TargetNative["Target 2: Forward-Refined Native Pipeline (x86-64)"]
-        X86["IxCC Native -> Zero-libc x86-64 ELF64 + .ix.cert Mode 0x02 Trailer"]
-        VER["OuterCompiled Zero-libc x86-64 STARK Verifier ELF (verifyEp1BalancedCompiled_eq)"]
-    end
+> def FermatLastTheorem : Prop := ∀ n : ℕ, n > 2 → ∀ a b c : ℕ, a ≠ 0 → b ≠ 0 → c ≠ 0 → a ^ n + b ^ n ≠ c ^ n
 
-    L4 -->|"Ix.Cert (CompileCorrect)"| IXON
-    IXON --> IXCK
-    IXON --> FRONT
-    IXCK -.->|"Compiled from single source"| FRONT
-    FRONT -->|"Backward-sound lowering"| AIUR
-    FRONT -->|"Forward-refined compilation"| X86
-    AIUR --> IXVM
-    AIUR --> DYN
-    IXVM --> AGGR
-    DYN --> AGGR
-    AGGR -->|"CertiFRI v6 / v6-zk"| SHRINK
-    SHRINK -->|"Single transparent zkSTARK"| MARGIN
-    X86 -->|"Dogfooded verifier ELF"| VER
-    SHRINK -->|"Sub-500 kB zkSTARK"| VER
-    MARGIN -->|"257 B Merkle inclusion"| VER
+However, Anthropic's thirteen-million-line proof takes over five hours to build from scratch on a 96-core server, and independently rechecking its 37.8 GB kernel export requires half an hour and 40 GB of RAM with a fast external checker (`nanoda`), or nearly fifteen hours and 230 GB of RAM with Lean's reference `comparator`. Every verifier must either repeat that linear replay over the entire proof corpus in the clear, or fall back on trusting someone else's machine.
+
+Another idea from the late 1980s offers a solution: In 1985, Goldwasser, Micali and Rackoff introduced *zero-knowledge* proofs, where a prover can interactively convince a verifier of some computational claim *without* revealing anything other than the fact of that claim. In 1986, Fiat and Shamir removed the interactivity requirement using *random oracle* model (instantiated in practice by cryptographic hash function). A few years later Kilian (1992) and Micali (1994) extended this work with probabilistic checking and Merkle trees to achieve *succinctness*, showing that in, principle, it was possible to compress an arbitrary nondeterministic computation into a succinct argument, without revealing *any* information about that computation other than the result. For more than two decades, general-purpose succinct arguments remained a curiosity, with astronomical proving costs too large for real programs. This began to change in the late 2010s, as the growth of blockchain networks funneled large amounts of capital into applied cryptographic research, driving innovations in zkSNARKs based on elliptic curves with pairings, Fast Reed-Solomon Interactive (FRI) proofs of proximity, lookup arguments, recursion, and much more, that have made succinct proving increasingly practical.
+
+One of the most popular abstractions to emerge from this blockchain-fueled cryptography wave has been the *zero knowledge virtual machine (zkVM)[^zkvm]. While zero-knowledge protocols require hard-coding a particular computation to be proven as an arithmetic circuit, they would not be useful without allowing the prover to pass *arbitrary* inputs to that circuit. A clever idea, then, is to achieve universal computation on a single circuit by hardcoding the execution function of a Turing-complete instruction set, and then passing dynamically chosen programs as data inputs. Influenced by stack machine models providing universal smart-contract programmability in distributed consensus protocols, particularly Ethereum, many zkVM projects began by directly encoding Ethereum Virtual Machine semantics in their cryptography. Later systems adapted this directly to hardware instruction-set architectures like RISC-V, which can be directly output by compilers of popular programming languages like C, Go and Rust.
+
+However, this zkVM approach introduces several problems. First, achieving universality through proving ISA execution incurs substantial overhead to emulate in algebraic fields constructs optimized for hardware. Second, zkVMs implicitly include compilation in their trust model. So while in principle, one could use e.g. a RISC-V zkVM to prove the execution of compiled Lean kernel binary, the performance cost for doing so is large, and the results are dubious from a soundness perspective.
+
+The principle of explosion states *ex falso quodlibet*, from a contradiction, you can prove anything. In Lean, this is mechanized as:
+
+```lean
+def False.elim {C : Sort u} (h : False) : C := nomatch h
+def absurd {a b : Prop} (h₁ : a) (h₂ : ¬a) : b := False.rec _ (h₂ h₁)
 ```
 
-**Caption:** *Unified Ix 0.5 and Argument-Carrying Code architecture.* Lean 4 environments compile to content-addressed IxON v5 via `Ix.Cert` (`CompileCorrect`). A single certified Lean 4 typechecker (`IxCK`) serves both as a standalone host checker and as source input to `IxCC`'s shared front-half, which branches into two certified backends: (1) Formal Aiur (`IxCCAiur`), producing both the compiled universal `IxVM` (under a fixed verifying key) and dynamically linked circuits (`ElabClaim`, `verifySoundShipped`) aggregated by 19-shape `ix_aggr` over `CertiFRI` on Goldilocks $\mathbb{F}_{p^3} = \mathbb{F}_p[X]/(X^3 - X - 1)$, compressed by the 4-hop `LeanTiling2V1` shrinker into a sub-500 kB transparent post-quantum zkSTARK and amortized via `Ix.Margin` to 257 B per theorem; and (2) zero-libc x86-64 ELF64 executables with `.ix.cert` mode `0x02` trailers, including the dogfooded certified STARK verifier (`OuterCompiled`).
+The effect is to allow you bootstrap any soundness bug in your trusted codebase
+into a proof of any theorem. This is why some Lean kernels like `con-leche` go
+to elaborate lengths to ground their consistency (whether you can produce a
+`False` contradiction) in more fundamental set theory models[^zfc]. Still,
+when a formal proof is distributed in the clear, it's usally pretty easy to
+detect this kind of *explosion-attack*.
 
-**Reading guide:** Solid arrows denote certified data and proof flow; the dashed arrow highlights that `IxVM` is compiled directly from `IxCK`'s verified Lean 4 source rather than hand-written in a circuit DSL. Both the final transparent zkSTARK and amortized 257 B Merkle inclusion proofs are checked by the zero-libc `OuterCompiled` verifier binary.
+[^zfc]: If `con-leche`'s model of ZFC + omega inaccessibles is found
+    inconsistent, then we have a *way* bigger crises on our hands than whether
+    a theorem prover works.
 
-### 1.5 Contributions
-Aligning directly with the paper's abstract, Ix 0.5 makes four contributions:
-1. **Explosion-resistant certificate contract, IxON v5, and certified Lean 4 typechecker `IxCK` (§3, Appendix A):** We formalize an argument-carrying certificate contract covering theorems, evaluations, binary trailers, and elaborated statements; design **IxON v5**, an $\alpha$-invariant content-addressed binary format with bijective `TagN(0/2/4)` coding, certified 3-phase subterm sharing, decoupled metadata, and unhashed §7 circuit directives; and build **`IxCK`**, a Mathlib-free certified Lean 4 typechecker (extending `con-leche` with Géran universe sublevels, 108-role multi-toolchain bindings across Lean `v4.29–v4.36`, and standalone `ixck` CPU binary) proved consistent relative to $\mathsf{ZFC}$ with $\omega$ inaccessible cardinals via pure-Lean Aczel `VSet` alongside certified Lean-to-IxON compilation (`Ix.Cert`).
-2. **Unified multi-target certified compiler `IxCC` (`Lean → IxON → {x86-64, Aiur}`, §4, Appendix B):** We construct a produce-and-recheck compiler grounded directly in `IxCK`'s set-theoretic model (`IxCCGrounding` + Bridge V3 `KeptExactX`), featuring clocked traced semantics, escape-free `SrcShape` progress, Tier-2 kernel-checked `guess f c θ [θc]` advice, and a shared `IxON → Src → SrcG → Lam → Anf → Fir` front-half. Its **native x86-64 backend** emits standalone zero-libc ELF64 executables with verified inline RC, `@borrowed`, FBIP reuse, K4 unboxed scalar arrays (`.w8`–`.w64`), pure-Lean `IxMP`/`BigNat`, validated SSA `--opt`, 14-GPR IRC, Ring-0 SIP isolation, `.ix.cert` mode `0x02` trailers (`verifySoundShipped`), and **`OuterCompiled`**—our certified zero-libc x86-64 EP1 STARK verifier (`verifyEp1BalancedCompiled_eq`). Its **`Aiur` backend** lowers `Fir` to multi-field verified circuits via shape unboxing, `&D<d>` pointer boxing + `ptrEq`, `FuelErase`, `SplitFastpath`, `Depth` acyclicity, and `MultiStarkBridge` with zero per-circuit refinement proofs.
-3. **Single-source compiled `IxVM`, dual ROM/QROM `CertiFRI`, dynamic linking, and 257-byte transparent margin amortization (§§5–6, Appendix C):** Compiling `IxCK` via `IxCC → Aiur` closes Squares 1–8 end-to-end (`CompiledDriverBridge`, `CompiledIxVM128`, `hRunTrans` discharged, live `[CERTIFIED]` `22.5 MB` `.ixa` under fail-closed `PinPolicy::CertifiedIxvm`), retiring ~487k LOC of hand-written `IxVMRefinement` (>640× per-circuit proof reduction). Over **`CertiFRI`** on Goldilocks $\mathbb{F}_{p^3} = \mathbb{F}_p[X]/(X^3 - X - 1)$, we establish **dual mechanized soundness proofs**—$\approx 128$-bit Johnson-bound classical byte-ROM (`127.71b` BLAKE3 ideal-sponge ceiling, `133b` RBR, `123–124b` compiled `IxVM` `VSet` `no-False`) *and* $\approx 64$-bit standard-QRO (`64.0b` concrete-bridge / `~61.7b` full-cap across inner `v6`, pre-adversary honest classical keygen, and 1-shard outer compact transparent + hiding ZK, plus formal `v6-zk` HVZK and constructive negative controls in `Audit05Qrom64`). Together with 19-shape `ix_aggr` dynamic linking (`ElabClaim`/`ElabFLT`, `verifySoundShipped`) and our 4-hop compiled shrinker, Ix delivers **transparent post-quantum zkSTARKs (`< 500 kB`) as its sole production endpoint** and achieves **257-byte transparent Merkle margin amortization** ($\le 262$ B) over a 256-theorem table.
-4. **Whole-library, frontier-proof, and multi-compiler evaluation with transparent trust architecture (§§7–9, Appendices A–C):** We evaluate Ix across multi-hardware AWS EC2 clusters (`Init+Std` and Mathlib), `g7e.24xlarge` flagship formalizations (`AnthropicFLT` + `ElabFLT`, OpenAI `NavierStokesAndEuler`, full Alpoge `Riemann`, extracted minified `GRH`), 29 prototype `TruthLib` ecosystem libraries, Sam's 34-fixture × 10-compiler `IxCC` native ladder + `OuterCompiled`, and format/system baselines (`HashMath`, `.olean`, `lean4export`, `zkPi`, `SP1`, `ZisK`, `con-leche`, `con-ron`), backed by a manifest-pinned reproducible artifact pipeline, a 7-layer trust ledger, and an early-2027 **Ix 1.0** roadmap toward ~256-bit ROM / ~128-bit QROM and `< 100 kB` proofs via BLAKE2b-512 + $\mathbb{F}_{p^5}$ + Akita.
+Not so in zero-knowledge. There a bug in your kernel *or* anywhere else in your
+trusted codebase that enables inhabitation of `False` is invisible. This
+conditions any zk-proof produced by a Lean kernel implemented in Rust and compiled
+to a RISC-V zkVM to be conditional on the soundness of the kernel, the Rust
+compiler and LLVM. Especially in the agentic AI era, this is not a reasonable
+assumption [cite LLVM issues page on github, and other LLVM soundness bugs,
+including https://argument.xyz/blog/riscv-good-bad/][^sp1-hypercube].
 
----
+[^sp1-hypercube]: Recent efforts such as `SP1` Hypercube verify RISC-V chip constraints in Lean 4, closing ISA-level under-constraint bugs, but leave both the guest typechecker's logical soundness and the unverified Rust/LLVM compiler toolchain inside the end-to-end TCB (even when compiling a verified Rust checker such as `con-ron`, because `rustc`/LLVM remains unverified between the two uncomposed specifications).
 
-## §2. Background and Related Work *(1.25 pp)*
+One way avoid explosion-attack surface in the compiler, as well as ISA overhead,
+is by implementing an interpreter directly for a Lean kernel in ZK[^zk-smt]. This was the
+approach taken by our previous Yatima prototype kernel built on the Lurk
+zero-knowledge Lisp dialect[^yatima] (which first noted the Fermat-margin
+premise in Lurk §5.2), although this still included
+double-interpretation overhead and the Lurk interpreter in the TCB. A more
+direct instantiation is the `zkPi` project of Laufer, Ozdemir, and Boneh
+(which independently framed zero-knowledge typechecking around Fermat's margin
+and content addressing), encoding a subset of Lean 3's typing rules directly
+into hand-written R1CS constraints. Yet
+this arguably presents *more* vulnerability to explosion, or at least its
+appearance, since tens of thousands of algebraic constraints are quite brittle.
+In principle, a Lean kernel implemented as an algebraic circuit could be lifted
+into Lean and formally verified, but such an approach would be quite
+expensive[^kernel-circuit]. Additionally, `zkPi` covers 14.1% of a 1,000-theorem
+Lean 3 benchmark (omitting quotient types, universe polymorphism, and
+$\eta$-conversion while monolithically inlining dependencies per circuit),
+exhausts memory on Mathlib for lack of sharded recursion,
+and leaks inductive types outside of zero-knowledge.
 
-Ix synthesizes and advances six research communities—summarized in **Table 1**—that have historically progressed in isolation: recursive functional proving, ZK proof checking for formal logics, general-purpose RISC-V zkVMs, verified host typecheckers and compilers, mechanized FRI/STARK formalizations, and content-addressed code formats.
+[^kernel-circuit]: As we will detail later, our IxVM-A circuit, which is not hand-written, but implemented in our `Aiur` first-order declarative zkDSL, took nearly half a million lines of Lean to certify (not including substantial other infrastructure).
 
-**Table 1 (`tab:related-work`): Comparison of Ix 0.5 Against Prior Systems Across Verification, Compilation, and ZK Proving Dimensions**
+[^zk-smt]: In simpler propositional and SMT settings, prior work has verified resolution certificates in verified native checkers (`cake_lpr`) or proved UNSAT and SMT traces via interactive VOLE-based zero-knowledge protocols (`ZK-UNSAT`, `ZKSMT`), which require a designated online verifier rather than producing publicly verifiable, composable certificates; dependent type theory with universes, inductive families, and definitional conversion further requires a full kernel evaluator.
 
-| System | Target / Logic | Execution / Backend | Formal Assurance | Post-Quantum & Soundness Proof | Scale & Speed | Succinct / ZK / Composable |
-|---|---|---|---|---|---|---|
-| **Lurk / Yatima / Lair** (`amin2023lurk`, `yatima`, `lair`) | Lurk Lisp / early Lean 4 | Lean-in-Lisp CESK circuit (Nova) $\to$ Lair Plonky3 LogUp | Partial prototype; unverified kernel circuit | Classical only (Nova/Plonky3); no mechanized IOP proof | Toy definitions only (double interpretation + per-cell Poseidon) | After Spartan / Optional / Step-fold (Lair: no proof rec.) |
-| **zkPi / ZK-UNSAT / ZKSMT** (`laufer2024zkpi`, `luo2022unsat`, `luick2024zksmt_sec24`) | Lean 3 (partial Lean 4) / SAT / QF-SMT | Per-thm R1CS derivation tree (`zkPi`) / interactive VOLE | `zkPi` omits `Quot.sound`, univ. poly., $\eta$, strings; no model proof | `zkPi`: pairing/R1CS (non-PQ); VOLE: interactive designated-verifier | `zkPi`: 14.1% of 1k Mathlib sample ($\le 4.5$ m/thm); 62.6% OOM/timeout | `zkPi`: Yes / Yes / No (inlines defs); VOLE: Linear / DV / No |
-| **SP1 / ZisK** running `Ixon-Rust`/`con-ron` (`sp1Overview`, `sp1hypercube2025`, `zisk`, `conron2026`) | Full Lean 4 (via guest binary) | General RISC-V zkVM (+ BLAKE3 precompile) | ISA chips verified (SP1 Hypercube vs. Sail); guest proof separate | Hash-based STARKs (classical); no QROM protocol proof; fixed VK | 97k–162k RISC-V cyc/hb; ZisK OOM $>143$ GB on single `Init` thm | Yes / Wrap only / Shard rec. (VK fixed per precompile set) |
-| **Lean4Lean / `con-leche` / `con-ron` / Coq Coq Correct** (`carneiro2025lean4lean`, `conleche2026`, `conron2026`, `sozeau2020coqcoqcorrect`) | Full Lean 4 / Rocq (Gallina) | Verified host Lean 4 / Aeneas-Rust / OCaml checkers | Mechanized metatheory & $\mathsf{ZFC}$ model (`con-leche` base of `IxCK`) | N/A (deterministic host replay; no cryptographic argument) | 100% safe Mathlib in ~18 m (1 CPU `con-leche`); $O(\|E\|)$ consumer replay | No / No / No |
-| **CompCert / CakeML / CertiCoq** (`leroy2009formal`, `kumar2014cakeml`, `paraskevopoulou2021certicoq`) | C / SML / Gallina | Native x86-64 / ARM / RISC-V (no ZK target) | Machine-checked compiler simulation; CakeML self-hosted | N/A (native execution only; no ZK circuits or STARK verifiers) | Production native C/ML/Coq speed (CakeML GC; CertiCoq via Clight/C) | No / No / Separate linking |
-| **ArkLib / Garreta et al. / Marmsoler** (`arklib2025`, `garreta2025fri`, `marmsoler2026isabelle`) | Abstract FRI / STARK protocols | Lean 4 / Isabelle/HOL formalizations (no deployed prover/VM) | Mechanized round-by-round FRI/STARK soundness specs | Classical ROM / IOP only; no deployed QROM or end-to-end VM bridge | Specification-level (not bound to a GPU prover or Lean kernel VM) | Spec only |
-| **Unison / HashMath** (`unisonBigIdea`, `schlesinger2026hashmath`) | Unison FP / Lean 4 ASTs | Content-addressed codebase / global subterm SHA-256 store | Unverified format / AST tooling (no certified kernel or ZK) | Collision-resistant hash only | `HashMath` shatters Mathlib to 101.1M entries (27.1× larger body vs. IxON) | N/A (storage/hashing layer) |
-| **Ix 0.5 (`IxCK`)** | Full Lean 4 (`.ixe` v5) | Standalone CPU binary (`ixck`) extending `con-leche` | Mathlib-free `VSet` ZFC+$\omega$ inacc. model, `no-False`, `Ix.Cert` | Deterministic host checker (0 cryptographic assumptions) | 100% safe Mathlib (~6 m 32-CPU, ~20 m 1-CPU); `v4.29–v4.36` | No (host) / No / DAG + `IXHC` |
-| **Ix 0.5 (`IxCC → x86-64`)** | Pure Lean / IxON v5 | Zero-libc ELF64 (RC, FBIP, K4 arrays, `IxMP`, `OuterCompiled`) | Produce-and-recheck + `IxCCGrounding` (`KeptExactX`) + `verifySoundShipped` | Proof-carrying `.ix.cert` mode `0x02` + certified PQ STARK verifier ELF | Competitive K1–K5 / `IxMP` native speed (`[TBD: v0.5 pin]`) | Proof-carrying trailer + zero-libc PQ verifier |
-| **Ix 0.5 (`IxVM` over `CertiFRI`)** | Full Lean 4 (`.ixe` v5) | Compiled `IxCK → IxCC → Aiur` + `CertiFRI` $\mathbb{F}_{p^3}$ GPU STARK | Squares 1–8 closed (`CompiledDriverBridge`, `CompiledIxVM128`); 0 manual circuit proofs | **~128b classical ROM (`127.71b` BLAKE3 / `123–124b` `VSet`) + ~64b standard-QRO + `v6-zk` HVZK** | Mathlib $<1$ h on 1 Blackwell GPU (`[TBD: v0.5 pin]`); `<500 kB` STARK; **257 B** Merkle margin | **Yes / `--stark-zk` HVZK / 19-shape DynLink (fixed VK)** |
+This last issue points to a deeper flaw in most previous schemes to typecheck
+Lean, or any proof language, in zero-knowledge: What do the claims actually
+mean? In the Lean kernel, declarations are keyed by, and refer to one another
+using, `Name`, a list of dot separated string or natural number components. Many
+soundness attacks on Lean kernels exploit this property, since if you can use a
+bug to make a given `Name` (particularly for primitives like `Quot` or `Nat`)
+point to your own definition you can often force contradiction. This means that the standard Lean kernel *must* trust declarations it has previously admitted to
+its environment map. This, in turn, makes the natural unit of typechecking the
+*entire* environment, rather than the particular theorem, as you might expect.
 
-### 2.1 Five Thematic Lineages
-1. **Direct lineage — `Lurk`, `Yatima`, and `Lair` (`amin2023lurk`, `yatima`, `lair`):** Ix is the scalable successor to our own prior work on `Lurk` and `Yatima`, which originated zero-knowledge type certificates for content-addressed Lean programs and first articulated the Fermat-margin application (`amin2023lurk` §5.2). Early `Lurk` folded a small-step Lisp CESK evaluator via Nova/SuperNova (`kothapalli2021nova`, `kothapalli2022supernova`) over a Poseidon-hashed heap; running `Yatima`'s Lean kernel inside `Lurk` suffered from *double interpretation* and per-allocation hashing, limiting it to toy definitions. `Lair` (`lair`), `Aiur`'s immediate predecessor, replaced Nova folding with a Plonky3 (`plonky3`) multi-table STARK connected by LogUp lookups (`haboeck2022lookups`) for recursive calls, but lacked recursive proof verification. Ix crosses the scalability boundary by compiling `IxCK` directly through `IxCC` into cost-grouped, hash-free pointer-heap `Aiur` AIRs with trace sharding and recursive aggregation.
-2. **ZK proofs for formal logics (`laufer2024zkpi`, `luo2022unsat`, `luick2024zksmt_sec24`):** Independently, `zkPi` (CCS 2024) built a ZoKrates (`eberhardt2018zokrates`) / CirC (`ozdemir2022circ`) / Mirage (`kosba2020mirage`) R1CS circuit for Lean 3 (and partial Lean 4) derivation trees, also invoking Fermat's margin; however, its static template omits `Quot.sound`, universe polymorphism, recursive inductive indices, $\eta$-expansion, and native literals, inlines dependencies per theorem, and times out or OOMs on 62.6% of sampled Lean 3 Mathlib theorems. `ZK-UNSAT` and `ZKSMT` verify propositional/SMT proofs via interactive, linear-size designated-verifier VOLE without dependent types or $\beta\delta\iota\zeta$ conversion. Conceptually, Ix unites Foundational Proof-Carrying Code (`necula1997pcc`, `appel2001fpcc`) with Proof-Carrying Data (`chiesa2010pcd`, `bitansky2013recursive`, `chiesa2015cluster`).
-3. **General-purpose RISC-V zkVMs (`sp1Overview`, `sp1hypercube2025`, `zisk`, `p3picus`):** RISC-V zkVMs execute unmodified Rust binaries and have advanced ISA-level circuit assurance (e.g., SP1 Hypercube's Lean 4 verification against Sail RISC-V and Picus determinism checks). Yet our matched benchmarks of a `no_std` Rust IxON kernel (targeting Aeneas-verified `con-ron`, `ho2022aeneas`) on SP1 and ZisK with BLAKE3 precompiles expose severe fetch/decode and byte-memory overhead (97k–162k cycles/heartbeat; ZisK OOM $>143$ GB on single `Init` theorems). Compiling `IxCK` directly to `Aiur` eliminates the RISC-V emulation layer while `ix_aggr` dynamic linking achieves zkVM extensibility without rotating verifying keys.
-4. **Verified host checkers & verified native compilers (`carneiro2024lean4lean`, `carneiro2025lean4lean`, `conleche2026`, `conron2026`, `sozeau2020coqcoqcorrect`, `sozeau2020metacoq`, `carneiro2020mm0`, `leroy2009formal`, `kumar2014cakeml`, `anand2017certicoq`, `paraskevopoulou2021certicoq`):** `Lean4Lean`, `con-leche`, `con-ron`, `Coq Coq Correct`/`MetaCoq`, `MM0`, and `cake_lpr` (`tan2021cakelpr`) establish high-assurance host proof checking—with `con-leche` supplying the verified kernel base extended by `IxCK`—but still require $O(|E|)$ consumer replay. `CompCert`, `CakeML`, and `CertiCoq` verify native compilation (alongside reference-counting/reuse work in Perceus `reinking2021perceus`, Lean 4 `ullrich2019counting`, and modal memory in OxCaml `lorenzen2024oxidizing`, `oxcaml`, `ocaml`), yet target only native ISAs. `IxCC` is the first certified compiler targeting *both* zero-libc x86-64 binaries (including its own certified STARK verifier `OuterCompiled`) and multi-field ZK circuits from a single grounded IR.
-5. **Mechanized FRI/STARK soundness & content-addressed code (`arklib2025`, `garreta2025fri`, `marmsoler2026isabelle`, `unisonBigIdea`, `maziarz2021hashing_pldi`, `schlesinger2026hashmath`):** Recent Lean 4 and Isabelle efforts (`ArkLib`, Garreta et al., Marmsoler) formalize abstract FRI/STARK classical soundness, whereas `CertiFRI` (`certifri2026`) mechanizes *both* classical byte-ROM Johnson soundness and standard-QRO post-quantum soundness + formal HVZK directly over the shipped Goldilocks $\mathbb{F}_{p^3}$ multi-circuit verifier wired into `IxVM`. On representation, `Unison` and Maziarz et al. pioneered $\alpha$-invariant hashing while `HashMath` shatters every Lean subterm $>33$ B into a global SHA-256 store (inflating Mathlib to 101.1M entries and defeating LZ77 compression by $27.1\times$ on compressed bodies vs. IxON's constant-level BLAKE3 + local sharing; Appendix A).
+Concretely, this means that if you compile e.g. `nanoda` to RISC-V and try to
+prove typechecking of a particular theorem, what your claim actually says
+instead is "This hash of a leanexport object typechecks", and then separately
+you must show that that hash contains the particular theorem you care about. Two
+such proofs *cannot* compose naively, since their environments may contain
+contradictory entries keyed by the same `Name`. This greatly restricts the
+prover design space, particularly with respect to sharding and proof reuse,
+and also generates a veritable arsenal of user foot-guns.
 
----
+Our solution in Ix is to remove `Name` from the TCB completely and use
+cryptographic hashes instead.
 
-## §3. Certificate Contract, IxON, and Certified Lean 4 Typechecking (`IxCK`) *(2.00 pp)*
+## 1 The Ix Objective Notation (IxON)
 
-### 3.1 Public Claims, Explosion-Attack Threat Model, and Privacy Boundary
-- **Content-addressed claims and 65-byte contexts:** Every declaration and literal blob is identified by a 256-bit BLAKE3 digest (`oconnor2020blake3`), and every declaration set by a canonical domain-separated Merkle root $r$. Typing and evaluation claims are parameterized by a 65-byte context $\kappa = (\mathrm{spec}, \mathrm{binding}, \mathrm{axioms})$:
-  - $\mathrm{spec}$ (32 B): fixed digest of Lean's 108 toolchain-independent primitive role specifications;
-  - $\mathrm{binding}$ (32 B): digest of the environment's 108-role binding to a concrete Lean toolchain's `Init` prelude (or the 13-role *literal class* digest after cross-toolchain aggregation, §6);
-  - $\mathrm{axioms}$ (1 B tag + optional 32 B root): Merkle root of extra axioms admitted beyond Lean's three standard axioms (`propext`, `Classical.choice`, `Quot.sound`), or `0x00` when none are permitted.
-- **Unified argument-carrying claim algebra:**
-  - Core typing claims: $q = \operatorname{Check}(\kappa, a, \alpha)$ (single constant address $a$, 101 B unconditional / 133 B conditional in v5 framing) and $q = \operatorname{CheckEnv}(\kappa, r, \alpha)$ (whole environment root $r$, optional dependency cutoff root $\alpha$ discharged during aggregation), committed via $d = H(\operatorname{encode}(q))$.
-  - Companion claims spanning computation, data, binaries, and surface syntax: `Eval` (strong normalization $\operatorname{nf}(\mathrm{in}) = \mathrm{out}$, certified via `EvalSound` and Dynamic Circuit Linking), `Binding` (validating a toolchain's 108-role table against $\mathrm{spec}$), `Reveal` (selective blinded field opening $c = H(\mathtt{E1} \Vert s \Vert a)$), `Contains` (Merkle inclusion $a \in r$), `Catalog` (cross-toolchain composition), Dynamic Circuit Linking (`Shapes 17–18`, authenticating external `IxCC → Aiur` circuits under `EvalAbi`), and **`ElabClaim`** (binding a human-readable Lean source-text hash directly to its elaborated IxON address, closing the statement-reading TCB in §6).
-- **Four-step consumer acceptance contract (walked through on `propId`):** For `propId` ($T = \forall (P : \mathrm{Prop}),\, P \to P$, proof $p = \lambda P\,h.\,h$, address $a$), a verifier holding trusted configuration $\theta$ (pinned `IxVM`/`ix_aggr`/shrinker VKs and consumer allowlist):
-  1. Checks $\kappa.\mathrm{spec}$ matches the pinned 108-role spec and $\kappa.\mathrm{axioms}$ satisfies its axiom policy (typically `None`);
-  2. Binds the intended statement $T$, its statement dependency closure, and safe `Theorem` declaration kind to $a$—either directly via IxON address/decompiled signature or via a companion `ElabClaim`;
-  3. Verifies the cryptographic certificate (the sub-500 kB transparent zkSTARK—or a 257-byte Merkle inclusion path into a certified 256-theorem root—via Lean, Rust, or zero-libc `OuterCompiled`);
-  4. Confirms no undischarged dependency cutoffs ($\alpha = \mathrm{None}$), unvalidated bindings, or unallowlisted linked circuits remain.
-- **The explosion-attack (`False.elim`) threat model:** Under private witnesses, merely committing to public statement $T$ is critically insufficient: if *any* typechecker bug or under-constrained circuit allows a malicious prover to synthesize a private constant of type `False` (or private alias `def P : Prop := False`), the principle of explosion (`@False.elim` / `absurd`) proves *every* proposition $T$ without touching $T$'s statement bytes. Consequently, Ix's contract requires **model-backed circuit consistency**—proving that no accepted execution can inhabit `False` in any environment without breaking cryptographic soundness. Crucially, acceptance certifies that the environment admits a set-theoretic model under `IxCK`'s kernel rules (not acceptance by Lean's C++ binary).
-- **Explicit privacy boundary (witness omission vs. cryptographic zero-knowledge):**
-  - *Statement-level witness omission:* Public claims reveal only 32-byte addresses (or blinded `Reveal` commitments), never shipping proof bodies or private witness databases.
-  - *Cryptographic zero-knowledge:* Formal cryptographic hiding is provided specifically by the single-circuit **`--stark-zk`** outer endpoint ($2\times$ odd-coset polynomial blinding, $W_R = 4$ randomizer columns, 16-byte BLAKE3-CTR Merkle leaf salts, backed by mechanized interactive HVZK in `CertiFRI`, §5.3) and blinded `Reveal` commitments. Intermediate multi-circuit `IxVM` shards and non-ZK `--stark` proofs expose active circuit masks and trace heights in cleartext and are therefore *succinct*, not zero-knowledge.
+To do this, Ix defines a new binary representation for kernel and TCB objects
+called the Ix Objective Notation, or IxON for short, focusing on three
+properties: α-invariance, compactness and content-addressing
 
-### 3.2 IxON v5: Content-Addressed Wire Format and Unhashed §7 Circuit Metadata
-- **$\alpha$-invariant constants and `BinderBlock`/`PropWhen`:** Extending nameless binary lambda encodings (`debruijn1972nameless`, `tromp2006binary`), IxON represents elaborated universe levels, expressions, and declarations using de Bruijn indices, positional universe parameters, and 32-byte BLAKE3 dependency addresses. Each constant is a 5-tuple $C = (I, S, R, U, B)$: declaration payload $I$, local shared-subexpression table $S$, reference-address table $R$, canonical universe table $U$, and trailing `BinderBlock` table $B$ storing decided `PropWhen` codomain-sort zero-ness (`never`, `zero`, `ifAllZero`, `share`, `undecided`) plus compact binder mode bits (enabling certified $\beta$-reduction without re-annotation in `IxVM`, while remaining ignored by the mode-blind logical kernel). Across Mathlib, $\alpha$-invariant addressing collapses **16.3%** of named declarations into shared alias fibers (**19.8%** on `Init+Std`).
-- **Bijective `TagN(0/2/4)` coding (NOT Elias delta):** IxON encodes counts, tags, and indices via a custom bijective variable-length integer family $\operatorname{TagN}(f)$ parameterized by header flag width $f \in \{0, 2, 4\}$ ($f = 4$ for expression/constant/claim tags; $f = 2$ for universe terms; $f = 0$ for counts/indices). Each of its six byte-width rungs ($1, 2, 3, 4, 5, 9$ bytes) starts at the exact cumulative capacity where the previous rung terminates, making every 64-bit encoding unique and forbidding non-minimal wire forms. *(Per `literature.md` Guardrail #9, `TagN` is a custom bijective length-prefix rung encoding, distinct from Elias delta coding.)*
-- **Certified 3-phase subterm sharing (`IxSharingVerify`):** Within each constant, a machine-checked 3-phase optimizer (276 audited root theorems, 0 `sorry`) performs (1) uniform-width repeated-subexpression selection (exact subset search on components $\le 16$, deterministic greedy chaining above $16$), (2) top-8 1-byte `Share(0..7)` slot assignment + topological Kahn ordering, and (3) dynamic-programming rematerialization of any entry that fails to amortize its `TagN` reference cost. On Mathlib, this pass cuts constant bytes by **23.64%** over heuristic DAG sharing and yields `zstd -19` constant bodies **$4.79\times$ smaller than `.olean`** ($2.10\times$ for full anonymous `.ixe`, $1.52\times$ vs. `lean4export`).
-- **Verbatim mutual/constructor order and `.ixe` v5 layout with unhashed §7 circuit metadata:** IxON preserves Lean 4's elaborated mutual-block and constructor order verbatim so synthesized recursors and auxiliaries align 1-to-1 with Lean's environment for surgery-free `CompileCorrect` (leaving order-independent canonicalization to pure elaboration in `IxPL`). An `.ixe` v5 file separates the anonymous checking prefix (`anon`: header, Merkle root, optional `main`, assumptions, optional role binding, and Segments 1–3 for blobs, length-framed constants, and reducibility hints) from nominal metadata (`meta`: Segments 4–6 for names, binder arenas, and blinded openings) and an optional **unhashed §7 binary circuit metadata trailer** (`Ix/Ixon/CircuitMeta.lean`, `TagN(4, 0xE, 24)` = `0xE8 0x10`) carrying `Ix.Circuit` scheduling directives and Tier-2 `guess` specifications *without altering a single constant digest or Merkle root* (omitted completely when absent).
-- *Deep dive:* **Appendix A** specifies the full IxON `(0, 5)` wire grammar, traces a complete `propId` hex example, and compares IxON against `.olean`, `lean4export`, `HashMath` (Mode A/B), `.mmb`, and `lean2dk`.
+### 1.1 α-invariance: Nameless Structure
 
-### 3.3 `IxCK`: Mathlib-Free Certified Lean 4 Typechecking and Relative Consistency
-- **Lean 4 typechecking architecture:** `IxCK` is a self-contained, **Mathlib-free** certified Lean 4 typechecker (`Ix.Kernel.Admission.checkBytes`, closure pinned in `IxCK.Kernel.Admission.ClosureManifest`) extending `con-leche` (`conleche2026`) over raw `.ixe` byte streams. Key additions over upstream `con-leche` include:
-  - Géran's canonical universe-sublevel decision procedure (`geran`);
-  - **108-role multi-toolchain schematic bindings (`v4.29–v4.36`)** validating primitive recursors, literal types, native operations, and standard axioms across Lean releases under one fixed specification digest (while tolerating Lean's 5 compiler-trust constants inertly in `installAnchors` and rejecting any safe reference to them);
-  - Linear AST/decode depth bounds and strict separation of Segments 4–7 from kernel admission;
-  - A standalone minimal-TCB CPU executable **`ixck`** (`ixck check`, `ixck verify-host`) linking only the certified kernel and minimal CPU support (excluding prover, networking, and CUDA) and emitting/replaying canonical `IXHC` v1 host admission receipts.
-- **Theorem 1 (`IxCK` Relative Consistency & `Ix.Cert` Forward Export):** Strictly within Lean's three standard axioms `[propext, Classical.choice, Quot.sound]` (0 `sorry`, independently rechecked by `lean4checker` and `IxCK` self-check):
-  - **`checkBytes_has_model` & `checkBytes_no_proof_of_False`** (`Ix/Cert/Statement.lean`): Any `.ixe` byte stream accepted by `Ix.Kernel.Admission.checkBytes` decodes canonically to an IxON environment admitting a set-theoretic model (`Ix.Kernel.Model V env`) and containing no constant of type `False`.
-  - **Foundational calibration (`IxCK/Kernel/SetTheory/Core.lean` & pure-Lean Aczel `VSet`):** `Ix.Kernel.SetTheory` axiomatizes $\mathsf{ZF}^-$ plus an $\omega$-chain of Grothendieck universes (`univChain 0 ∈ univChain 1 ∈ …`, matching Carneiro's `OmegaInaccessibles` hypothesis, `carneiro2019type`) and is realized *without Mathlib* by pure-Lean Aczel `VSet` (`aczel1978type`, `Ix.Kernel.VSet.OmegaUniverses`, `FiniteChain`). Because `Core.lean` operates inside Lean with `Classical.choice`, set-level choice (`IxCK/Kernel/SetTheory/Derive/Choice.lean`) is derived directly rather than duplicated as a class field—modeling Lean's `Classical.choice`—while Gödel's constructible universe $L$ establishes equiconsistency of $\mathsf{ZF} + \omega$ inaccessible cardinals with $\mathsf{ZFC} + \omega$ inaccessible cardinals. Thus `IxCK` is proven consistent relative to **$\mathsf{ZFC}$ with countably many inaccessible cardinals**.
-  - **Certified Lean-to-IxON compilation (`Ix.Cert`):** `CompileCorrect` and `nominalPullback` (`Ix/Cert/Audit.lean`) prove forward compilation soundness from Lean 4 environments into $\alpha$-quotient IxON environments.
+The Lean kernel is essentially a small dependently-typed lambda calculus (Expr)
+stratified by predicative type universes (Level). Here is a simplified view:
 
----
 
-## §4. `IxCC`: Certified Multi-Target Compilation (`Lean → IxON → {x86-64, Aiur}`) *(2.25 pp)*
+```lean
+Level := zero | succ Level | max Level Level | imax Level Level | param (u : Name)
 
-### 4.1 Produce-and-Recheck Architecture and Clocked Traced Semantics
-- **Untrusted producers, kernel-verified recheckers:** Rather than verifying complex heuristic optimizers directly, `IxCC` separates each pass into an untrusted native producer (`Recheck.produce`) that computes aggressive lowering decisions (inlining, polyvariant specialization, register allocation, SSA rewrites, FBIP reuse, circuit grouping) and a small structural-recursion validator (`Recheck.run`, `Recheck.RcReplay.runRaw`, `Recheck.RcReplay.runUnified`, zero `HashMap`/`Json`) checked in Lean's kernel. Passes follow two verified patterns: **Style P** (proved sound for all producer choices) and **Style V** (proved validator with checked fallback).
-- **Clocked traced semantics (`TLang`/`TSim`/`TRefines`):** Every IR in the compiler shares a uniform clocked traced operational semantics (`TLang`), modular step-simulation interface (`TSim`), and refinement preorder (`TRefines`) so pure transformations lift automatically (`TSim.ofPure`) and compose linearly across the entire ladder.
-
-### 4.2 Shared Certified Front-Half (`IxON → Src → SrcG → Lam → Anf → Fir`) and Set-Theoretic Grounding
-
-#### Figure 2 — `IxCC` Multi-Target Produce-and-Recheck IR and Grounding Ladder
-
-```mermaid
-flowchart TD
-    subgraph Ground["Semantic Grounding (IxCK -> IxCC)"]
-        MODEL["Ix.Kernel.Model V env (ZFC / VSet Semantics)"]
-        BRIDGE["IxCCGrounding + Bridge V3 (KeptExactX)"]
-        MODEL --> BRIDGE
-    end
-
-    subgraph SharedFront["Shared Produce-and-Recheck Front-Half (Recheck.produce / Recheck.run, TLang / TSim / TRefines)"]
-        IX["IxON v5 Input"]
-        SRC["Src + SrcShape (Escape-Free Progress)"]
-        SRCG["SrcG (Tier-2 guess f c theta Advice)"]
-        LAM["Lam (Level-Exact Erasure)"]
-        ANF["Anf (Defunctionalization, 0-CFA, Direct Calls)"]
-        FIR["Fir (Typed Value Shapes)"]
-        IX --> SRC --> SRCG --> LAM --> ANF --> FIR
-    end
-
-    BRIDGE -->|"Denotational grounding"| SRC
-
-    subgraph NativeTarget["Target 2: Forward-Refined Native x86-64 Backend"]
-        OWN["Own (Inline RC, Borrows, FBIP Reuse)"]
-        CFG["Cfg (K4 Unboxed Scalar Arrays, IxMP BigNat)"]
-        LIR["Lir / Opt (Validated SSA GVN, LICM, BCE)"]
-        XV["Xv (14-GPR IRC Register Allocator)"]
-        ELF["X86 ELF64 (Zero-libc Binary + .ix.cert Trailer)"]
-        OWN --> CFG --> LIR --> XV --> ELF
-    end
-
-    subgraph AiurTarget["Target 1: Backward-Sound Formal Aiur Backend"]
-        TLO["TypedLower (Shape Unbox, Pointer-Box, PtrEqReflect, FuelErase)"]
-        OPT["PartialEval, SplitFastpath, Grouping, DegreeBudget"]
-        AIR["Formal Aiur AIR + Depth Acyclicity -> MultiStarkBridge"]
-        CERT["CompiledCert (Certified .ixa Circuit Package)"]
-        TLO --> OPT --> AIR --> CERT
-    end
-
-    FIR -->|"Forward refinement"| OWN
-    FIR -->|"Backward soundness"| TLO
+Expr := bvar (i : Nat)
+   | sort Level
+   | app Expr Expr
+   | lam (x : Name) Expr Expr
+   | forall (x : Name) Expr Expr 
+   | letE (x : Name) Expr Expr Expr
+   | proj   (T : Name) (field : Nat) Expr
+   | const  (c : Name) (us : List Level) 
 ```
 
-**Caption:** *`IxCC` multi-target produce-and-recheck IR and grounding ladder.* Untrusted optimization passes (`Recheck.produce`) emit witnesses checked by verified recheckers (`Recheck.run`) over clocked traced semantics (`TLang`, `TSim`, `TRefines`). `IxCCGrounding` and Bridge V3 (`KeptExactX`) connect `IxCK`'s set-theoretic model (`Ix.Kernel.Model`) to escape-free `Src`/`SrcShape`, followed by relational `SrcG` (`guess f c θ`), `Lam`, `Anf`, and typed `Fir`. From `Fir`, the compiler splits into forward-refined native x86-64 compilation (`Own`/FBIP, `Cfg` with unboxed scalar arrays and `IxMP`, validated SSA `Lir`, `Xv` 14-GPR IRC, and zero-libc ELF64) and backward-sound Formal Aiur lowering (`TypedLower`, pointer boxing with `PtrEqReflect`, `FuelErase`, `PartialEval`, `SplitFastpath`, `Grouping`, `DegreeBudget`, `Depth` acyclicity, `MultiStarkBridge`, and `CompiledCert`).
+These expressions are packaged in top-level declarations called `Constant`s,
+covering definitions, axioms, theorems, and inductive data types. These
+`Constant` exist in an `Environment`, which is logically a map of `Name` to
+`Constant`.
 
-**Reading guide:** Read top-to-bottom from `IxON v5` through the shared front-half to `Fir`, then down either backend column. The left branch preserves forward behavioral refinement for standalone x86-64 binaries (including `OuterCompiled`), while the right branch establishes backward trace soundness for zero-knowledge AIR circuits (including `IxVM`, `ElabClaim`, and `verifySoundShipped`).
+Although expressions natively use De Bruijn indices for bound variables, `Name`
+is still used in many places, both semantically and as non-computational
+metadata[^metadata].
 
-- **Five-stage shared lowering ladder:**
-  1. **`IxON → Src` + Escape-Free `SrcShape`:** Ingests closed, relevance-annotated IxON terms with an equation/unfolding table (`Src`, lazy sparse `casesOn` avoiding $\Theta(n^2)$ blowups). Static shape checking (`IxCC.SrcShape`, `neverStuck_checked`) enforces *escape freedom*—ensuring erased proofs, types, and universe levels never flow into runtime values—and proves source progress, eliminating the "source goes wrong" escape clause on *both* targets.
-  2. **Tier-2 Kernel-Checked Advice (`Src → SrcG`, `guess f c θ [θc]`):** Registers computable Lean functions $f$ paired with a Boolean verifier $c$, a non-circularity check, and a **kernel-checked uniqueness theorem** $\theta : \forall xs\,y\,w,\, c\,xs\,y\,w = \mathtt{true} \to y = f\,xs$ (with `SrcShape` progress on $c$). On x86-64, `IxCC` compiles $f$ directly; on `Aiur`, the host executes $f$ as untrusted prover advice while the circuit checks $c$ in $O(1)$ rows—sharing cryptographic hints across both backends with zero TCB expansion.
-  3. **Level-Exact Erasure (`SrcG → Lam`):** Drops proof and type-level positions into an untyped erased $\lambda$-calculus.
-  4. **A-Normal Form & Zero Indirect Calls (`Lam → Anf → Fir`):** Performs bounded literal folding, CSE, closed-world defunctionalization (`Anf.Defun`), 0-CFA flow-oracle dispatch narrowing (`Narrow.Proof.run_refines`), and dead-parameter stripping, lowering into flat first-order procedures (`Fir`) annotated with checked `IxCC.Fir.Shape` value facts (`irr`, `enum`, `natLt b`, `word w`, `data d`, `arr e len`)—completely **forbidding indirect calls** on both targets.
-- **Set-theoretic grounding (`IxCCGrounding` + Bridge V3 `KeptExactX`):** `readAligned`, `Adapt678` (`lawsNoCanon_of_model`), and Bridge V3 (`KeptExactX`) prove that operational `Src` evaluation of every `IxCK`-accepted declaration denotes the exact same set in every `Ix.Kernel.Model V env`. Composing grounding with the two backends yields **Theorem 2**:
-  - *(a) Native forward grounding (`verifySound_sound` / `verifySoundShippedMode02_sound`):* Any shipped x86-64 ELF64 binary accepted by `IxCC`'s binary checker obeys syscall confinement, never enters an unspecified machine state, and outputs a value denoting the exact same set as the Lean term in *every* `Ix.Kernel.Model`—with no source-IR operational escape.
-  - *(b) `Aiur` backward circuit soundness (`typed_circuit_sound`):* Any accepted `Aiur` circuit execution over a valid read-only memory table implies a terminating `Fir` evaluation agreeing on all decoded inputs and outputs.
+[^metadata]: Some uses of Name, such as `BinderInfo` or `Expr.meta`, etc. are elided here for simplicity of presentation. For a complete view, please refer to the Ix [documentation](link) and [source](link
 
-### 4.3 Target 1 — Native x86-64: Zero-libc ELF64, Proof-Carrying Trailers, and `OuterCompiled`
-- **Honest TCB boundary:** Every **emitted** native x86-64 ELF64 executable—including our certified compiled EP1 STARK verifier `OuterCompiled`—links **zero C runtime, zero `libc`, and zero GMP**. By contrast, running the host `ixcc` compiler, certificate rechecker, or Lean-side verifier keeps the host Lean 4 compiler/runtime, GMP, and `glibc` in the TCB (§7).
-- **Verified memory management, K4 scalar arrays, and `IxMP`/`BigNat`:**
-  - *Inline RC, borrows, and FBIP (`Fir → Own → Cfg`):* Building on Perceus (`reinking2021perceus`) and Lean 4 RC (`ullrich2019counting`), `IxCC` certifies a 71-size-class cell allocator with an iterative $O(1)$-stack pointer-reversal deallocator, verified ownership/liveness (`IxCC.Own.Plain.checkOwned`), inline RC fast paths, interprocedural `@borrowed` parameters, dynamic and statically-unique FBIP in-place memory reuse, and unboxed 64-bit word registers.
-  - *Certified contiguous & K4 unboxed scalar arrays:* Unified 3-word `header|size|cap` layout for boxed arrays, packed byte arrays/strings, and **K4 unboxed packed scalar arrays (`.w8`, `.w16`, `.w32`, `.w64` in `ArrayInline.lean`)**, backed by `arr_object_call_sound` and unified 12/12 RC replay (`IxCC.Recheck.RcReplay.runUnified`).
-  - *Pure-Lean arbitrary-precision arithmetic (`IxMP` / `BigNat`):* Certified limb arithmetic (`IxMP.Spec`, `IxMP.Word`, `IxMP.Mpn`, `IxMP.Algs`, `IxMP.Int`, `IxCC.BigNat`) implementing Karatsuba/Toom-3 multiplication, Knuth Algorithm D (`knuth1997taocp2`) + Möller–Granlund 2-by-1 division (`moller2011division`), and Lehmer GCD, certified on the shipped CLI via `verifyExeBytes_bignat_sound` (retiring the legacy `--uncertified` hatch)—eliminating `libgmp` from emitted binaries.
-- **Validated SSA optimization, 14-GPR IRC, Ring-0 SIP, and `.ix.cert` mode `0x02`:**
-  - *Validated SSA `--opt` (`IxCC.Recheck.OptReplay`):* Untrusted GVN/CSE, LICM, Granlund–Montgomery constant-division magic (`granlund1994division`), and store-to-load/DSE validated per function via symbolic translation validation.
-  - *14-GPR IRC & x86-64 emission (`Lir → Xv → X86`):* Chaitin–Briggs iterated register coalescing (`george1996iterated`) across 14 allocatable GPRs (reclaiming `rbp`), checked by `IxCC.Xv.Validate` + minimal spill-frame `IxCC.Xv.Stacking`, lowering to an unprivileged direct-control x86-64 subset (`plain_exe_sound`, `Rc.plain_exe_sound`) with guard-page + `seccomp` sandboxing and Singularity-style **Ring-0 SIP software isolation** (`admittedRing0Sip_multi_sip_frame`, `hunt2007singularity`) unlocked by zero indirect calls.
-  - *Proof-carrying `.ix.cert` mode `0x02` trailers (`VerifySoundShipped`):* Separates `coreHash = H(zeroShdr(core))` from `envelopeHash = H(shipped_elf)` so a shipped binary can carry an embedded ZK proof of its own compilation soundness. Pure-algebraic `verifySoundShipped` (`verifySoundShippedMode02_sound`, zero string/JSON parsing) compiles cleanly to `Aiur` for dynamic linking in `IxVM` (§6).
-- **Flagship Dogfooding Verifier — Certified Compiled EP1 STARK Verifier (`Ix.Cert.MultiStark.OuterCompiled`):**
-  - Replacing the retired Nov-2026 BN254 `Groth16X86` demo as our headline native dogfooding milestone, `OuterCompiled` is a monomorphized, first-order, structurally-recursive twin of the transparent Endpoint 1 balanced STARK verifier (`Ix.Cert.MultiStark.OuterCompact.outerAccepts false "balanced"`).
-  - Under **Path 1A** (`--rc on`, zero new trust), every Goldilocks field element in heap structures is stored as two `UInt32` halves (`F32`, `< 2^32 < 2^63` so tagged-word lowering never triggers 63-bit overflow) and unpacked into raw `UInt64` registers for modular arithmetic and bounded-fuel Euclidean inversion, paired with defunctionalized pure-`UInt32` BLAKE3 (`v6` domains) and indexed `ByteArray` framing (`[u32 vkLen][vk][u32 claimsLen][claims][u32 compactLen][compact]`).
-  - **`verifyEp1BalancedCompiled_eq`** proves exact semantic equality `∀ bs, verifyEp1BalancedCompiled bs = verifyEp1BalancedSpec bs` strictly on `[propext, Classical.choice, Quot.sound]`. Compiled by certified `IxCC`, `OuterCompiled` produces a standalone zero-libc x86-64 ELF64 binary that verifies Ix's `< 500 kB` post-quantum zkSTARKs directly—removing the host Lean 4 runtime, GMP, and `glibc` from the **verification-time** TCB!
+1. **Universe polymorphism** (`Level.param u`): A universe polymorphic Lean constant lists named universe parameters such as id.{u} vs. id.{v}, making two identical definitions distinct kernel objects solely because "u" ≠ "v". IxON replaces the parameter list with a `lvls : Nat` and replaces `Level.param u` with a positional index `Univ.var i (0 ≤ i < lvls)`. 
+2. **Global references and mutual recursion** (`Expr.const`): When a Lean constant references another Lean constant, it does so using the dependency's `Name`. Ix replaces this with a cryptographic hash digest derived from the constants nameless structure. Lean also has a special case `mutual` block declaration for constants that reference one another. Ix breaks this cycle by hashing the entire mutual block as a unit, then replacing references with positional indexes in a new `Expr.recur mutIdx us`. The positional ordering for mutual blocks and inductives are source defined for performance and soundness reasons[^ordering], but Ix also has its own minimal frontend (used for proofs of syntactic elaboration) which defines a deterministic universal mutual block order.
+3. **Projections and inductive recursor rules** (`proj T field s`): Lean has a notion of a `structure`, an inductive with a single constructor, and for efficiency uses a projection expression (rather than a recursor) to access structure fields. These projections encode the structure's name and matches recursor computation (ι-reduction) rules by constructor Name. IxON indexes both positionally (prj typeRefIdx field s and constructor index cidx).
+4. Built-in kernel primitives: Even after user names vanish, Lean's kernel assigns special typing and reduction rules to built-in constants, such ash quotient reduction `(Quot.lift f h (Quot.mk r a) ≡ f a)` and hardware-accelerated Nat and String literals. A standard kernel recognizes these by string-matching "Quot.mk" or "Nat.add", but, as previously noted, spoofing those names is a classic source of unsoundness. IxON eliminates magic names in favor of a dynamic role-binding table (~5.1 kB covering 108 schematic roles). A prelude's concrete constants are verified once against structural specifications (checking, for example, that the constant playing the Nat role genuinely has zero and succ constructors of the right shape), rather than trusted by name. A naive approach of simply hard-coding primitives by structural cryptographic hash would require changing that hard-coding on every new Lean toolchain version, which does not always preserve structure of all primitives. The role-binding table, by contrast, allows a single Ix protocol version to be compatible with any equiconsistent Lean toolchain.
 
-### 4.4 Target 2 — `Aiur`: Multi-Field Verified zkDSL Backend
-- **Verified functional zkDSL (`Aiur`):** Compiles pure recursive functions, algebraic data types, tuples, arrays, and content-addressed read-only memory into multi-circuit AIRs over Goldilocks $\mathbb{F}_p$ (and generically over BN254/BLS12-381 $\mathbb{F}_r$). Every reachable function compiles to an AIR chip emitting one trace row per distinct call with LogUp multiplicity $m \ge 1$, supporting recursion without static unrolling.
-- **Call-depth acyclicity (`Aiur.Optimized.Depth`):** Unconstrained LogUp multiplicities permit self-justifying cyclic memoization tables for divergent loops. `Aiur` rules out cyclic forgery via static SCC ranking, 24-bit gap range checks ($N \cdot 2^{24} \le 2^{63} < p$), and machine-checked depth-word omission on structurally/countdown-recursive functions (`Depth.Structural`).
-- **Six composable backward-sound passes (`Fir → Aiur`, zero per-circuit refinement proofs):**
-  1. *Shape-directed unboxing (`TypedLower`, `TypedBackward`, `PolyShapeInfer`):* Erased values take 0 columns, enums 1 column, bounded naturals $\le 2^{56}$ 1 field element with interval-tracked lazy range checks, `U8`–`U64` + `BigNatLower` unboxed arithmetic, and Steensgaard polyvariant container unboxing (`Option`, `List`, `Prod`, `Except`).
-  2. *Pointer-boxed recursive ADTs (`&D<d>`) & $O(1)$ `ptrEq`:* Passes wide/recursive ADTs (`Expr`, `Level`, `FinalTrie`) as 1-column RO memory pointers, matching hand-written pointer-heap width while unlocking $O(1)$ structural equality short-circuits (`PtrEq`).
-  3. *Certified `FuelErase` & `DeadFieldErase`:* Eliminates decreasing `fuel` parameters on guarded walks so `Aiur`'s global call-table memoization hits across call depths, and strips unread fields automatically.
-  4. *Certified IR & chip optimizations (`InlineFuse`, `PartialEval`, `FieldLower`, `SplitFastpath`, `Grouping`, `DegreeBudget`):* Sharing-aware inlining & ARX peepholes; heap-dereferencing partial evaluation; ambient-field lowering; hot/cold fast-path outlining (`SplitFastpath`); $O(K)$ prefix-sum selector-exclusion grouping; and quotient-aware per-chip degree budgets.
-  5. *Verified intrinsics & Tier-2 advice (`GuessLower`, `WitnessIO`, `Blake3KeyedSpec`):* Certifies all 11 `v6`/`v6-zk` BLAKE3 key-derivation domains, existential NP soundness for hash-authenticated witness channels, and lowering of `guess f c θ [θc]` into checked advice calls.
-  6. *Row-level AIR bridge & self-contained certificates (`Aiur.MultiStarkBridge`, `IxCC.AiurBackend.CompiledCert`, `EvalAbi`):* Connects lowered AIR equations, boolean enables, and telescoped RO memory back to `Aiur` evaluation (`Plan.checkMemo → Eval`), packaging pinned `.ixa` artifacts (`TypedCert`, `AliasedTypedCert`) and custom ABI wrappers (`EvalAbi`) ready for `ix_aggr` dynamic linking (§6).
-- *Pointers:* Surface language tooling (`Ix.Frontend`, `IxVCS`, `IxStore`, `Lane`, `open scoped Ix.Modes`) lives in the companion **`IxPL`** paper; full IR pass inventories, `OuterCompiled` Path 1A details, and Sam's 34-fixture × 10-compiler benchmark suite appear in **Appendix B**.
+Any two Lean declarations with the same mathematical structure serialize to
+identical IxON constants, regardless of the naming of source-level variables,
+universes, modules, or aliases. On our pinned Mathlib 4 snapshot (`v4.34.1`,
+commit `d13f23b7`; 783,115 Lean declarations expanding to 790,175 named constant
+entries), $\alpha$-invariance collapses 12.8% of the library (more than 100,900
+aliased or duplicate lemmas) into 689,237 unique anonymous constants (`2.24 GiB`
+as a role-bound `.ixe` bundle, $2.62\times$ smaller than `lean4export`'s
+`5.9 GiB` NDJSON stream), directly saving work in the kernel and zero-knowledge
+proving protocol.
 
----
+However, Ix does not discard name-relevant and other display metadata, but
+serializes it separately within the container, allowing faithful restoration of
+the original Lean environment when importing IxON back into Lean.
 
-## §5. Compiled `IxVM`, `CertiFRI`, and Post-Quantum Soundness *(2.25 pp)*
+[^ordering]: Lean automatically generates many auxiliary definitions which
+encode source position information which would be cumbersome to safely rewrite.
 
-### 5.1 Single-Source Compiled `IxVM` (`IxCK → IxCC → Aiur`)
-- **Compiling the certified kernel into a universal zkVM:** Rather than hand-writing a separate Lean 4 kernel in a zkDSL and maintaining hundreds of thousands of lines of brittle per-circuit refinement proofs, Ix 0.5 compiles `IxCK` itself through `IxCC → Aiur` into our production **compiled `IxVM`** (unified 8-scalar-field `--params-entry` ABI `d0..d7`, `ixvmClaimLength = 10`, with operational schedules stored in unhashed IxON §7 circuit metadata).
-- **Single-source Mathlib-free kernel refinements (all `IxCK`-verified):**
-  1. Pure immutable `KeyTrie`/`FinalTrie` environments ($O(\log N)$ lookups and a single shared pointer across declarations enabling cross-declaration `Aiur` memoization);
-  2. `PropWhen` + `BinderBlock` certified $\beta$-reduction without subject reduction (validating authenticated binder metadata once in type inference);
-  3. First-order monomorphic wiring (`NativeFast`/`CoreFast`) + `SilentM` error erasure + channel-7 modeled advice for mutual/nested inductives;
-  4. Open-term `Rebase` (`RebaseAudit`, 51 axiom pins) + `FuelErase`, restoring $O(\text{DAG})$ hash-free pointer-heap memoization across binder depths (closed terms collapse to the empty context pointer; open terms canonically truncate to live bound variables);
-  5. Certified primitive accelerations (`Nat`, `Int`, `String`/`Char`, `BitVec`) and fused authenticated `WitnessIO` (`IxonWire`).
-- **Squares 1–8 closed end-to-end (`CompiledDriverBridge` & `CompiledIxVM128`):**
-  - *Squares 1–7 (`IxCC.AiurBackend.Sq7Bridge`, `Aiur.MultiStarkBridgeExt`):* Closes forward completeness (`ix_to_aiur_forward_sq1_to_sq7_checkMemo`, `ix_to_aiur_forward_sq1_to_sq7_multistark`, zero `ptrEqFree` restriction) and Stage-2 rational LogUp soundness (`ixvmC_sound_of_stage2_segmented_goldilocks`, `typed_circuit_sound_big_of_vectorized_stage2_bounded_goldilocks`), enforcing **`S7-01`/`S7-02` K-lane weighted logical row accounting** (`totalWeightedRows = ∑_i H_i · K_i`, matching `MAX_BATCH_ROWS = 2^39`).
-  - *Square 8 (`IxCCAiur.IxVM.CompiledDriverBridge` & `Refine.H3.CompiledIxVM128`):* Connects `Driver.frontCertified` + `Driver.linkTypedWithEnv` + `(evaluateCertifiedCutoverChecks ...).strictOk = true` + `CertifiedBindings23Cert` + `.ixa`/VK pinning directly into `CertiFRI`'s byte-ROM soundness with **zero open `hGate`, `hLow`, `hDepth`, `hbud`, or `hentries` hypotheses** (`compiled_ixvm_driver_single_run_soundness_strict`, `compiled_ixvm_driver_two_run_soundness_strict`), while **`hRunTrans` is completely discharged** via `IxCCTranslate` (`IxccAll.verify_run` / `verify_run_of_agrees`). Specializing via `CompiledIxVM128` yields concrete **124-bit single-run** (`compiled_ixvm_driver_certified_check_no_False_VSet_bits_124`) and **123-bit two-run** (`compiled_ixvm_driver_certified_two_run_no_False_VSet_bits_123`) **`VSet` `no-False` theorems** under `Ix.Kernel.VSet.OmegaUniverses`, strictly on `[propext, Classical.choice, Quot.sound]`.
-- **Live `[CERTIFIED]` artifact, fail-closed admission, and >640× proof reduction:** Compiled `IxVM` ships as a live **`[CERTIFIED]` `22.5 MB` `.ixa`** package pinned via `.ixa.pin.json` and enforced by default in Rust under fail-closed **`PinPolicy::CertifiedIxvm`** (`crates/ixvm/src/pin.rs`, refusing any artifact missing certified `--params-entry` provenance or ABI invariants unless explicitly overridden via `PinPolicy::AllowUncertified`). Retiring ~25k LOC of hand-written `IxVM` and ~487k LOC of manual `IxVMRefinement` in favor of ~759 LOC of wrapper composition achieves a **>640× reduction in per-circuit proof burden** while allowing compiler passes (`SplitFastpath`, profile-guided grouping, `DegreeBudget`, `DeadFieldErase`) to outperform hand-written layouts (Appendix B).
-- **Hashing architecture — BLAKE3 at coarse boundaries + hash-free pointer heap:** Confining 256-bit BLAKE3 strictly to I/O ingress and Merkle commitments while passing internal expression nodes as 1-column pointers on a 4-column RO heap yields a $1{,}850\times$ cell reduction over in-circuit per-node BLAKE3 and avoids both `HashMath`'s $27.1\times$ compressed wire blowup and algebraic cryptanalysis risks (`bariant2022algebraic`, `merz2026skipping`), field lock-in, and 10–70× slower CPU hashing of arithmetic sponges such as Poseidon2 (`grassi2023poseidon2`).
+### 1.2: Compactness: Efficient Serialization
 
-### 5.2 `CertiFRI`: Multi-Circuit STARKs over Goldilocks $\mathbb{F}_{p^3} = \mathbb{F}_p[X]/(X^3 - X - 1)$
-- **Field and multi-circuit AIR design:** `CertiFRI` (`certifri2026`, building on `multistark`, `plonky3`, `bensasson2018stark`, `bensasson2018fri`, `ben2016bcs`) operates over the 64-bit Goldilocks base field $\mathbb{F}_p$ ($p = 2^{64} - 2^{32} + 1$, 2-adicity 32) with kernel-checked irreducible cubic extension **$\mathbb{F}_{p^3} = \mathbb{F}_p[X]/(X^3 - X - 1)$** ($|\mathbb{F}_{p^3}| \approx 2^{192}$), eliminating the ${\sim}2^{64}$ extension-field bottlenecks of quadratic extensions. User AIR constraints have degree $\le 3$; grouped multivariate LogUp (`haboeck2022lookups`) reaches degree $\le 5$, with verifier-enforced `MAX_BATCH_ROWS = 2^39` and `< 2^24` lookups/circuit preventing multiplicity wrap-around ($2^{63} < p$). Mandatory **Stage-1 pinning (`stage_1_pinning = 1`)** closes multi-shard Johnson-regime integer LogUp balance without exponential $L^{(\#\text{circuits}\cdot S)}$ blowup.
-- **Vectorized ROM `C6` and `MEMSEG` trace sharding:** **Vectorized ROM (`RomLayout::Vectorized`, `C6`)** (`vectorized_rom_widthROM_valid`) horizontally packs $K = 8$ lanes for widths $w \le 4$ and $K = 4$ lanes for $5 \le w \le 12$, cutting `<ROM:3>` trace cells by ~51% and reducing `max_log` by 3. Across $K$ prover trace shards, Stage-1 Merkle roots bind into a shared batch preamble digest before sampling shared LogUp challenges $(\beta, \gamma) \in \mathbb{F}_{p^3}^2$, while `MEMSEG` telescoping (`+1` at `ptr`, `-1` at `ptr + 1`) enforces a single contiguous read-only address space $[0, N_w)$ across shards.
-- **Multi-arity FRI profiles and GPU streaming with 3-tier CUDA LDE spill:** Using `FriBatching::Tensor`, 11 native BLAKE3 `derive_key` domains, and `capHeight = 0`, `CertiFRI` deploys binary FRI in inner `v6` layers (`lb=2, q=128, qpow=20, lfp=0`) and **multi-arity (2/4/8-ary) FRI** in Endpoint 1 outer compact profiles (`compact400KBBalanced`: `lb=4, q=58, qpow=28, lfp=8`; plus `compact400KBFast` and `ultraCompact400KBZk`). On GPU, compact row seeds expand directly in VRAM via compiled CUDA trace writers, paired with pinned staging buffers, sliding-window Stage-1 LDEs, fused CUDA Merkle hashing, and **3-tier CUDA LDE spill** (VRAM $\to$ pinned host RAM $\to$ disk, zero leftover spill files) to sustain whole-library proving within tight VRAM ceilings.
+Serialization is, in many modern programming contexts, a fairly relaxed topic.
+Wasting a few bytes here and there is often not worth stressing about against
+cheap terabytes of disk and gigabits per second of bandwidth. In a
+zero-knowledge typechecker, however, serialization is high-energy explosive:
+Bytecount directly drives finite-field trace rows, and hashing rounds, making it
+one of the largest performance drivers in the whole protocol. Furthermore,
+redundant encodings (such as trailing zero bytes) are not only parser
+annoyances, but can cause a kind of Merkle *de-lamination* where one instance
+of hash-separation rolls all downstream hashes. This can cause many kinds of
+malevolent nastiness which this section is too narrow to fully describe[^ixon].
 
-### 5.3 Dual Mechanized Soundness Proofs: ~128-Bit Classical ROM and ~64-Bit Standard-QRO
-Release 0.5 ships **both** classical byte-ROM and post-quantum standard-QRO soundness proofs for the exact deployed Protocol `v6` (`Goldilocks^3` + 32-byte `BLAKE3-256` + `stage_1_pinning = 1`), mechanically axiom-pinned in `CertiFri.Audit05Qrom64`, `CertiFri.P3.GoldilocksExt3` (`GoldilocksExt3QromCompact.lean`), and `Ix.Cert.Release05.SecurityAudit` strictly on `[propext, Classical.choice, Quot.sound]` (0 `sorry`, 0 `native_decide`, 0 `bv_decide`):
+[^ixon]: Though we encourage you to read our defensive certification in the source.
 
-1. **Proof 1 — ~128-Bit Johnson-Bound Classical Byte-ROM:**
-   - Grounded in unconditional `CurveListCA` Johnson-regime proximity gaps (`ben2020proximity`, avoiding unproven beyond-Johnson conjectures) and Tier-2 `batchedLineListCA_of_curveListCA`, `CertiFRI` proves tightened **133-bit round-by-round (RBR) soundness** (`(3/4)/2^{133}`) for both inner `v6` (`rbrSound_sdoomedPinned_v6_553_133`) and multi-arity EP1 outer profiles (`rbrSound_sdoomedPinnedMulti_ep1_289_133` and 133-bit joint multi-arity PCS RBR in `GoldilocksExt3QromCompact.lean`), lifting into keyed byte-level verifier soundness (`verifyBytesPinned_soundness_v6_553_keyed_133`, `verifyBytesPinned_soundness_ep1Balanced_keyed_133_bounded`).
-   - Accounting for 32-byte BLAKE3's $c = 3/2$ incremental sponge collision term gives an exact **127.71-bit** classical ideal-sponge ROM ceiling (and **123–124-bit** end-to-end compiled `IxVM` `VSet` `no-False` bounds in `CompiledIxVM128`, §5.1).
+IxON therefore defines a *bijective* formally verified wire codec where every valid object has a unique canonical byte sequence, combined with aggressive byte compression.
 
-2. **Proof 2 — ~64-Bit Post-Quantum Standard-QRO Soundness (Concrete `SpongeDbBridge` Instantiation):**
-   - Starting from Zhandry's Lemma 5 standard-QRO $\leftrightarrow$ compressed-oracle equivalence (`stdQro_eq_compressedOracle_advProb_co`, `stdQro_verifier_eq_compressedOracle`) and concrete `ForgePinned` QROM lifting (`forgePinned_implies_flip_or_collision`, `qrom_soundness_verifyBatchPinned`), `CertiFRI` **concretely instantiates `CertiFri.Qrom.SpongeDbBridge`** (`ConcreteBridge.lean`) via reversible oracle permutation over the concrete finite ideal-sponge + Merkle oracle—eliminating all abstract `SpongeDbBridge`, `CompInDomain`, and `hAcc` assumptions from the headline theorems:
-     - *Unconditional full-cap `~61.7`-bit (`61.5b` / `61b` / `< 1`) standard-QRO:* Discharged directly from shipped verifier checks (`Pinned.keyOk` up to full $2^{30}$ Goldilocks trace capacity, zero `BatchLogDegLE` restriction: `innerV6_keyOk_stdQroFull`, `stdQroFull_verifyCompactSingle_imported_checked`, `stdQroFull_verifyCompactZk_imported_checked`).
-     - *Tightened `64.0`-bit concrete-bridge standard-QRO (`≤ (M / 2^64)^2` / `≤ (7/8)(M / 2^64)^2`, `< 1`):* Proved across inner `v6` production shapes (`BatchLogDegLE 23`, `stdQro64_verifyBatchTensorPinned_v6_concrete_uncond_checked`) and all three 1-shard outer compact 8-ary presets, *both* transparent (`stdQro64_verifySingleMulti_compact400KBBalanced_fixedKeygen_uncond`) and hiding ZK (`stdQro64_verifySingleMultiZk_compact400KBBalanced_fixedKeygen_uncond`).
-   - *Pre-adversary honest classical keygen:* When fixed-table Merkle roots are computed honestly before adversary query 0, the standard-QRO theorems strengthen existential field witnesses into full fixed-trace agreement, integer LogUp balance (`IntBalancedBy`), and base-field coefficients (`BatchStatementHoldsBase`, `OneShardStatementHoldsFieldPlain`, `OneShardStatementHoldsFieldPlainFixedZk`).
-   - *Honest QRO model boundary:* The QROM theorems operate in the concrete finite ideal-sponge + Merkle standard QRO; lifting the byte-level BLAKE3 compression reductions from classical ROM to a byte-level QROM is tracked transparently in §7.
+#### The `TagN` bijective integer code
 
-3. **Formal `v6-zk` Interactive HVZK (`--stark-zk`):**
-   - For single-circuit 1-shard outer compact hiding proofs (`--stark-zk`: $2\times$ odd-coset polynomial blinding, $W_R = 4$ randomizer columns, 16-byte BLAKE3-CTR Merkle leaf salts), `CertiFRI` mechanizes both perfect algebraic HVZK (`v6Zk_alg_perfect_hvzk`) and full ROM interactive HVZK (`v6Zk_hvzk`, `goldilocksExt3_ultraCompact400KBZk_hvzk`, distinguishing advantage $\le N_{\mathrm{RO}} \cdot L_{\mathrm{unopened}} / 2^{128}$), alongside classical hiding soundness (`goldilocksExt3_ultraCompact400KBZk_sponge_blake3`) and the 133-bit RBR / 64-bit QRO hiding-soundness theorems above.
+At the byte level, an expression tree consists almost entirely of small variant
+tags (`Expr` uses 4-bit headers, `Univ` uses 2-bit headers, and bare counts use
+0 tag bits) paired with small non-negative integers. Rather than spending one
+byte on an opcode and additional LEB128 continuation bytes on the integer, IxON
+encodes every header, count, and index with a six-rung bijective code, `TagN(f)`
+for $f \in \{0, 2, 4\}$ (proved bijective in `IxCK/Ixon/Verify/TagN.lean`)[^tagn-csimp].
 
-4. **Constructive Negative Controls (`CertiFri.Audit05Qrom64`):**
-   - To prevent security overclaiming and formally justify our **Ix 1.0** upgrade path (§9), `Audit05Qrom64` proves exact mathematical impossibility boundaries for 32-byte BLAKE3 + $\mathbb{F}_{p^3}$:
-     - `negControl_blake3_256_below_128_classical`: $3 \cdot (2^{128})^2 / 2^{257} = 3/2 > 1$ (exact classical ideal-sponge ceiling is `127.71b`, strictly below `128.0b`);
-     - `negControl_blake3_256_below_128_qrom`: $16 \cdot (2^{85})^3 / 2^{256} > 1$ (32-byte BLAKE3 cannot reach 128-bit QROM BHT);
-     - `negControl_fp3_below_100_qrom`: $p^3 < (2^{100})^2$ (cubic Goldilocks $\mathbb{F}_{p^3}$ cannot reach 100-bit QROM);
-     - `posControl_blake3_256_headroom_at_64`: $128 \cdot (2^{64})^3 / 2^{256} = 2^{-57}$ (>19 bits of hash headroom at 64-bit QROM, even under conservative CMS19 constants).
-   - Full theorem inventories across `IxCK`, `IxCC`, `Aiur`, Squares 1–8, `CompiledDriverBridge`, `CompiledIxVM128`, `CertiFRI` ROM/QROM/HVZK, and `OuterCompiled` are cataloged in **Appendix C**.
+[^tagn-csimp]: Every codec theorem reasons over a single parametric `TagN(f)` specification, while `@[csimp]` lemmas (proved by `rfl` in `IxCK/Ixon/Codec.lean`) swap in constant-folded specializations at $f \in \{0, 2, 4\}$ during compilation so runtime serialization executes pure bit-shifts without bignum `Nat.pow` allocation.
 
----
+A `TagN(f)` value opens with one header byte `[tag : f bits][payload : r = 8 - f bits]`
+followed by $0, 1, 2, 3, 4,$ or $8$ little-endian bytes. Letting $L$ and $M$
+denote the top two payload bits:
 
-## §6. Recursive Aggregation, Dynamic Linking, Certified Elaboration, & Marginal Compression *(2.00 pp)*
+- **Rung 1 ($L = 0$, 1 byte):** The low $r - 1$ header bits store $n \in [0, R_1)$
+  inline, with $R_1 = 2^{r-1}$.
+- **Rung 2 ($L = 1, M = 0$, 2 bytes):** The low $r - 2$ header bits (high part)
+  and one trailing byte (low part) store $n - R_1$ for $n \in [R_1, R_2)$, with
+  $R_2 = R_1 + 2^{r+6}$.
+- **Rungs 3–6 ($L = 1, M = 1$, 3/4/5/9 bytes):** The low $r - 2$ header bits
+  form a selector $c \in \{0, 1, 2, 3\}$ choosing $2, 3, 4,$ or $8$ trailing
+  little-endian bytes that store $n - R_k$ across disjoint windows of width
+  $2^{16}, 2^{24}, 2^{32},$ and $2^{64}$ (decoders reject $c \ge 4$ when
+  $f < 4$, as well as 9-byte sums $\ge 2^{64}$).
 
-Turning single-shard kernel proofs into a practical argument-carrying code primitive—one that scales to whole libraries (`Mathlib`, `AnthropicFLT`, `NavierStokesAndEuler`, `Riemann`/`GRH`), composes across Lean 4 releases without rotating verifying keys, links new certified circuits and statement elaborators, and fits post-quantum evidence inside Fermat's 262-byte margin—requires four tightly coupled layers: (1) our 19-shape recursive aggregator (`ix_aggr`), (2) dynamic circuit linking (`Shapes 17–18` + `EvalAbi`) showcasing proof-carrying native binaries and certified statement elaboration (`ElabClaim` / `ElabFLT`), (3) our 4-hop compiled outer shrinker (`LeanTiling2V1`) producing a single sub-500 kB transparent zkSTARK checked by the zero-`libc` `OuterCompiled` verifier ELF, and (4) 257-byte transparent BLAKE3 Merkle margin amortization (`Ix.Margin`).
+| Instance | Wire role | Header split | 1 B ($[0, R_1)$) | 2 B ($[R_1, R_2)$) | 3 / 4 / 5 / 9 B |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `TagN(4)` | `Expr`, `Constant`, claim headers | 4b tag + 4b payload | $0\text{..}7$ | $8\text{..}1{,}031$ | $1{,}032\text{..}2^{64}-1$ |
+| `TagN(2)` | `Univ` terms (4 wire tags) | 2b tag + 6b payload | $0\text{..}31$ | $32\text{..}4{,}127$ | $4{,}128\text{..}2^{64}-1$ |
+| `TagN(0)` | Counts, indices, raw `UInt64` | 0b tag + 8b payload | $0\text{..}127$ | $128\text{..}16{,}511$ | $16{,}512\text{..}2^{64}-1$ |
 
-### 6.1 19-Shape Recursive Aggregation (`ix_aggr`), Formal Soundness Closure, and Multi-Toolchain Bindings
+Because each rung encodes an offset above the previous rung's ceiling, no
+integer can be written at two different widths: every
+$(t, n) \in [0, 2^f) \times [0, 2^{64})$ admits a unique byte sequence.
 
-Ix separates two orthogonal levels of decomposition: *logical environment sharding* across $M$ dependency-cut `CheckEnv` claims $S_1 \sqcup \cdots \sqcup S_M = E$, and *intra-claim trace sharding* (`VectorProof`) across $K$ prover trace shards bounded to host VRAM/RAM. Both levels—together with dynamically linked `Aiur` soundness certificates—are folded by a single heterogeneous recursive circuit (`MultiStark::ix_aggr`), compiled from pure Lean 4 through `IxCC` to `Aiur`.
+#### Telescope flattening and five-tuple constant factoring
 
-**19-Shape Dispatch (`Shapes 0–18`) and Fixed Verifying-Key Root.**
-`MultiStark::ix_aggr` takes an untrusted 1-byte selector choosing among exactly 19 zero-indexed aggregation shapes (`Shapes 0–18`, kernel-pinned by `aggregateSource_exact_19_shape_arms` in `Ix/Cert/Aggr/Shapes.lean`), outputting $H(\mathrm{allowed}) \mathbin{\Vert} H(\text{output claim})$ where the fixed 80-byte `allowed` blob commits solely to the verifying-key digests and entrypoints of `IxVM` and `ix_aggr`. Every recursive step checks that its child proofs bind the exact same `allowed` digest. The 19 shapes span seven families:
-- **Pass-through wraps (`Shapes 0–1`):** Wrap a single `IxVM` or `ix_aggr` proof into the uniform aggregation statement.
-- **Flat set union/difference joins (`Shapes 2–5`):** Open both canonical subject and assumption trees (`0xE2`) and check $S_{\mathrm{out}} = S_L \cup S_R$ and $A_{\mathrm{out}} = (A_L \cup A_R) \setminus S_{\mathrm{out}}$ via bytewise 32-byte address order (`aggrAssertUnion_sound`, `joinRel_of_aggrPair_checks`).
-- **Structural $O(1)$-subject joins (`Shapes 6–9`):** Set $r_{\mathrm{out}} = J(r_L, r_R)$ in $O(1)$ BLAKE3 hashes and either carry each assumption in $A_L \cup A_R$ forward or discharge it via a verified Merkle inclusion path into $r_L$ or $r_R$.
-- **Intra-claim `VectorProof` trace-shard recursion (`Shapes 10–12`):** Fold $K$ trace shards under a shared batch preamble digest by summing per-shard LogUp residuals in $\mathbb{F}_{p^3} = \mathbb{F}_p[X]/(X^3 - X - 1)$ (`aggr_range_leaf`, `aggr_range_join`, `aggr_range_root`), verifying $\sum_{k=0}^{K-1} r_k + r_{\mathrm{pub}} = 0$ at `[0, K)` (`verifyShapeRangeLeaf_sound`, `verifyShapeRangeJoin_sound`, `verifyShapeRangeRoot_sound`).
-- **Once-per-aggregate role-binding discharge (`Shapes 13–14`):** Promote assumed-binding shards (validator `4`) to validated scope (validator `3`) by pairing them with a single $\operatorname{Binding}(\kappa.\mathrm{spec}, \kappa.\mathrm{binding})$ proof instead of re-checking 108 roles per shard.
-- **Cross-toolchain literal-class and catalog joins (`Shapes 15–16`):** Discharge cross-toolchain dependencies across distinct role bindings sharing the same 13-role *literal class* $K(B)$ (`Shape 15`), or fold unconditional `CheckEnv`/`Catalog` claims across incompatible toolchains into a unified $\operatorname{Catalog}(r_{\mathrm{members}})$ root (`Shape 16`).
-- **Dynamic circuit linking (`Shapes 17–18`):** Verify external `Aiur` proofs under a uniform security floor and discharge `Eval` assumptions into explicitly linked validator scopes (§6.2).
+Tactic-generated Lean proofs routinely repeat large implicit type arguments
+dozens of times within a single theorem. Naively deduplicating subterms by
+replacing every subexpression above a small size threshold with a global
+cryptographic hash (as in HashMath) scatters 32-byte pseudorandom digests
+throughout expression trees, destroying compression locality and inflating
+zstd-compressed Mathlib bodies by $27.1\times$.
 
-**Mechanized Aggregation Closure (`MonolithicRom`, `Blake3BindingOn`, H-2, H-4).**
-Stage-isolated deterministic composition across all 19 shapes is mechanized in `Ix/Cert/Aggr/EndToEnd.lean` (`aggregated_root_sound`, `aggregated_root_checkEnv_sound`, `aggregated_root_catalog_sound`, `aggregated_root_dynamicLink_sound`) and bridged to concrete `Ix.Kernel.Model W` via compiled-leaf semantics (`acceptedAggrTree_compiledLeaf_yields_kernel_model` in `IxCCAiur/Compression/AggregateSpec.lean`). Release 0.5 closes four critical aggregation soundness surfaces without changing pinned verifying keys:
-1. **Single-Oracle Shared-Log ROM (`MonolithicRom`):** `Ix/Cert/Aggr/MonolithicRom.lean` (`monolithic_aggrTree_rom_sound`, `monolithic_goldilocksExt3_blake3_256_classical_rate_127`) pins every Fiat–Shamir challenge query to a unique `(vkDigest, claims, commitments)` `ProofInstance`, eliminating the $-\log_2 M$ union-bound penalty across $M$-node aggregation DAGs under shared-log extraction `hExtract` (yielding $(Q + M_{\mathrm{verif}})\varepsilon_{\max} + c N^2 / |D|$, clearing `127.71 b` collision / `127.27 b` combined classical ROM on 32-byte BLAKE3). Separately, arbitrary-depth probabilistic PCD composition without `hExtract` or shard caps is proved in `Ix.Cert.Aggr.RecursionPcdDepth.ix_aggregation_consumer_sound_pcd_depth`, explicitly parameterized by `ChildKnowledgeAfter` and per-level extraction error $\kappa$ (§7.2).
-2. **Finite-Domain BLAKE3 Binding (`Blake3BindingOn`):** `IxCCAiur/Compression/Refine/AggrTreePinned.lean` replaces global BLAKE3 injectivity axioms with a decidable, concretely inhabitable predicate `Blake3BindingOn tbl` over the observed preimage table `tbl` (proving `Blake3BindingOn tbl ∨ Blake3CollisionWitness tbl`), so any forgery of Merkle tree structure yields an explicit concrete BLAKE3 collision.
-3. **Unconditional H-2 Closure (`RecursionMirrorH2`):** `IxCCAiur/Compression/Refine/Outer/EntryH2.lean` (`recursionMirrorH2_lenient`, `outerVerify_source_sound_closed`, `outerVerify_zk_source_sound_closed`) refines the deployed `MultiStark::verify_multi_stark_proof` circuit end-to-end onto its pure mirror `verifyMultiStarkProofPureF` with zero external `hMirror : RecursionMirrorH2` hypothesis.
-4. **H-4 256-Bit ROM Acyclicity (`HashAcyclicity`):** `Ix/Cert/Aggr/HashAcyclicity.lean` (`wellFounded_logDep_of_not_hasBad`, `prob_not_wellFounded_logDep_digest_le`, `prob_aggrDerivation19_checkEnv_unsound_le`, `closedShardPartition_of_acyclic_shards`) discharges the `WellFounded Dep` and `ClosedShardPartition.dagClosed` obligations of sharded assumption discharge directly in the 256-bit ROM: any $Q$-query adversary referencing at most $R$ digests per preimage creates a hash cycle with probability at most $R Q (Q + 1) / (2 \cdot 2^{256})$, requiring zero circuit modifications to `ix_aggr`.
+IxON keeps hashes out of expression interiors altogether. First, nested curried
+applications ($f\; a_1 \dots a_k$), $\lambda$-abstractions, and $\forall$-telescopes
+are flattened on the wire into single counted headers, saving $k - 1$ tag bytes
+per spine (just as `Univ` folds chained `.succ` constructors into a single
+`TagN(2)` count). Second, each top-level constant serializes as a self-contained
+five-tuple $C = (I, S, R, U, B)$:
 
-**Multi-Toolchain Verification under One Fixed VK (108-Role Bindings).**
-Upstream `Init` edits across Lean 4 releases shift the 32-byte content addresses of primitive declarations (`Nat`, `String`, `Quot`, `Eq`, `Iff`, `Nonempty`, fast-path ops, standard axioms). Ix decouples *schematic role specifications* (`specDigest`: 108 closed schematic roles across 25 `block`, 33 `anchor`, 15 `ops`, 29 `eqns`, and 6 `axiom` slots in 77 dependency groups, pinning complete inductive blocks for `Nonempty` and `Iff` to rule out `Classical.choice`/`propext` explosion) from each toolchain's concrete *role-table binding* (`~2.8 KB` in the `.ixe` header). Across Lean `v4.29.0`–`v4.36.0`, a single `Binding` proof per toolchain discharges all shards via `Shapes 13–14`, while `Shapes 15–16` compose libraries across toolchains by comparing the 13-role *literal class* digest $K(B)$ (Table 2).
+1. **Deduplicated references ($R$) and universes ($U$):** Each distinct external
+   dependency address appears once in $R$, and each distinct universe expression
+   appears once in $U$; internal `Expr.ref` and `Expr.sort` nodes index into $R$
+   and $U$ via compact `TagN` integers rather than repeating 32-byte hashes or
+   level trees.
+2. **Verified local DAG sharing ($S$) and payload ($I$):** Repeated
+   subexpressions across a constant's type and body are factored into a
+   topologically ordered sharing vector $S$ and referenced via `Expr.share idx`
+   (opcode `0xB`). Here `TagN(4)` pays off a second time: slots `S[0..7]` fall
+   in Rung 1 and compile to single-byte references (`0xB0`..`0xB7`), whereas
+   slots $8\text{..}1{,}031$ cost two bytes. Because each entry `S[i]` may
+   reference only earlier entries $j < i$, any subterm promoted into the 1-byte
+   tier must pull its own shared dependencies into `S[0..7]` ahead of it, while
+   tiny subterms in two-byte slots can cost *more* to reference than to inline.
+   IxON solves both problems with a Lean-verified three-phase optimizer
+   (`IxSharingVerify`)[^sharing-opt], cutting raw constant bytes by 23.6%
+   relative to heuristic DAG sharing.
+3. **Bit-packed binder metadata ($B$):** Each binder's propositional-codomain
+   tag (used by the kernel for proof irrelevance) and 5-bit substructural
+   resource mode (an opt-in compilation annotation unused by kernel typing)
+   pack into a side table $B$, occupying a single byte in the common case[^binder-meta].
 
-**Table 2: Multi-toolchain 108-role bindings and cross-toolchain aggregation under a single fixed `IxVM`/`ix_aggr` verifying-key pair across Lean `v4.29.0`–`v4.36.0`.**
+[^sharing-opt]: Phase 1 selects candidate shared subterms under uniform reference width; Phase 2 runs a verified branch-and-bound search (`firstTier_spec` in `IxSharingVerify/TieredTier.lean`) for the maximum-frequency dependency-closed subset of size $\le 8$ to occupy `S[0..7]` (proved optimal across all valid topological orders up to Rung 2's $1{,}032$-entry ceiling by `allocate_optimal` in `TieredGuard.lean`); and Phase 3 runs exact dynamic programming against the assigned `TagN` widths to re-inline any entry that fails to pay for its slot (`TieredPhase3.lean`).
 
-| Lean Toolchain | Upstream `Init` Changes Affecting Role Closures | Binding Hash | Literal Class $K(B)$ | In-Circuit Composition (`ix_aggr`) |
-|---|---|---|---|---|
-| `v4.29.0` | Structural `Nat` recursion via `._f` auxiliaries; all `Nat` ops + `String`/`Char` shift | `[TBD: v0.5 pin]` | Distinct | Validated by Shape 14; joined into root `Catalog` via Shape 16 |
-| `v4.33.1` (`AnthropicFLT`) | `Bool.and` and `dif_*` $\to$ `dite_*` shift bitwise `Nat` ops & `String.back`; implicit 13 roles unchanged | `[TBD: v0.5 pin]` | Shared w/ `v4.34.1` | Cross-toolchain assumption discharge via Shape 15 |
-| `v4.34.0-rc2` (`NavierStokes`) | Release-candidate `Init` prelude; binding validated directly via `ix prove-binding` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | Validated by Shape 14; Shape 15 or Shape 16 `Catalog` |
-| `v4.34.1` (`Mathlib`) | Intermediate `Init` prelude prior to `Decidable` structure refactor | `[TBD: v0.5 pin]` | Shared w/ `v4.33.1` | Joined with `v4.33.1` via Shape 15 $\to$ class-scoped `CheckEnv` |
-| `v4.35.0`–`v4.36.0` (`Riemann`/host) | `Decidable` refactored to structure (`decCases`); compiler-trust sentinels optional | `[TBD: v0.5 pin]` | Distinct | Validated by Shape 14; host baseline + `Catalog` via Shape 16 |
+[^binder-meta]: We call $B$ *metadata* even though the kernel consults its low 3 bits (`PropWhen`) during conversion: whether a binder's codomain lands in `Prop` is uniquely determined by the term's types, so `PropWhen` adds no logical degrees of freedom and serves only as a validated sort-inference cache (syntactic `BinderInfo` implicitness lives outside the hashed constant in the display suffix). The high 5 bits encode opt-in substructural resource modes (defaulting to `0`, ignored by kernel typing and the set-theoretic model, and checked separately for `IxCC`; §6.1, §6.4).
 
-### 6.2 Dynamic Circuit Linking (`Shapes 17–18`) and Certified Elaboration (`ElabClaim` / `ElabFLT`)
+Together, `TagN` and local five-tuple sharing make anonymous `IxON` constant
+bodies (`ixon-v4` Segment 1–3 baseline) $4.8\times$ smaller under `zstd -19`
+than Lean's `.olean` files ($2.1\times$ smaller as complete compressed archives,
+while raw role-bound `ixon-v5` `.ixe` bundles occupy $248.5\text{ MiB}$ on
+`Init+Std` and $2.24\text{ GiB}$ on `Mathlib`; Appendix A).
 
-To avoid rotating `IxVM`'s verifying key whenever a new verified workload is added, the final two shapes of `ix_aggr` (`Shapes 17–18`, zero-indexed) provide **Dynamic Circuit Linking** under a fixed verifying-key root and a default-deny consumer VK allowlist (`--dynamic-vk` + `--allow-dynamic-circuit` / `--allow-linked-circuit`):
-- **Shape 17 (`aggr_dynamic_link`):** Accepts an arbitrary external `Aiur` verifying key as untrusted witness bytes, enforces a uniform binary-FRI security floor (`SecurityEnvelopeOk` / `SecurityEnvelope128Ok`: conjectured $\ge 220$ b, provable UD $\ge 80$ b, finite-$m$ Johnson $\ge 128$ b), verifies the external `CertiFRI` proof (plus optional bridge-theorem proof), and emits a `DynamicLinkStatement` (`0xE8 0x0D`) committing to the external VK digest.
-- **Shape 18 (`aggr_discharge_eval`):** Discharges an `EvalAssumption` against either a Mode-2 `@Eq` `Claim.check` proof (landing strictly on unlinked validators `14`/`15`) or a Mode-3a `DynamicLinkStatement` (recording every `LinkedCircuitEntry` into linked validators `12`/`13`). `AggregateSpec` proves strict mode isolation (`verifyAggregateStep_shape18_never_standard_validator`): no Shape 18 execution can ever silently forge standard validators `3`, `4`, or `5`, nor erase a linked VK from the root claim.
-- **Discharging `hLinkSound` via `EvalAbi`:** For any `IxCCAiur`-compiled pure-Lean circuit wrapped in the certified `EvalAbi` framing (`IxCCAiur/IxCCAiur/EvalAbi.lean`: `evalAbi_sound_typedCert`), `evalAbi_discharges_hLinkSound` and `acceptedAggrTree_linked_evalAbi_sound` (`IxCCAiur/Compression/AggregateSpec.lean`) unconditionally discharge `hLinkSound` under the fixed `IxVM` verifying key, linking the allowlisted circuit's output directly into `IxCK`'s set-theoretic model.
+### 1.3 Content-Addressing for Composable Cryptographic Claims
 
-Dynamic circuit linking powers two production argument-carrying code showcases (Figure 5):
-1. **Proof-Carrying Native x86-64 Executables (`verifySoundShipped`):** Compiling `IxCC`'s shipped-binary soundness checker (`verifySoundShipped_sound`, `verifySoundShippedMode02_sound` in `IxCC/IxCCCorrect/VerifySoundShipped.lean`) to `Aiur` and linking it through `EvalAbi` / Shapes `17–18` lets standalone zero-`libc` x86-64 ELF64 executables embed succinct certificates in `.ix.cert` mode `0x02` trailers, replacing host compiler replay with millisecond STARK verification.
-2. **Certified Statement Elaboration (`ElabClaim` / `Ix/Frontend` / `ElabFLT`):** An IxON `Check` certificate authenticates an elaborated 32-byte constant address, leaving human-readable Lean syntax outside the kernel's boundary unless elaboration is also certified. Rather than interpreting a full elaborator inside `IxVM` (which suffers double interpretation), Ix compiles its pure, total, IO-free statement frontend (`Ix.Frontend`: `Ix/Frontend/Circuit/Entry.lean` and `IxCCAiur/IxCCAiur/Frontend/Entry.lean`—`verifyParsePure`, `verifyElabPure`, `verifyElabStxPure` over `VerifyParams`, authenticating UTF-8 source text and canonical `ElabClaim` `0xE8 0x0B | 04 03` via `blake3PureWords`) directly to `Aiur` via `IxCCAiur` and links it via `EvalAbi` / Shapes `17–18`. Crucially, certifying that a theorem's *statement* matches its IxON address requires elaborating only the short statement—not a multi-million-line proof body. Our flagship showcase **`ElabFLT`** certifies the human-readable Lean 4 statement of Anthropic's Fermat's Last Theorem directly to its canonical IxON commitment (alpha-invariant on an identical VK), dynamically linked to `AnthropicFLT` under the fixed verifying key. We note explicitly that Release 0.5's `ElabClaim` circuits certify a pure statement-oriented Lean 4 syntax subset (`Ix.Frontend`) rather than arbitrary tactic-driven Mathlib elaboration.
+With nominal noise removed (§1.1) and every constant mapped bijectively to a
+compact byte sequence (§1.2), content addressing follows immediately: the
+permanent global `Address` of any constant $C$ is its 256-bit BLAKE3 digest
+$a = H(\operatorname{encode}(C))$, and the entries of its reference table $R$
+are the 32-byte addresses of its direct dependencies. Finite sets of constants,
+such as an environment batch or an assumption set, are likewise named by a
+canonical, domain-separated BLAKE3 Merkle root (`0x00 || a` at sorted,
+deduplicated leaves and `0x01 || l || r` at internal nodes, zero-padded on odd
+layers)[^ixon-streamline]. A constant's 32-byte address therefore commits *transitively* to its
+entire dependency cone, down to the axioms and role-bound primitives at its
+leaves: no mutable environment map remains in the trusted base, and two proofs
+produced on different machines or years apart agree on an imported definition
+if and only if they cite the same 32-byte digest.
 
-#### Figure 5 — Dynamic Circuit Linking (`ix_aggr` Shapes 17–18, `EvalAbi`) and Certified Statement Elaboration (`ElabClaim`)
+[^ixon-streamline]: `IxON` uses standard 256-bit BLAKE3 rather than field-locked algebraic sponges such as Poseidon2 ($10\text{--}70\times$ slower on CPUs across multi-gigabyte libraries, younger cryptanalytic surface, and permanently tied to one prime field), and hashed `Constant` payloads omit format-version bytes so mathematical addresses survive container upgrades; on the 0.6–1.0 roadmap, 65-byte prefix-tagged Merkle joins (`0x01 || l || r`, spilling 1 byte into a second 64-byte BLAKE3 block) streamline into 64-byte single-block keyed-IV joins (128-byte single-block `BLAKE2b-512` joins in Protocol `v7`).
 
-```mermaid
-flowchart LR
-    subgraph External["External IxCCAiur-Compiled Circuits (No VK Rotation)"]
-        ELAB["Certified Elaboration (Ix.Frontend.Circuit.Entry: verifyElab / ElabClaim, e.g. ElabFLT Workload)"]
-        BIN["Proof-Carrying x86-64 Checker (IxCC.VerifySound: verifySoundShipped for .ix.cert Mode 0x02)"]
-        ABI["IxCCAiur.EvalAbi Wrapper (18-Word ixonAddrPair Claim, evalAbi_discharges_hLinkSound_concrete)"]
-        ELAB --> ABI
-        BIN --> ABI
-    end
+The metadata serialization noted in §1.1 is implemented in the `.ixe`
+environment container by placing an authenticated checking prefix (Segments
+1–3: literal blobs, constants, and the advisory reducibility hints discussed in
+§1.2) ahead of an unhashed metadata suffix (Segments 4–7: hierarchical display
+names, binder implicitness flags, commitment openings, and optional prover
+circuit schedules). Anonymous checkers and zero-knowledge provers stop after
+Segment 3, whereas tools importing `IxON` back into Lean reattach Segments 4–5
+to restore original module paths, variable names, and implicit binders.
+Renaming a theorem, reorganizing a directory tree, or retuning a circuit
+schedule therefore modifies only the suffix, leaving every 32-byte constant
+address and Merkle root intact.
 
-    subgraph AggrFixed["Fixed-VK 19-Shape ix_aggr (Shapes 0..18)"]
-        BASE["Base IxVM Proof (Check / CheckEnv / EvalAssumption, Validators 10-11)"]
-        SH17["Shape 17: aggr_dynamic_link (Witness VK, aggr_assert_security_envelope, DynamicLinkStatement 0xE8 0x0D)"]
-        SH18["Shape 18: aggr_discharge_eval (Mode 3a Shape 17 or Mode 2 Eq Check -> LinkedCircuitEntry 0xE8 0x0F)"]
-        ABI -->|"External CertiFRI proof + witness VK"| SH17
-        SH17 -->|"DynamicLinkStatement"| SH18
-        BASE -->|"EvalAssumption leaf"| SH18
-    end
+#### The IxON claim formats
 
-    subgraph Consumer["Consumer Verification Under Fixed Verifying Key"]
-        FVK["Single Fixed IxVM + ix_aggr Verifying Key (Zero Key Rotation)"]
-        ALLOW["Default-Deny Consumer Allowlist (Checks LinkedCircuitEntry VK Digests on Disjoint Validators 12-13)"]
-        OUT["Accepted Linked Claim (Human-Readable Lean Statement -> IxON Root or Verified ELF64 Binary)"]
-        FVK --> ALLOW --> OUT
-    end
+Content addressing also solves the claim-granularity problem from §0. Rather
+than asserting only that an opaque monolithic export file exited zero in a
+checker, IxON defines a small, bijectively serialized language of cryptographic
+claims (`Ix/Claim.lean`, `Ix/Ixon/ElabClaim.lean`). Every claim $q$ (itself
+addressed by $d = H(\operatorname{encode}(q))$) opens with a `TagN(4)` `0xE`
+header (`E3`..`E7` in Rung 1; `E8 00`..`E8 0B` in Rung 2) followed by a
+two-byte checked scope `04 <validator>` naming the semantic regime under which
+it was checked; wrapping a claim in a proof envelope simply swaps the `0xE`
+header for its matching `0xF` proof tag and appends the proof bytes.
 
-    SH18 -->|"LinkedClaim (disjoint from validators 3-4)"| FVK
+Kernel typing claims share a typing context $\kappa = (\text{spec}, \text{binding}, \text{axioms})$
+of 65 bytes (or 97 bytes with user axioms), pairing the 32-byte primitive
+specification digest `spec` and 32-byte prelude role-table digest `binding`
+with an optional Merkle root `axioms` of any postulates used beyond Lean's
+standard three (`propext`, `Classical.choice`, and `Quot.sound`). IxON draws a
+strict line between *axioms* in $\kappa$ and *assumptions* $\alpha$ on a claim:
+axioms are foundational postulates that remain permanently visible in $\kappa$
+so no extra axiom can hide inside a zero-knowledge proof, whereas assumptions
+$\alpha$ name ordinary unchecked dependencies meant to be discharged by other
+proofs until $\alpha = \bot$.
+
+| Tag | Variant | Wire payload after `04 <val>` scope | Size (B) | Semantic statement |
+| :--- | :--- | :--- | :--- | :--- |
+| `E4` | `Check` | $\kappa$, constant $a$, $\operatorname{Option}(A)$ $\alpha$ | $101\text{--}165$ | Constant $a$ typechecks under $\kappa$ assuming $\alpha$ ($101\text{ B}$ when $\alpha = \bot$, standard axioms). |
+| `E5` | `CheckEnv` | $\kappa$, env root $r$, $\operatorname{Option}(A)$ $\alpha$ | $101\text{--}165$ | Every constant in Merkle root $r$ typechecks under $\kappa$ assuming $\alpha$. |
+| `E3` | `Eval` | $\kappa$, input $a_{\text{in}}$, output $a_{\text{out}}$, $\operatorname{Option}(A)$ $\alpha$ | $133\text{--}197$ | $a_{\text{in}}$ typechecks and normalizes to $a_{\text{out}}$'s body under $\kappa$ assuming $\alpha$. |
+| `E8 02` | `Binding` | spec digest $s$, role-table digest $\beta$ | $68$ | Role-binding table $\beta$ satisfies every structural primitive specification in $s$. |
+| `E8 00` | `Catalog` | member-claim Merkle root $m$ | $36$ | Conjunction of unconditional `CheckEnv` claims across a (possibly non-equiconsistent) multi-toolchain collection of environments. |
+| `E7` | `Contains` | tree root $r$, constant $a$ | $67$ | Constant $a$ is a leaf of the canonical Merkle tree rooted at $r$. |
+| `E6` | `Reveal` | commitment $c$, bitmask record $F$, opt. binder digest $b$ | $36 + |F| (+32)$ | Committed constant behind $c = H(\mathtt{E1} \Vert s \Vert a)$ has the selected fields in $F$. |
+| `E8 0B` | `ElabClaim` | `kind:u8`, `flags:u8`, `src`:$A$, `out`:$A$, opt. roots | $70\text{--}166$ | UTF-8 Lean surface source `src` elaborates to `IxON` constant or environment `out`. |
+| `E8 05` | `Compile` | `env`:$A$, opt. $\beta$, `target`:$A$, `policy`, `arity`, `elf`:$A$ | $103+$ | `target` in `env` compiles via `IxCC` under `policy` to x86-64 ELF64 binary `elf`. |
+
+These nine claim types factor verification and deployment into four composable
+mechanisms:
+
+1. **Sharded proving and assumption discharge (`Check`, `CheckEnv`, `Eval`, `Contains`).**
+   One shard can prove a slice $r_2$ of Mathlib via `CheckEnv(κ, r₂, α)`
+   assuming imports $\alpha$, while earlier shards prove the members of
+   $\alpha$ unconditionally ($\alpha = \bot$). Recursive aggregation (Sections 5
+   and 7) uses `Contains` witnesses to discharge $\alpha$ leaf-by-leaf by pure
+   32-byte digest equality, enabling massive horizontal parallelism across a
+   million-constant library without re-checking shared imports.
+2. **Amortized role validation and cross-toolchain catalogs (`Binding`, `Catalog`).**
+   Rather than re-verifying all 108 prelude primitive roles inside every shard,
+   individual `Check` and `CheckEnv` shards can assume their role table (marked
+   in the validator byte) and let aggregation discharge that obligation once
+   against a single 68-byte `Binding` proof[^literal-class]. At the library
+   level, `Catalog` claims join unconditional `CheckEnv` claims compiled under
+   *different* Lean toolchains into one Merkle root without merging their
+   primitive bindings or user-axiom sets, allowing even non-equiconsistent
+   environments to coexist cleanly in one verified collection.
+3. **Zero-knowledge selective revelation (`Reveal`).** When a proof term or
+   program implementation must remain private, a prover commits to constant $a$
+   under a 32-byte random salt $s$ as $c = H(\mathtt{E1} \Vert s \Vert a)$ and
+   publishes a `Reveal` claim exposing only a bitmask-selected subset of $a$'s
+   fields (rejecting unused mask bits to preserve wire bijectivity). Revealing
+   that a hidden constant is a `safe` definition, for instance, takes 39 bytes;
+   revealing its public theorem statement `typ` while keeping its proof `value`
+   private lets a verifier check what was proved without seeing how.
+4. **End-to-end surface and binary binding (`ElabClaim`, `Compile`).** Finally,
+   `ElabClaim` bridges human-readable UTF-8 Lean syntax directly to the
+   nameless `IxON` address $a$ checked by the kernel, while `Compile` binds
+   that same `IxON` address in environment `env` to the BLAKE3 digest of a
+   compiled x86-64 ELF64 executable (Section 6), tying source specification,
+   mathematical proof, and machine code together through shared content
+   addresses.
+
+[^literal-class]: Two Lean toolchains whose preludes differ only in library helpers referenced explicitly by address still typecheck the exact same `IxON` constants; only the subset of roles to which the kernel fabricates implicit references (literals and the three standard axioms) must match. Aggregation can therefore weaken $\kappa.\text{binding}$ to a *literal-compatibility class* digest (`E8 04`), allowing proofs to compose cleanly across minor Lean releases.
+
+## 2 The Ix Certified Kernel (IxCK)
+
+Lean's small-kernel architecture has fostered a diverse ecosystem of independent
+typecheckers, ranging from standalone implementations in other host languages
+(`trepplein`, `nanoda`) and environment replayers (`lean4checker`) to mechanized
+developments such as Carneiro's `lean4lean`, the Lean FRO's `con-leche` (led by
+Joachim Breitner), and `con-leche`'s Aeneas-verified Rust port `con-ron`. Among
+these, `con-leche` fits our needs directly because it proves in pure Lean (with
+zero dependency on Mathlib) that every accepted environment admits a
+set-theoretic model in which `False` is empty. That semantic guarantee is the
+natural antidote to §0's zero-knowledge explosion attack, and we build the **Ix
+Certified Kernel (`IxCK`)** as a substantial fork and extension of `con-leche`
+(modifying 402 of 445 inherited modules and adding over 220 new modules under
+`IxCK/`).
+
+### 2.1 Set-Theoretic Foundations from `con-leche`
+
+From `con-leche`, `IxCK` inherits both its foundational consistency theorem and
+its core two-phase checking architecture (`IxCK/Kernel/MainTheorem.lean`).
+Rather than tying soundness to a particular operational reduction trace, `IxCK`
+works polymorphically over any universe $V$ satisfying the axioms of
+$\mathsf{ZFC}$ extended with a countable $\omega$-chain of Grothendieck
+universes $U_0 \in U_1 \in \cdots$, instantiated in pure Lean by Aczel's `VSet`
+construction (`VSet.OmegaUniverses`) and calibrated against Carneiro's
+formalization of Lean's metatheory (`OmegaInaccessibles`, i.e., $\mathsf{ZFC}$
+with countably many inaccessible cardinals)[^checker-bootstrap].
+
+[^checker-bootstrap]: By Gödel's second incompleteness theorem, a full $\omega$-chain inside one Lean type (`VSet.OmegaUniverses`) must remain an explicit consistency-strength hypothesis (calibrated one-way via $U_n := V_{\lambda_n}$ from Carneiro's `OmegaInaccessibles` and metatheoretically via Gödel's $L$), whereas every finite $n$-universe truncation (`FiniteSetTheory n`) is unconditionally inhabited inside Lean's universe hierarchy. Because `IxCK`'s own soundness proof is checked by Lean, CI guards against single-checker circularity by replaying the entire proof closure (`propext`, `Classical.choice`, and `Quot.sound` only; zero custom axioms, `native_decide`/`bv_decide`, or `sorry`) through both Lean's independent `replayFromImports` kernel replayer and the standalone `ixck` binary itself.
+
+`IxCK` also retains `con-leche`'s two-phase declaration fold (`checkDecls`):
+because theorems in Lean are opaque to definitional unfolding (only their
+statements ever participate in subsequent type comparisons), the checker
+installs each theorem immediately by its *statement* and verifies its proof body
+in a parallel second phase as a discardable realizability witness, while using
+the validated `PropWhen` binder annotations from §1.2 to dispatch proof
+irrelevance without re-inferring codomain sorts.
+
+While `IxCK`'s logical consistency theorem requires only `con-leche`'s three
+core typing laws, `IxON` claims (§1.3) and `IxCC` compilation (§6.1) also reason
+about functional evaluation and erased operational values. We therefore extend
+the semantic model with a fourteen-law value-denotation interface covering
+$\delta$-, $\iota$-, and structure-projection reductions, structure and
+unit-like $\eta$-laws, and `Nat` literal and arithmetic semantics, which
+directly grounds Lean-to-`IxON` export pullback, `IxCC`'s source semantics, and
+`EvalAbi` dynamic circuit linking (whereas standalone `Eval` claims in Release
+0.5 certify kernel admission of their constants without yet wiring a mechanized
+normalization-endpoint theorem; Appendix C). To keep massive tactic-generated terms tractable without
+blowing out universe normalization or native call stacks, `IxCK` further adds
+Yoan Géran's sublevel decision procedure for `(param, max)` universe
+inequalities, DAG-memoized universe comparisons, and constant-stack tail-stepped
+reduction and conversion loops swapped in via proved `@[csimp]` equivalences.
+
+### 2.2 Byte-Level `IxON` Admission, Schematic Roles, and Tiered Safety
+
+Upstream `con-leche` checks text-based `lean4export` NDJSON streams past an
+external parser and relies on JSON pin lists for built-in `Nat` operations.
+`IxCK` drops NDJSON altogether and pushes its verified boundary all the way out
+to raw `IxON` bytes (`IxCK/Kernel/Admission/Theorems.lean`). Its public entry
+point, `checkBytes`, ingests the serialized 108-role binding table (`E8 03`,
+supporting Lean toolchains `v4.29` through `v4.36` via structural specifications
+rather than hardcoded hashes) together with the constant and literal blob tables
+from `.ixe` Segments 1–3:
+
+> **Theorem 1 (`IxCK` byte-level soundness).** *Let $V$ be any universe
+> satisfying $\mathsf{ZFC}$ with an $\omega$-chain of Grothendieck universes
+> (such as `VSet` under `VSet.OmegaUniverses`). For any hash function $H$, if
+> `checkBytes` accepts a role-binding section and `.ixe` Segment 1–3 record and
+> blob tables decoding to an environment $E$, then: (i) every stored record,
+> blob, and role binding is authentic under $H$, canonically encoded, and
+> satisfies all 108 primitive structural specifications; (ii) $E$'s logical
+> declarations admit a set-theoretic model $\mathcal{M} \in \mathsf{Model}_V(E)$;
+> and (iii) when user axioms are disallowed (`allowUser = false`, admitting at
+> most Lean's three standard axioms `propext`, `Classical.choice`, and
+> `Quot.sound`), no logical constant in $E$ inhabits the `False` role
+> (`checkBytes_has_model`, `checkBytes_no_proof_of_False`).*
+
+Companion forward-export theorems (`Ix.Cert.ReaderStreamsTrace.compileCorrect`)
+prove that lowering a nominal Lean 4 environment into `IxON` lands faithfully on
+its $\alpha$-quotient and pulls the set-theoretic model $\mathcal{M}$ back to
+the original named declarations. Notice also a subtle quantification in
+Theorem 1: for a monolithic `.ixe` bundle, `checkBytes` enforces key uniqueness
+(`UniqueKeys`) across the single in-memory table, making the decoded record map
+functional so that model existence holds *for every function $H$*. When
+verification is instead split across independent prover shards (§5.2), each
+shard checks only its local table slice, so recursive `ix_aggr` composition
+additionally relies on witness-local BLAKE3 binding and hash acyclicity
+(`Blake3BindingOn` and `HashAcyclicity`) to prevent distinct shards from binding
+incompatible or cyclic records to a shared 32-byte import address.
+
+Real Lean libraries such as `Init`, `Std`, and `Mathlib` also mix pure
+mathematics with operational code marked `partial` (unproved termination) or
+`unsafe` (which grants access to raw pointer operations, non-positive
+`unsafe inductive` types, and an internal compiler axiom
+`lcProof : ∀ p : Prop, p` backing `unsafeCast`), alongside five compiler-trust
+declarations (`Lean.trustCompiler`, `Lean.ofReduceBool`, `Lean.ofReduceNat`,
+`Lean.reduceBool`, and `Lean.reduceNat`). Admitting or unfolding non-`safe`
+definitions inside the logical kernel would inhabit `False` and collapse
+soundness; stock `lean4export` avoids them by stripping all `partial` and
+`unsafe` declarations from its NDJSON export (`721,845` safe-only declarations
+on Mathlib `v4.36.0`). Because `.ixe` bundles package complete executable Lean
+libraries for both proving and `IxCC` compilation, `IxCK` retains them and
+partitions verification through *tiered admission* (`checkBytesTiered`):
+
+1. **The logical (`safe`) tier** receives Theorem 1's set-theoretic model and
+   zero-knowledge `IxVM` claim guarantees. It is strictly quarantined: `IxCK`
+   tolerates Lean's five compiler-trust declarations (and unused `sorryAx`) only
+   as inert entries that install nothing and decline on use, and refuses any
+   `safe` declaration that references them or any `partial`/`unsafe` constant.
+2. **The typing (`partial`/`unsafe`) tier** *does* typecheck operational
+   `partial` and `unsafe` definitions, staging them along Lean's
+   `safe < partial < unsafe` lattice while keeping tier bodies opaque against
+   potentially diverging $\delta$-unfolding. Because non-`safe` constants admit
+   no set-theoretic model, they carry syntactic typing guarantees (`TypedIn`)
+   without semantic or cryptographic `CheckEnv` soundness guarantees, and the
+   typing tier declines non-positive `unsafe inductive` blocks as well as
+   `unsafe` definitions whose types rely on unfolding another `unsafe`
+   definition.
+
+On an isolated CPU host (AWS `r8i.16xlarge`, Intel Xeon 6975P-C, 32 physical
+cores) with no proving, networking, or GPU dependencies, standalone `ixck`
+checks all 100,402 unique constants of Lean 4's `Init+Std` core libraries
+(`248.5 MiB` / `260.6 MB` role-bound `.ixe`; 100% of safe declarations plus
+922 typing-tier constants) in 99.1 seconds across 32 workers (`111.0 s` at 8
+workers, `4.37 GiB` RSS). On our full `Mathlib` snapshot (`783,115` Lean
+declarations / 689,237 unique constants in a `2.24 GiB` `.ixe`), `ixck check --anon`
+checks **100% (`778,669 / 778,669`) of `safe` declarations** plus 4,220
+`partial` and `unsafe` typing-tier declarations (`782,895 / 783,115 = 99.972%`
+overall, with **zero rejections**), declining only 6 `unsafe inductive` blocks,
+7 `PtrSet`/`PtrMap` unsafe definitions that unfold another tier type, and 175
+generated operational auxiliaries (all outside `lean4export`'s safe-only scope,
+blocking zero safe theorems) in **8 minutes 56 seconds** (`535.6 s`, `25.6 GiB`
+RSS) at 32 workers (`12m 59s` at 4 workers; `14m 05s` in nominal `meta` mode),
+consisting of `4m 02s` (`242.3 s`) of BLAKE3 byte authentication and **`4m 34s`**
+(`274.3 s` at 32w; `8m 41s` at 4w) of parallel kernel checking.
+
+| Checker (Host) | Verified Boundary & Soundness Scope | Norm. Virt. CPU | Task CPU / Wall | Peak RSS |
+| :--- | :--- | ---: | ---: | ---: |
+| **`IxCK`** (`--anon`, Lean 4) | Raw `.ixe` BLAKE3 byte auth + 108-role spec + ZFC model + opaque typing tier (`783k` decls) | `~82 m` (`~88 m` w/ auth) | `55.1 m` / **`4.57 m` 32w** | `25.5 GiB` |
+| `con-leche` (Lean 4) | ZFC set-theoretic model over unauthenticated NDJSON (`722k` safe-only decls) | `16.8 m` | `11.3 m` CPU (4t) | `4.9 GiB` |
+| `con-ron` (Rust) | ZFC model via Aeneas refinement of `con-leche` (NDJSON, safe-only) | `9.53 m` | `6.4 m` CPU (4t) | `4.2 GiB` |
+| `con-agua` (x86-64) | ZFC model via Kraken x86 refinement of `con-ron` (NDJSON, safe-only) | `10.9 m` | `7.8 m` CPU (4t) | `10.4 GiB` |
+| `ind-models` (Lean/C++) | Inductive model re-derivation atop unverified C++ kernel (NDJSON, safe-only) | `36.0 m` | `19.8 m` CPU (1t) | `6.0 GiB` |
+| `lean4lean` (Lean 4) | Partial metatheory in Lean 4 (7 Arena false rejects; NDJSON, safe-only) | `40.3 m` | `40.1 m` CPU (1t) | `9.9 GiB` |
+| `leanchecker` (C++, *unver.*) | Reference Lean `v4.35` C++ kernel; no soundness proof (NDJSON, safe-only) | `33.5 m` | `39.3 m` CPU (1t) | `9.9 GiB` |
+| `leck` / `lean-jl` (*unver.*) | Unverified Rust/Julia NbE checkers; no soundness proof (NDJSON, safe-only) | `0.81–1.18 m` | `0.40 m` wall (4t) | `1.6–11.4 GiB` |
+
+Normalized to the Lean Kernel Arena's virtual CPU metric (`retired instructions / 6e9`, scaled on AWS KVM from `IxCK`'s `55.1 m` checking CPU via `con-leche`'s `16.8 / 11.3 = 1.49x` Lean ratio), `IxCK` expends `~4.9x` `con-leche`'s per-constant CPU cycles (`~1.4x` `lean4lean` and C++ `leanchecker`) to verify bijective `TagN` wire bounds, self-contained per-constant sharing tables ($S, R, U, B$ for sharded Merkle proving), 108 primitive specifications, 4,220 typing-tier definitions, and tail-stepped reduction structured for `IxCCAiur` circuit compilation, while completing checking in `4.57 m` across 32 cores (`8.93 m` with BLAKE3 byte authentication). Even so, local checking remains symmetric: every validator must replay the corpus for themselves. Breaking that symmetry requires expressing verification as an algebraic circuit and proving its execution with a succinct post-quantum argument, starting with the circuit language itself.
+
+## 3 The Aiur Circuit Language
+
+Existing approaches to programming zero-knowledge circuits force an unpleasant
+choice when applied to a recursive symbolic algorithm like a typechecker.
+Traditional circuit DSLs (such as Circom, Halo2, or Noir) avoid instruction-set
+emulation by compiling expressions directly into polynomial wires, but require
+all control flow and recursion to be statically unrolled to a fixed bound at
+compile time, an impossibility for dependent type reduction whose recursion
+depth depends entirely on the input term. General-purpose RISC-V zkVMs support
+unbounded data-dependent recursion, but pay for it by proving a fetch-decode-ALU
+cycle and byte-addressed RAM lookup on every machine instruction.
+
+**`Aiur`** (evolving from our earlier Lurk and Lair systems) takes a middle
+path: a formally verified, first-order functional circuit language, parametric
+over prime fields $\mathbb{F}_p$ (supporting Goldilocks, BN254, and BLS12-381
+scalars), with algebraic data types (`enum`), tuples, pattern matching,
+immutable pointer allocation (`&T` and `*p`), and unbounded general recursion,
+embedded directly in Lean 4:
+
+```rust
+enum List { Nil, Cons(Field, &List) }
+
+fn sum(xs: List) -> Field {
+  match xs {
+    List::Nil => 0,
+    List::Cons(x, tail) => x + sum(*tail),
+  }
+}
 ```
 
-**Caption:** *Dynamic circuit linking inside 19-shape `ix_aggr` (0-indexed Shapes 17–18, `EvalAbi`) and certified statement elaboration (`ElabClaim`) under a fixed verifying key.* External pure-Lean checkers—such as certified statement elaboration (`Ix.Frontend.Circuit.Entry`, `ElabClaim`, exercised on the `ElabFLT` benchmark) and binary soundness verification (`verifySoundShipped` for `.ix.cert` mode `0x02` ELF64 trailers)—compile via `IxCCAiur` and wrap in `IxCCAiur.EvalAbi`'s canonical depth-free 18-word `ixonAddrPair` ABI (`evalAbi_discharges_hLinkSound_concrete`). Shape 17 (`aggr_dynamic_link`) verifies the untrusted witness VK under a uniform security floor (`aggr_assert_security_envelope`) and emits a `DynamicLinkStatement` (`0xE8 0x0D`). Shape 18 (`aggr_discharge_eval`) joins this proof with base `IxVM` claims, discharging `EvalAssumption` leaves while recording every external VK in `LinkedCircuitEntry` (`0xE8 0x0F`) under strictly disjoint validators `12`/`13` (never silently aliasing unconditional validators `3`/`4`).
+### 3.1 Functions as Chips, Calls as Lookups, and Hash-Free Memory
 
-**Reading guide:** Read left-to-right from compiled external checkers through `EvalAbi` into `ix_aggr` Shapes 17–18 (the final two shapes of the 0-indexed `0..18` dispatch) and finally to consumer verification. Because external VKs enter as untrusted witnesses and remain explicitly committed in the output claim, `IxVM` + `ix_aggr` keeps a single fixed verifying key while consumers enforce a default-deny allowlist over linked circuit VKs.
+Rather than unrolling `sum` into one monolithic grid or stepping a program
+counter through instructions, `Aiur` compiles each reachable function (or merged
+group of small functions sharing a layout) into its own Algebraic Intermediate
+Representation (AIR) table, or *chip*. Each active row of `sum`'s chip witnesses
+one `(input, output)` evaluation of `sum`:
 
-### 6.3 4-Hop Compiled Shrinker (`LeanTiling2V1`) and Certified Compiled Verification (`OuterCompiled`)
+- **Selective branching without wasted work:** Inside a chip, mutually exclusive
+  prefix-sum selector columns activate only the polynomial constraints of the
+  `match` arm taken on that row. Untaken branches neither execute nor emit
+  spurious recursive subcalls.
+- **LogUp call bus and native memoization:** Function calls across or within
+  chips are not wired horizontally; instead, caller rows *demand* `(fn_id, args,
+  ret)` tuples and callee rows *provide* them on a shared logarithmic-derivative
+  lookup bus (`LogUp`) evaluated over a field extension. Every callee row
+  carries an integer multiplicity $m$: if a proof check evaluates the same
+  subcall 500 times, the callee chip records a *single* row with $m = 500$,
+  making function-level call memoization a zero-overhead algebraic primitive.
+- **Hash-free pointer heap (`ROM`):** In our earlier Lurk/Yatima system,
+  representing inductive trees via content-addressed pointers required running
+  an in-circuit cryptographic hash on every `cons` allocation. `Aiur` eliminates
+  in-circuit heap hashing entirely: `&v` allocates into an immutable,
+  deduplicated read-only memory (`ROM`) table indexed by sequential field
+  elements, `*p` is a single LogUp lookup on the `ROM` channel, and because
+  equal structured values share one canonical address, structural equality on
+  arbitrarily deep trees (`ptr_eq(p, q)`) collapses to $O(1)$ field equality on
+  their pointers.
 
-Aggregated `ix_aggr` roots are multi-megabyte binary-FRI batch proofs optimized for fast recursive folding rather than small transport size. To compress any aggregated `CheckEnv` or `Catalog` root into a single **sub-500 kB transparent post-quantum zkSTARK** (`IXSTARK6` v3 envelope, via `ix compress --stark` or `--stark-zk`), Ix 0.5 introduces the **4-hop compiled outer shrinker (`LeanTiling2V1`)**:
-- **Multi-Hop Narrow-Tiled Compression:** Rather than verifying a wide recursive STARK in a single oversized outer circuit, `LeanTiling2V1` chains up to 4 narrow-tiled `Aiur` verifier hops (`StarkShrinkNarrow`: `recursionProgram`, `compressWrapProgram`, `FixedHopKey.program`), migrating from inner binary FRI (`lb=2, q=128, qpow=20`) to a single-shard 8-ary multi-arity FRI outer proof (`compact400KBBalanced`: `lb=4, q=58, qpow=28, mla=3, lfp=8`; plus `compact400KBFast` and `ultraCompact400KBZk`). Every predecessor hop's verifying-key digest, entrypoint words, and `Tiling2ClaimSpec` are cryptographically bound into `outerTiling2ShrinkerVkDigest` (`Ix/Cert/ProgramBridge/OuterTiling2Key.lean`), audited against `tools/formal-aiur.keys` (`CheckFormalKeys.lean`).
-- **End-to-End Mechanized Shrinker Soundness (`OuterTiling2Sound` & `OuterZkSound`):**
-  - For transparent `--stark` proofs, `Ix/Cert/ProgramBridge/OuterTiling2Sound.lean` composes `CertiFRI`'s tight compact single-proof soundness (`tightBound 1 NT N SQ Q W`, clearing `124` bits in total byte-level work in `OuterCompiledSound.lean`, and `~61.7 b` full-cap / `64.0 b` concrete-shape standard-QRO in `Ix.Cert.Release05.SecurityAudit`) directly onto `LeanTiling2V1`'s source semantics (`EvalFn`) for both Option B (`MixedCompact`: `outerVerify_tiling2Mixed_sound`, `outerVerify_tiling2Mixed_sound_of_outerCompactStrict`) and Option C (`SingleCircuit`: `outerVerify_tiling2Single_sound`, `outerVerify_tiling2Single_sound_of_outerCompact`, `outerVerify_tiling2Single_sound_of_outerVerify`, which discharges `Admissible.fixedActiveOk` unconditionally), supporting both field-balance and integer-balance (`Model.balanceKeyOk`) profiles alongside `StarkShrinkNarrow` module corollaries (`starkShrinkNarrow_{recursion,compressWrap,fixedHop}_evalFn_of_single`).
-  - For hiding `--stark-zk` proofs (adding $2\times$ odd-coset polynomial blinding, $W_R = 4$ randomizer columns, and 16-byte BLAKE3-CTR Merkle leaf salts), `Ix/Cert/MultiStark/OuterZkSound.lean` proves `outerVerify_zk_sound` and its explicit classical bit-level corollaries (`outerVerify_zk_sound_bits_123_7` and `outerVerify_zk_sound_bits_123`), paired with standard-QRO hiding outer soundness (`stdQro61_5_verifyCompactZk_imported_checked`, `stdQro64_verifySingleMultiZk_ultraCompact400KBZk_fixedKeygen_uncond`) and interactive HVZK (`goldilocksExt3_v6Zk_hvzk`) on `CertiFRI`'s Lean `v6-zk` model.
-- **Zero-`libc` Compiled STARK Verifier (`OuterCompiled`):** To shrink the verifier's own trusted computing base, `Ix/Cert/MultiStark/OuterCompiled.lean` implements a monomorphized, first-order, structurally recursive Path 1A twin of the Endpoint 1 balanced outer verifier (`verifyEp1BalancedCompiled`), representing every Goldilocks element as two `UInt32` halves (`F32`/`E32`) so `IxCC` compiles it under `--rc on --opt` with zero `checked64` overflow traps and zero new axioms. `verifyEp1BalancedCompiled_eq` proves exact semantic equality against `OuterCompact.outerAccepts false "balanced"` for every input `ByteArray`, and `OuterCompiledSound.lean` packages 124-bit Route D `Ep1Bridge` soundness (`verifyEp1BalancedCompiled_sound_bits_124_ep1`, `endToEnd_bytes_of_verifySoundStdinA`), compiling to a standalone zero-`libc`/zero-GMP x86-64 ELF64 binary that verifies `< 500 kB` transparent zkSTARKs directly.
+### 3.2 Preventing Self-Justifying Recursion Cycles
 
-### 6.4 257-Byte Transparent Merkle Margin Amortization (`Ix.Margin`), Productive Reuse, & Legacy Pairing Note
+Replacing unrolled call stacks with a lookup bus introduces a subtle soundness
+trap. Consider a non-terminating function:
 
-Fermat's posthumously published 1637 Latin margin note (*"Cubum autem in duos cubos ... in duas eiusdem nominis ... Hanc marginis exiguitas non caperet."*) occupies exactly **262 ASCII bytes** (`diophantus1670arithmetica`). Rather than resorting to trusted-setup, quantum-insecure pairing SNARKs to beat 262 bytes, Ix 0.5 achieves a **100% transparent, post-quantum marginal proof** via amortized BLAKE3 Merkle inclusion (`Ix/Margin.lean`, `ix margin export|prove|verify`):
-- **256-Theorem Curated Export Table (`MarginTable`, Path-Only = 257 B):** Up to `maxLeaves = 256` deduplicated, address-sorted theorem constants are committed under a canonical BLAKE3 Merkle root (`merkleRootCanonical`), authenticated once by a single aggregated sub-500 kB transparent zkSTARK `CheckEnv` certificate (verified by `OuterCompiled`). For any theorem in the table (`maxDepth = 8`), its canonical compact inclusion proof (`MarginProof`) encodes `[index : UInt8] [sibling_0 .. sibling_7 : 8 × 32 B]` = **$1 + 8 \times 32 = 257\text{ bytes} \le 262\text{ bytes}$** (`fermatMarginBudget`), where bit $i$ of `index` encodes the left/right orientation at level $i$ and the decoder fails closed on non-canonical high bits (`index ≥ 2^d`) or misaligned lengths.
-- **128-Theorem Embedded-Leaf Option (`MarginEmbeddedProof`, 257 B):** When a reader holds only the committed table root (or a hidden proof commitment) and wants the margin note itself to carry the 32-byte leaf digest, `--embed-leaf` encodes up to `maxEmbeddedLeaves = 128` theorems (`maxEmbeddedDepth = 7`) as `[index : UInt8] [leaf : 32 B] [sibling_0 .. sibling_6 : 7 × 32 B]` = **$33 + 7 \times 32 = 257\text{ bytes} \le 262\text{ bytes}$**.
-
-#### Figure 4 — 4-Hop Compiled Shrinker (`LeanTiling2V1`) and 257-Byte Transparent Merkle Margin Amortization
-
-```mermaid
-flowchart LR
-    subgraph Pipeline["4-Hop Transparent zkSTARK Compression Pipeline"]
-        LEAVES["Sharded IxVM Leaves (22.5 MB .ixa, v6 lb=2, q=128, qpow=20)"]
-        AGGR["19-Shape ix_aggr Tree (CheckEnv / Catalog Root R over 256 Theorems)"]
-        H1["Hop 1: CompressWrap (v6, lb=2, q=128, HopPin 1)"]
-        H2["Hop 2: CompressWrap (v6, lb=2, q=128, HopPin 2)"]
-        H3["Hop 3: CompressWrap (lb=4, q=58, mla=3, HopPin 3)"]
-        H4["Hop 4 Outer EP1: LeanTiling2V1 (v6 / v6-zk, lb=4, q=58, mla=3, lfp=8)"]
-        STARK["Single Transparent zkSTARK (Sub-500 kB, Verified by OuterCompiled ELF)"]
-        LEAVES --> AGGR --> H1 --> H2 --> H3 --> H4 --> STARK
-    end
-
-    subgraph Tree["Canonical 8-Level BLAKE3 Tree (Ix.Margin)"]
-        ROOT["Certified Merkle Root R (Bound to zkSTARK Public Claim)"]
-        MID["Internal BLAKE3 Nodes (Depth d = 8, Sorted Deduplicated Leaves)"]
-        TARGET["Target Theorem Leaf (e.g. FLT Address, Index i in 0..255)"]
-        SIBS["8 Sibling Digests (sib_0 .. sib_7, 8 x 32 B = 256 B)"]
-        ROOT --- MID
-        MID --- TARGET
-        MID --- SIBS
-    end
-
-    subgraph Wire["Canonical Wire Formats vs. 262 B Fermat Margin Budget"]
-        MODEA["Mode A Path-Only (MarginProof, 256 Theorems): index 1 B + sib_0..sib_7 256 B = 257 B"]
-        MODEB["Mode B Embedded-Leaf (MarginEmbeddedProof, 128 Theorems): index 1 B + leaf 32 B + sib_0..sib_6 224 B = 257 B"]
-        BUDGET["Fermat 1637 Latin Margin Note (fermatMarginBudget = 262 B -> 5 B Slack)"]
-        MODEA --> BUDGET
-        MODEB --> BUDGET
-    end
-
-    STARK -->|"Certifies root R"| ROOT
-    SIBS -->|"Compact binary ser/de"| MODEA
-    SIBS -->|"Depth d=7 + embedded leaf"| MODEB
+```rust
+fn loop(x: Field) -> Field { loop(x) }
 ```
 
-**Caption:** *4-hop compiled shrinker (`LeanTiling2V1`) and 257-byte transparent Merkle margin amortization (`Ix.Margin`).* Sharded `IxVM` leaves aggregate through `ix_aggr` into a single `CheckEnv`/`Catalog` claim over a canonical sorted table of up to 256 theorems, then traverse four pinned `LeanTiling2V1` compression hops (`HopPin` chain) to yield one sub-500 kB transparent post-quantum zkSTARK (`--stark` / `--stark-zk`) checked once by `OuterCompiled`. Each individual theorem in the table then carries a standalone 257-byte canonical BLAKE3 Merkle inclusion proof (`MarginProof`: 1 B leaf index + 8 x 32 B sibling hashes = 257 B for 256 theorems; or `MarginEmbeddedProof`: 1 B index + 32 B embedded leaf + 7 x 32 B siblings = 257 B for 128 theorems), beating Fermat's 262-byte Latin margin note without trusted setups or elliptic curves.
-
-**Reading guide:** Follow the left-to-right pipeline from sharded proving through the four shrinker hops to the single sub-500 kB zkSTARK, which anchors the canonical BLAKE3 root `R` of `Ix.Margin`. Both canonical binary layouts (`MarginProof` and `MarginEmbeddedProof`) decode fail-closed and leave 5 bytes of headroom beneath the 262-byte Fermat margin budget.
-
-**Productive Incremental Reuse.**
-Because `CheckEnv` commitments are content-addressed, any downstream theorem $U$ depending on an already-certified upstream theorem $T \in r_L$ omits $T$'s proof body and private dependencies, proves $\operatorname{CheckEnv}(\kappa, r_U, \operatorname{Some}(L(a_T)))$, and discharges $a_T$ against $\pi_L$ via `Shape 9` (or `Shape 15` across toolchains sharing $K(B)$). Across incremental library updates, only modified declarations and their transitive dependents require re-proving before folding back into the root.
-
-**Demotion of Legacy Pairing SNARKs (`--allow-legacy`).**
-Earlier Ix prototypes also emitted universal-setup PLONK (`BN254` at `~100–103 b` exTNFS; EIP-2537 `BLS12-381` at `113.44 b` Cheon $q$-SDH on the Filecoin $2^{28}-2$ SRS) and a 256-byte `BN254` Groth16 demonstration. In Release 0.5, all pairing-based compression commands are **demoted out of production** into `ix legacy` and rejected by `ix verify` unless `--allow-legacy` is explicitly supplied. Trusted setup ceremonies remain unsatisfying even in universal form, and elliptic-curve pairings carry zero post-quantum security—a risk underscored by the cryptographic community's accelerated post-quantum transition guidance (§9.2). Transparent `CertiFRI` zkSTARKs (`--stark` / `--stark-zk`) paired with 257-byte Merkle margin amortization are Ix 0.5's sole production proof endpoint.
-
----
-
-## §7. End-to-End Formal Assurance & Trust Architecture *(1.25 pp)*
-
-End-to-end formal assurance connects a verified transparent zkSTARK—checked either by Lean's native verifier or by our compiled zero-`libc` `OuterCompiled` x86-64 ELF64 binary—or a proof-carrying `IxCC` executable directly back to the set-theoretic consistency of Lean 4's dependent type theory. Every mechanized theorem across Ix (`IxCK`, `Ix.Cert`, `IxCC`, `Aiur`, `IxCCAiur`, `ix_aggr`, `OuterTiling2Sound`, `OuterCompiledSound`) and `CertiFRI` (`927cad7`) depends strictly on Lean's three standard axioms `[propext, Classical.choice, Quot.sound]`, with zero `sorry`, zero custom axioms, zero `native_decide`, and zero `bv_decide`, enforced continuously by `#guard_msgs #print axioms` fences, definitional closure manifests, and independent replay by `lean4checker` and `IxCK`'s bootstrapping self-check (full theorem inventories appear in Appendix C).
-
-### 7.1 The End-to-End `IxVM` Consistency Proof Stack (`Figure 3`)
-
-Figure 3 traces the seven-layer non-inhabitability (`no-False`) chain from foundational set-theoretic axioms up to live x86-64 verification:
-
-#### Figure 3 — End-to-End `IxVM` Consistency Proof Stack (`No-False` Chain)
-
-```mermaid
-flowchart BT
-    subgraph Stack["Verified No-False Assurance Chain (Standard Lean Axioms Only)"]
-        L0["Layer 0: Foundational Axioms (propext, Classical.choice, Quot.sound + VSet.OmegaUniverses)"]
-        L1["Layer 1: IxCK Typechecker Soundness (checkBytes_has_model, checkBytes_no_proof_of_False, CompileCorrect)"]
-        L2["Layer 2: Compiled IxVM Squares 1-8 (CompiledDriverBridge, CompiledIxVM128, 123-124 b VSet no-False)"]
-        L3["Layer 3: CertiFRI Soundness on F_p^3 = F_p[X]/(X^3-X-1) (127.7 b / 133 b ROM + 64 b / 61.5 b QRO + HVZK)"]
-        L4["Layer 4: 19-Shape ix_aggr and Dynamic Linking (MonolithicRom, Blake3BindingOn, RecursionMirrorH2 H-2, HashAcyclicity H-4, EvalAbi)"]
-        L5["Layer 5: 4-Hop Compiled Outer Shrinker (LeanTiling2V1, OuterTiling2Sound, OuterZkSound, Sub-500 kB)"]
-        L6["Layer 6: Certified Compiled Verifier ELF (OuterCompiled verifyEp1BalancedCompiled_eq + plain_exe_sound)"]
-        L0 --> L1 --> L2 --> L3 --> L4 --> L5 --> L6
-    end
-
-    subgraph Boundaries["Explicit Trust and Formalization Boundaries"]
-        B1["Offline Fixed-Trace Root (FixedKeygen.fixedRoot hRoot)"]
-        B2["Arbitrary-Depth Recursive PCD (ChildKnowledgeAfter + per-level kappa)"]
-        B3["Idealized Hash Models (Classical Byte-ROM and Standard-QRO for BLAKE3)"]
-        B4["Execution Boundaries (x86-64 Sail Semantics + Host Lean/Rust/CUDA Parity)"]
-    end
-
-    B3 -.->|"Applies to"| L3
-    B2 -.->|"Applies to"| L4
-    B1 -.->|"Applies to"| L5
-    B4 -.->|"Applies to"| L6
-```
-
-**Caption:** *End-to-end `IxVM` consistency proof stack (`No-False` chain) and explicit trust boundaries.* Bottom-up mechanized composition under standard Lean axioms (`propext`, `Classical.choice`, `Quot.sound`) plus `VSet.OmegaUniverses`: Layer 1 proves `IxCK` admits set-theoretic models (`checkBytes_has_model`, `checkBytes_no_proof_of_False`); Layer 2 closes Squares 1–8 (`CompiledDriverBridge`, `CompiledIxVM128`, 123–124 b `VSet` `no-False`); Layer 3 proves `CertiFRI` soundness on Goldilocks $\mathbb{F}_{p^3} = \mathbb{F}_p[X]/(X^3 - X - 1)$ across both classical byte-ROM (127.7 b BLAKE3 ceiling, 133 b RBR `rbrSound_sdoomedPinned_v6_553_133`) and standard-QRO (64.0 b `stdQro64_verifyBatchTensorPinned_v6` / 61.5 b full-cap `stdQro61_5_verifyBatchTensorPinned_v6_uncond_checked` in `Audit05Qrom64`, plus `v6-zk` HVZK); Layer 4 covers 19-shape `ix_aggr` (`MonolithicRom`, `Blake3BindingOn`, `RecursionMirrorH2` (H-2), `HashAcyclicity` (H-4), `RecursionPcdDepth`, `EvalAbi`); Layer 5 certifies the 4-hop `LeanTiling2V1` shrinker (`OuterTiling2Sound`, `OuterZkSound`); and Layer 6 closes the verifier TCB via the compiled x86-64 verifier ELF (`OuterCompiled`, `verifyEp1BalancedCompiled_eq`, `plain_exe_sound`).
-
-**Reading guide:** Read bottom-to-top along the solid assurance spine from Layer 0 to Layer 6. Dashed callouts on the right surface the explicit trust and modeling boundaries documented in Section 7: offline pinned fixed-trace root generation (`FixedKeygen.fixedRoot`), arbitrary-depth PCD knowledge extraction (`ChildKnowledgeAfter`), idealized classical ROM / standard-QRO modeling of BLAKE3, and x86-64 Sail / prover-host parity.
-
-- **Layer 0 — Foundational Axioms:** Lean's `[propext, Classical.choice, Quot.sound]` plus an $\omega$-chain of Grothendieck universes in pure-Lean Aczel sets (`VSet.OmegaUniverses`, `IxCK/Kernel/SetTheory/FiniteChain.lean`). We note that $\mathsf{ZF}$ and $\mathsf{ZFC}$ with $\omega$ inaccessible cardinals are equiconsistent via Gödel's constructible universe $L$, while `Core.lean` directly models Lean's `Classical.choice`.
-- **Layer 1 — `IxCK` & `Ix.Cert` (Logical Base):** `IxCK` proves byte-level admission authenticity, canonical decoding, 108-role schematic binding, set-theoretic model existence in every `Ix.Kernel.SetTheory V`, and non-inhabitability of `False` (`checkBytes_authentic`, `checkBytes_binding`, `checkBytes_has_model`, `checkBytes_no_proof_of_False`, `checkBytesTiered_has_model`), alongside certified Lean-to-IxON compilation (`compileCorrect`, `nominalPullback`) and 3-phase sharing optimality (`allocate_optimal`, `optimizeUniform_minimum`).
-- **Layer 2 — Compiled `IxVM` Squares 1–8 (`IxCK → IxCC → Aiur → MultiStark`):** `CompiledDriverBridge` and `CompiledIxVM128` (`IxCCAiur/Compression/Refine/H3/CompiledIxVM128.lean`) compose `IxCC`'s set-theoretic grounding (`KeptExactX`), `Aiur`'s `Depth`-certified acyclicity and row-level AIR lowering (`lowerFullSystem`, `typed_circuit_sound_goldilocks`), and `CertiFRI`'s keyed byte-level ROM extraction to prove concrete `VSet.{u}` `no-False` soundness at `124` bits single-run and `123` bits two-run (`compiled_ixvm_driver_certified_check_no_False_VSet_bits_124`, `compiled_ixvm_driver_certified_two_run_no_False_VSet_bits_123`), with zero `hDepth` or `hEntryTransfer` hypotheses and static compile-time ROM depth bounds.
-- **Layer 3 — `CertiFRI` Cryptographic Soundness (Classical ROM + Standard-QRO + HVZK):** Over Goldilocks $\mathbb{F}_{p^3} = \mathbb{F}_p[X]/(X^3 - X - 1)$ with 32-byte BLAKE3 and mandatory Stage-1 pinning, `CertiFRI` (`927cad7`) proves unconditional Johnson correlated agreement (`curveListCA_fp3`, `batchedLineListCA_of_curveListCA`), classical byte-ROM soundness (`127.71 b` 32B BLAKE3 ideal-sponge ceiling; `133 b` RBR on `≤ 2^23` shapes; `verifyBytesPinned_soundness_v6_553_keyed_133`), AND **formal standard-QRO post-quantum soundness** (`Audit05Qrom64`, `Ix.Cert.Release05.SecurityAudit`: Zhandry Lemma 5 equivalence `stdQro_eq_compressedOracle_advProb_co`, concrete finite ideal-sponge + Merkle oracle `pinnedOpY` with zero abstract `SpongeDbBridge` or `hAcc`, yielding `~61.7 b` unconditional full-cap and `64.0 b` tightened `≤ 2^23` standard-QRO across inner `v6`, pre-adversary honest classical keygen binding `BatchStatementHoldsBase`, and 1-shard outer compact transparent + hiding ZK), plus 1-circuit interactive HVZK (`goldilocksExt3_v6Zk_hvzk`) and constructive negative controls (`negControl_blake3_256_below_128_classical`, `negControl_blake3_256_below_128_qrom`, `negControl_fp3_below_100_qrom`).
-- **Layer 4 — 19-Shape Recursive Aggregation & Dynamic Linking (`ix_aggr`):** Connects `aggregated_root_sound`, `MonolithicRom`, `Blake3BindingOn`, unconditional H-2 (`recursionMirrorH2_lenient`), H-4 256-bit ROM acyclicity (`prob_aggrDerivation19_checkEnv_unsound_le`), arbitrary-depth PCD composition (`ix_aggregation_consumer_sound_pcd_depth` under `ChildKnowledgeAfter`), and `EvalAbi` (`evalAbi_discharges_hLinkSound`) across `Shapes 0–18`.
-- **Layer 5 — 4-Hop Compiled Outer Shrinker & 257-Byte Margin:** Composes `OuterTiling2Sound` (`outerVerify_tiling2Single_sound`, `outerVerify_tiling2Mixed_sound_of_outerCompactStrict`), `OuterSound` (`outerVerify_sound`), and `OuterZkSound` (`outerVerify_zk_sound_bits_123_7` / `_123`) over `LeanTiling2V1` with canonical 257-byte Merkle inclusion (`Ix.Margin`).
-- **Layer 6 — Certified Compiled x86-64 Verifier ELF (`OuterCompiled`):** Proves exact semantic equality `verifyEp1BalancedCompiled_eq`, 124-bit Route D `Ep1Bridge` soundness (`verifyEp1BalancedCompiled_sound_bits_124_ep1`, `endToEnd_bytes_of_verifySoundStdinA`), and native ELF64 semantic refinement (`plain_exe_sound`, `verifySoundShippedMode02_sound`) down to a zero-`libc`/zero-GMP x86-64 verifier executable.
-
-### 7.2 Unified Seven-Layer Trust & Explicit-Boundary Architecture (`Table 3`)
-
-No security claim in Ix extends beyond the explicit assumptions and engineering boundaries cataloged in Table 3. Seven boundaries require prominent, candid disclosure:
-1. **Offline Pinned-VK `FixedKeygen.fixedRoot`:** Deployed verifying keys and preprocessed fixed-trace Merkle roots (`ixvm`, `verifier`, `aggregation`, and 6 shrinker profiles) are computed offline and committed in `tools/formal-aiur.keys` (checked in CI by `CheckFormalKeys.lean`; `--dev-keys` disables pinning and is not production-secure).
-2. **Recursive-Composition Heuristic (`ChildKnowledgeAfter` + $\kappa$):** `CertiFRI`'s ROM/QROM theorems apply to verifiers querying a random oracle, whereas a recursive STARK circuit executes concrete BLAKE3 over its witness. Crossing every recursion hop—both inside arbitrary-depth aggregation trees (`ix_aggregation_consumer_sound_pcd_depth`) and from the outer shrinker to the inner aggregate (`outerVerify_sound` / `outerVerify_zk_sound`)—relies explicitly on `ChildKnowledgeAfter` with per-level extraction error $\kappa$ (and `aggregated_root_sound` passes `AcceptedAggrTree` as a stage-isolated witness parameter).
-3. **Ideal-Sponge QRO & Lean-Model HVZK Scope:** Our `~61.7 b` full-cap and `64.0 b` (`BatchLogDegLE 23`) post-quantum bounds model domain-separated BLAKE3-256 as a concrete finite ideal-sponge + Merkle standard QRO (`pinnedOpY`) with pre-adversary honest classical keygen for fixed-trace commitments; lifting byte-level multi-block BLAKE3 squeezes into the QROM is deferred past Release 0.5. Likewise, `--stark-zk` hiding (`goldilocksExt3_v6Zk_hvzk`) is proved on `CertiFRI`'s Lean `v6-zk` model rather than for the shipped Rust prover.
-4. **Host Compiler/Prover TCB vs. Zero-`libc` `OuterCompiled` Verifier ELF:** While *emitted* `IxCC` x86-64 executables—including our `OuterCompiled` EP1 balanced STARK verifier ELF—link zero C runtime, zero `libc`, and zero GMP, the *host* `ixcc` compiler, certificate rechecker (`verify-exe`), standalone `ixck`, and native Lean verifier all keep the Lean 4 compiler/runtime, GMP, and `glibc` in their TCB (mitigated for proofs by `lean4checker` + `IxCK` self-check). Invoking `OuterCompiled` still requires the consumer to check external key and claim premises (`outerKeyCheck`, `outerClaimOk`).
-5. **Rust/CUDA Differential Parity:** The Rust and CUDA provers/verifiers are validated by extensive differential testing against Lean specifications (and default `ix verify` enforces Lean+Rust dual agreement, while `--ixvm-vk`/`--aggr-vk` eliminates Rust from batch verification), rather than being extracted mechanically from Lean.
-6. **x86-64 ISA Semantics (Sail Agreement Deferred):** `IxCC`'s 288-row x86-64 machine semantics and Linux ELF/syscall model are cross-validated against real x86-64 hardware and `llvm-mc`, rather than formally proved equivalent to a Sail x86-64 ISA specification; CPU microarchitecture, OS kernel, and ELF loader remain outside the formal model.
-7. **Independent Third-Party Human Cryptographic Audit:** Mechanized proofs, negative controls, and internal red-teaming are *not* a substitute for an independent third-party human cryptographic audit, which should precede high-value production deployment.
-
-**Table 3: Unified seven-layer trust architecture and explicit boundaries of Ix 0.5 (full theorem inventories in Appendix C).**
-
-| Layer | Trust Assumptions | Mechanized in Lean 4 (`[propext, Classical.choice, Quot.sound]`) | Explicit Remaining TCB & Scope Boundaries |
-|---|---|---|---|
-| **1. Wire & Sharing** (`IxON v5`) | Lean's 3 standard axioms. | `TagN(0/2/4)` bijection; 3-phase sharing optimality & preservation (`allocate_optimal`, `optimizeUniform_minimum`); §7 metadata address-invariance. | Initial DAG expansion; Rust codec mirror (differential round-trip tested). |
-| **2. Kernel & Export** (`IxCK`, `Ix.Cert`) | Lean 4 meta-kernel; ZFC + $\omega$ inaccessibles (`VSet.OmegaUniverses`); consumer's $\kappa.\mathrm{axioms}$ policy. | Byte authenticity, canonical decoding, 108-role binding, set model & `no-False` (`checkBytes_has_model`, `checkBytes_no_proof_of_False`); forward export (`compileCorrect`, `nominalPullback`). | Host Lean 4 compiler/runtime, GMP, `glibc` (mitigated by `lean4checker` + `IxCK` self-check); `RoleBinding.Compile.finalize` & display metadata; surface syntax unless paired with `ElabClaim`. |
-| **3. Hashing** (`BLAKE3-256`) | Collision/2nd-preimage hardness of 7-round 32B BLAKE3 (`127.71 b` classical ROM ceiling; `84.0 b` QROM BHT (`83.0 b` CMS19)). | Pure-Lean BLAKE3; all protocol key-derivation domains; certified `Aiur` BLAKE3 circuit (`blake3PureWords`); finite `Blake3BindingOn` predicate. | Cryptographic hardness of 7-round BLAKE3; Rust/CUDA FFI parity; byte-level multi-block BLAKE3 QROM lift deferred post-0.5. |
-| **4. Compiler & Compiled `IxVM`** (`IxCC`, `Aiur`, `IxCCAiur`) | Same 3 axioms; finite-domain BLAKE3 binding at I/O boundary. | Set grounding (`KeptExactX`); `Aiur` `Depth` acyclicity, grouping, row AIR lowering (`lowerFullSystem`); Squares 1–8 `CompiledDriverBridge` & `CompiledIxVM128` (`123–124 b` `VSet` `no-False`). | Host `ixcc` compiler/rechecker runtime; Rust/CUDA tracegen parity; `PinPolicy::CertifiedIxvm` pins the `.ixa` digest. |
-| **5. STARK IOP** (`CertiFRI` `927cad7`) | Classical ROM / ideal-sponge + Merkle standard QRO (`pinnedOpY`); Goldilocks $\mathbb{F}_{p^3} = \mathbb{F}_p[X]/(X^3-X-1)$; pre-adversary honest classical keygen. | Unconditional Johnson CA (`curveListCA_fp3`, `batchedLineListCA_of_curveListCA`); `127.71 b`/`133 b` classical byte-ROM; `~61.7 b` full-cap & `64.0 b` (`BatchLogDegLE 23`) standard-QRO; `goldilocksExt3_v6Zk_hvzk` HVZK; constructive negative controls. | Ideal-sponge QRO (byte-level BLAKE3 QROM post-0.5); `BatchLogDegLE 23` scope for `64.0 b` vs. `~61.7 b` full-cap; HVZK proved on Lean model (not shipped Rust prover); Rust/CUDA differential parity. |
-| **6. Aggregation, 4-Hop Shrinker & Margin** (`ix_aggr`, `LeanTiling2V1`, `Ix.Margin`) | `ChildKnowledgeAfter` + $\kappa$ for recursive composition; offline `FixedKeygen.fixedRoot` (`tools/formal-aiur.keys`); consumer allowlist for linked VKs. | 19-shape `aggregated_root_sound`, `MonolithicRom`, `Blake3BindingOn`, H-2 `recursionMirrorH2_lenient`, H-4 256-bit ROM acyclicity, `ix_aggregation_consumer_sound_pcd_depth`, `EvalAbi` `evalAbi_discharges_hLinkSound`, `OuterTiling2Sound`, `OuterZkSound` (`123.7 b`/`123 b`), `Ix.Margin` canonical codecs. | `ChildKnowledgeAfter` + $\kappa$ across recursion hops; stage-isolated `AcceptedAggrTree` witness; offline `FixedKeygen.fixedRoot` pinning; bounded `ElabClaim` syntax scope; legacy pairing endpoints gated behind `--allow-legacy`. |
-| **7. Native Verifier ELF & Consumer** (`OuterCompiled`, `IxCC` x86-64) | Linux/x86-64 ABI, OS kernel, hardware; consumer checks $\theta, \kappa, \alpha$, `outerKeyCheck`, `outerClaimOk`, allowlist, `Theorem` kind. | `OuterCompiled` `verifyEp1BalancedCompiled_eq` + Route D `verifyEp1BalancedCompiled_sound_bits_124_ep1`; unified RC (`runUnified`), certified `--bignat` (`verifyExeBytes_bignat_sound`), SSA `OptReplay`, 14-GPR IRC, Ring-0 SIPs, `plain_exe_sound`, `verifySoundShippedMode02_sound`. | Zero C/`libc`/GMP in *emitted* ELFs (host `ixcc`/`verify-exe` retains Lean runtime/GMP/`glibc`); 288-row x86-64 model (Sail ISA agreement deferred); third-party human cryptographic audit planned. |
-
----
-
-## §8. Evaluation — Headline Results *(2.00 pp)*
-
-### 8.1 Manifest-Pinned `v0.5.0` Methodology & Reproducible Build Pipeline
-
-All headline quantitative results in this paper are driven from a single machine-readable release manifest (`data/v05_manifest.json`, validated against `data/v05_manifest.schema.json`) processed deterministically by `scripts/gen_paper_assets.py` into LaTeX macros (`numbers.tex`), publication tables (`tables/tab_*.tex`), and automated guardrails (`scripts/check_paper_guards.py`). Every row pins exact `ix` and `CertiFRI` commits, upstream Lean corpus revisions, compiler versions, and AWS EC2 instance profiles. Because Release `v0.5.0` hardware sweeps execute after the compiled-`IxVM` and 4-hop shrinker cutover freeze, every `v0.5.0` measurement cell below is explicitly tagged `[TBD: v0.5 pin]`—never extrapolated or silently mixed with pre-cutover `IxVM-HW` or shared-host development snapshots. Detailed format tables, full 34-fixture compiler benchmarks, historical `IxVM-HW` ablations, and exact Nix reproduction commands appear in **Appendices A, B, and C**.
-
-**AWS EC2 Hardware Normalization.**
-To ensure transparent, reproducible cost and throughput comparisons across GPU and CPU tiers, whole-library proving is normalized to four AWS EC2 configurations (with on-demand USD/hour rates pinned in `data/v05_manifest.json` and Appendix C):
-- **`g7e.8xlarge`:** 1× NVIDIA RTX PRO 6000 Blackwell (96 GB GDDR7), 32 vCPU, 256 GiB RAM.
-- **`g7e.24xlarge`:** 4× NVIDIA RTX PRO 6000 Blackwell (384 GB GDDR7), 96 vCPU, 1 TiB RAM.
-- **`p5en.48xlarge` (H200 EC2-normalized slice):** NVIDIA H200 SXM (141 GB HBM3e per GPU; 1×/4×/8× normalized per-GPU slice of `p5en.48xlarge`, explicitly reporting the slice normalization factor).
-- **`r8i.16xlarge` (CPU reference):** 64 vCPU Intel Xeon 6975P-C, 512 GiB RAM (used for `IxCK` checking, CPU proving references, and clean-room `IxCC` / `OuterCompiled` runs).
-
-### 8.2 Multi-Hardware Whole-Library Proving (`Init+Std` & `Mathlib`)
-
-Table 4 evaluates end-to-end compiled `IxVM` proving—from sharded `.ixe` leaf proofs through 19-shape `ix_aggr` folding and 4-hop `LeanTiling2V1` shrinking into sub-500 kB transparent `--stark` / `--stark-zk` certificates verified by both native Lean and `OuterCompiled`—across `Init+Std` and full `Mathlib` on Blackwell, H200, and CPU reference hardware. Historical single-GPU pre-cutover `IxVM-HW` baselines (`Init+Std` 7m 50.7s, `Mathlib` 55m 49.8s) and `IxVM-C` vs. `IxVM-HW` circuit-cost ablations are archived separately in Appendices B and C.
-
-**Table 4: Multi-hardware AWS EC2-normalized whole-library proving (`Init+Std` and `Mathlib`, compiled `IxVM` + 4-hop shrinker $\to$ transparent zkSTARK).**
-
-| Corpus | AWS EC2 Instance (Accel. / VRAM) | Shards | Leaf + Aggr Prove | 4-Hop Shrink | Total Wall Time | Proof Size (`--stark` / `--stark-zk`) | Verify ms (Lean / `OuterCompiled`) | Peak VRAM / RSS | On-Demand EC2 Cost ($) |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| **`Init+Std`** | `g7e.8xlarge` (1× Blackwell 96 GB) | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` |
-| **`Init+Std`** | `g7e.24xlarge` (4× Blackwell 384 GB) | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` |
-| **`Init+Std`** | `p5en.48xlarge` (H200 141 GB, norm.) | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` |
-| **`Init+Std`** | `r8i.16xlarge` (64-vCPU Xeon ref.) | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` |
-| **`Mathlib`** | `g7e.8xlarge` (1× Blackwell 96 GB) | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` |
-| **`Mathlib`** | `g7e.24xlarge` (4× Blackwell 384 GB) | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` |
-| **`Mathlib`** | `p5en.48xlarge` (H200 141 GB, norm.) | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` |
-| **`Mathlib`** | `r8i.16xlarge` (64-vCPU Xeon ref.) | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` |
-
-### 8.3 Flagship Frontier Proofs on `g7e.24xlarge`
-
-Table 5 evaluates Ix 0.5 on five flagship 2026 frontier Lean 4 artifacts—executed uniformly on `g7e.24xlarge` (4× Blackwell 384 GB) under a single fixed `IxVM`/`ix_aggr` verifying key via 108-role multi-toolchain bindings—including our dynamically linked certified statement elaboration proof **`ElabFLT`** and exact **257-byte** (`≤ 262 B`) transparent Merkle margin inclusion proofs (`Ix.Margin`). We explicitly distinguish Anthropic's formalization of Wiles and Taylor–Wiles (`AnthropicFLT`) from 2026 *unrefereed research formalizations* (`NavierStokesAndEuler`, full Alpoge `Riemann`, and extracted `minified GRH`), where Ix certifies type-theoretic soundness of the Lean 4 artifact relative to its stated definitions without claiming human peer review of the underlying mathematical exposition. Appendix C additionally reports completeness across the 29-library prototype `TruthLib` ecosystem catalog (developed further in a dedicated future `TruthLib` paper).
-
-**Table 5: Flagship frontier formalizations proved on `g7e.24xlarge` (4× Blackwell 384 GB) with 4-hop zkSTARK shrinking, `OuterCompiled` verification, and 257-byte transparent Merkle margin amortization.**
-
-| Workload & Lean Toolchain | Source Scale / Unique IxON Consts | `IxCK` Check (32-CPU) | `IxVM` Leaf+Aggr (`g7e.24xlarge`) | 4-Hop Shrink | Final zkSTARK Size (`--stark` / `--stark-zk`) | `OuterCompiled` Verify (ms) | Margin Proof (`Ix.Margin`) |
-|---|---|---:|---:|---:|---:|---:|---:|
-| **`AnthropicFLT`** (`anthropics/fermats-last-theorem`, `v4.33.1`) | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | **257 B** ($\le 262$ B) |
-| **`ElabFLT`** (certified `ElabClaim` of FLT statement, linked via `EvalAbi`) | `[TBD: v0.5 pin]` | n/a (`Ix.Frontend`) | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | **257 B** ($\le 262$ B) |
-| **OpenAI `NavierStokesAndEuler`**$^\star$ (`openai/NavierStokesAndEuler`, `v4.34.0-rc2`) | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | **257 B** ($\le 262$ B) |
-| **Alpoge `Riemann` (full)**$^\star$ (`lsernau/grh-lean` / `jsmorph/rh`, `v4.35.0`) | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | **257 B** ($\le 262$ B) |
-| **Minified `GRH`**$^\star$ (`grh-lean/grh` compact closure, `v4.35.0`) | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | **257 B** ($\le 262$ B) |
-
-*$^\star$Unrefereed 2026 research formalizations. Margin proof size reflects canonical 256-theorem path-only BLAKE3 Merkle inclusion (`1 B index + 8 × 32 B siblings = 257 B`; embedded-leaf mode also fits in `257 B` for up to 128 theorems).*
-
-### 8.4 Headline `IxCC` Native Compiler Ladder & Certified Compiled STARK Verifier (`OuterCompiled`)
-
-Table 6 summarizes certified native `IxCC` x86-64 binaries (zero C/`libc`/GMP, 100% passing `ixcc verify-exe` / `ixcc check-cert`) across our **34-fixture × 10-compiler K1–K5 / `IxMP` benchmark ladder** (Panel A) alongside our dogfooded **Certified Compiled EP1 STARK Verifier (`OuterCompiled`)** ELF64 (Panel B). Peer compilers span verified compilers (**CompCert 3.16**, **CakeML v3479**), production functional compilers (**Lean 4 `leanc -O3`**, **OCaml 5.4+flambda**, **Koka 3.2.2**, **OxCaml**), and optimizing systems compilers (**Rust `rustc -O3`**, **Clang `-O3`**, **GCC `-O3`**), all constrained to portable scalar x86-64 (zero AVX2/AVX-512/AES-NI). K5 arbitrary-precision arithmetic (`IxMP`/`BigNat`) is explicitly stratified into *Pure vs. Pure* (against CakeML) and *Pure vs. GMP Assembly* (against `libgmp`-linked peers). *(Drafting provenance: shared-host Wave 5 + K4 Pillars 1–3 unboxed-array checkpoints in Appendix B already show certified `IxCC` beating CakeML on 33/34 fixtures—by `57.2×` geomean on K5 pure bignums—and Lean 4 on 23/28 non-GMP fixtures while leading every peer on K2 list/FBIP reuse; Table 6 cells will be regenerated on the clean-room `v0.5.0` host from `data/v05_manifest.json`.)* Full per-fixture raw medians, `.text` sizes, peak RSS, and optimization-wave ablations appear in **Appendix B**.
-
-**Table 6: Panel A — Headline `IxCC` native compiler ladder (34 fixtures × 10 compilers; paired geometric-mean ratio `peer / IxCC`, $>1.0\times$ = certified `IxCC` faster). Panel B — Certified Compiled EP1 STARK Verifier (`OuterCompiled`) zero-`libc` x86-64 ELF64 and `.ix.cert` mode `0x02` trailer checking.**
-
-| Panel A: Workload Rung (Fixtures, Profile) | vs. Lean 4 | vs. CompCert | vs. CakeML | vs. OCaml 5 | vs. Koka | vs. OxCaml$^\dagger$ | vs. Rust `-O3` | vs. Clang `-O3` | vs. GCC `-O3` |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| **K1: Scalar Recursion & Loops** (9, `Entry`) | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` |
-| **K2: Linked Lists & FBIP Reuse** (5, `Process`) | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` |
-| **K3: Trees, Maps & Rewriting** (8, `Process`) | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` |
-| **K4: Unboxed Arrays, Crypto & Verifier** (6, `Process`) | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | — | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` |
-| **All Certified RC Combined** (28, `Process`) | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` |
-| **K5: `IxMP` Bignums — Pure vs. Pure** (6, `Process`) | *(GMP)* | *(GMP)* | `[TBD: v0.5 pin]` | *(GMP)* | — | *(GMP)* | *(GMP)* | *(GMP)* | *(GMP)* |
-| **K5: `IxMP` Bignums — Pure vs. GMP** (6, `Process`) | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | *(pure above)* | `[TBD: v0.5 pin]` | — | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` |
-
-| Panel B: Certified Compiled EP1 STARK Verifier (`OuterCompiled`) & Proof-Carrying Trailers | Binary / Trailer Artifact | `.text` / ELF Size | `ixcc verify-exe` Time | Live Verify Latency (`< 500 kB` zkSTARK) | Ref. Verify (Rust / Lean) | Tamper / Negative Controls |
-|---|---|---:|---:|---:|---:|---|
-| **`OuterCompiled` EP1 Balanced Verifier** (`verifyEp1BalancedCompiled_eq`) | Zero-`libc`/zero-GMP static ELF64 | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` (100% reject) |
-| **`.ix.cert` Mode `0x02` Trailer** (`verifySoundShippedMode02_sound`) | Embedded soundness trailer (K1–K5 + `OuterCompiled`) | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | n/a (load-time / linked) | — | `[TBD: v0.5 pin]` (100% reject) |
-
-*$^\dagger$OxCaml uses explicit `local_`/unboxed mode annotations on K2–K3 where applicable. Full 34-fixture per-benchmark breakdown in Appendix B.*
-
-### 8.5 Headline IxON Serialization/Hashing Summary & Matched Prior-System Comparisons
-
-Table 7 pairs our headline IxON v5 serialization and hashing results (Panel A, expanded with complete wire layouts, `HashMath` Mode A/B analysis, and BLAKE3 vs. Poseidon2/hash-consing ablations in **Appendix A**) with matched empirical comparisons against prior ZK proof checkers, general-purpose RISC-V zkVMs, and verified host Lean kernels (Panel B).
-
-**Table 7: Panel A — Headline Mathlib serialization & hashing summary (IxON v5 vs. `.olean`, `lean4export`, and `HashMath` Mode A/B; deep tables in Appendix A). Panel B — Matched comparisons against `zkPi`, `SP1`/`ZisK`, and `con-leche`/`con-ron`.**
-
-| Panel A: Format / Mode (`Mathlib`) | Raw Size | `zstd -19` Size | Ratio vs. `.olean` | Ratio vs. `lean4export` | Addressing / Sharing / Hash Notes |
-|---|---:|---:|---:|---:|---|
-| **Lean 4 `.olean`** | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `1.00×` | `[TBD: v0.5 pin]` | Module-granular C++ heap dump; unauthenticated |
-| **`lean4export` (NDJSON 3.1)** | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `1.00×` | Text export; unauthenticated, non-$\alpha$-invariant |
-| **`HashMath` Mode A** (full shatter) | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | High-entropy 32B hashes per subterm defeat LZ77 |
-| **`HashMath` Mode B** (DAG shatter) | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | Per-node content hashing inflates raw & compressed wire |
-| **IxON v5 (`.ixe` full `anon`)** | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | Constant-level BLAKE3 + certified 3-phase sharing + $\alpha$-collapse |
-| **IxON v5 (`.ixe` constant bodies)** | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` | Excluding naming/metadata; BLAKE3 ($3\text{--}7$ GB/s vs. Poseidon2) |
-
-| Panel B: Prior System / Backend | Matched Workload | Coverage | Prove / Check Wall Time | Amortized / Bottleneck Notes |
-|---|---|---:|---:|---|
-| **`zkPi`** (Mirage R1CS, CPU) [`laufer2024zkpi`] | Lean 3 `stdlib` / `mathlib` (1k sample) | 57.9% / 14.1% | ~38.0 h / ~9.6 h (242 s/thm) | 54.5% OOM, 20.5% `Quot.sound`; omits univ. poly., $\eta$, strings |
-| **`Ixon-Rust` on `SP1` / `ZisK`** (+BLAKE3 precompile) | `Nat.add_comm` (44 consts, GPU) | 100.0% | `[TBD: v0.5 pin]` (ref: 14.0 s / 17.6 s) | 53.2M RISC-V cycles (~97k cyc/hb) |
-| **`Ixon-Rust` on `ZisK`** (+BLAKE3 precompile) | `Vector.extract_append` / `List.mergeSort` | 0% / 100.0% | OOM (`>143` GiB) / 23m 30s (3 sh.) | `>7.0B` cycles; 147 GiB RAM |
-| **`IxVM` (compiled `IxVM-C`, GPU)** | `Nat.add_comm` / `Vector.extract_append` / `Mathlib` | **100.0% safe** | `[TBD: v0.5 pin]` | Direct `IxCK → IxCC → Aiur`; zero RISC-V fetch/decode |
-| **`con-leche` / `con-ron`** (`lean4export`, 1 CPU) [`conleche2026`, `conron2026`] | `Mathlib` (host check; `con-ron` zkVM pending) | 100.0% safe | `[TBD: v0.5 pin]` (ref: 17m 48s `con-leche`) | Unauthenticated text input; no succinct ZK proof |
-| **`IxCK` (1 CPU / 32 CPU, `.ixe` bytes)** | `Mathlib` (host check, `ixck`) | **100.0% safe** | `[TBD: v0.5 pin]` | BLAKE3 byte auth + 108-role binding + ZFC model |
-
----
-
-## §9. Limitations, Future Work: Ix 1.0, and Conclusion *(1.00 pp)*
-
-### 9.1 Limitations of Ix 0.5
-
-Five explicit engineering and cryptographic boundaries frame Release 0.5:
-1. **Non-Logical Declarations and Statement Elaboration Scope:** `IxCK`'s ZFC-backed logical tier accepts 100% of safe mathematical declarations (blocking zero theorems), while fencing `partial` and `unsafe` metaprogramming declarations behind a typing-only tier and excluding compiler-trust axioms (`native_decide` must elaborate to kernel terms or `Eval` claims). Dynamically linked `ElabClaim` circuits certify a pure statement-oriented Lean 4 syntax subset (`Ix.Frontend`) rather than arbitrary tactic-driven Mathlib elaboration.
-2. **Protocol `v6` Security Ceilings and Proof-Model Scope:** Shipped Protocol `v6` (32-byte BLAKE3 + $\mathbb{F}_{p^3}$) reaches `~128 b` classical ROM (capped at `127.71 b` by 256-bit BLAKE3) and `~64 b` standard-QRO (`~61.7 b` full-cap / `64.0 b` on `BatchLogDegLE 23`) in the idealized domain-separated sponge + Merkle QRO—byte-level multi-block BLAKE3 QROM lifting is post-0.5, arbitrary-depth PCD crosses recursion hops under the explicit `ChildKnowledgeAfter` + $\kappa$ heuristic, and `--stark-zk` HVZK is mechanized on `CertiFRI`'s Lean model rather than for the shipped Rust prover.
-3. **Host Prover/Compiler TCB & ISA Model:** While emitted `IxCC` executables—including our `OuterCompiled` STARK verifier ELF—link zero C/`libc`/GMP, the host `ixcc` compiler, certificate rechecker, `ixck`, and native Lean verifier retain Lean's compiler/runtime, GMP, and `glibc` in their TCB; Rust/CUDA provers and verifiers are differentially tested rather than extracted; and `IxCC`'s 288-row x86-64 semantics awaits formal Sail x86-64 ISA agreement.
-4. **Prover Hardware Footprint:** Although verification runs in milliseconds on commodity CPUs (and 257-byte margin proofs verify in microseconds), whole-library GPU proving targets server-grade 96–384 GB VRAM nodes (bounded on smaller hosts via trace sharding and 3-tier CUDA/host/disk spill).
-5. **Independent Human Cryptographic Audit:** Mechanized Lean 4 theorems and internal red-teaming complement—but do not replace—an independent third-party human cryptographic audit prior to high-value production custody.
-
-### 9.2 Future Work: Ix 1.0
-
-Three architectural convictions—reinforced by recent public cryptographic developments—drive our roadmap from Ix 0.5 to **Ix 1.0**:
-
-1. **Moving Beyond Pairing-Based Trusted Setups:** Pairing-based zkSNARKs (such as Groth16 and KZG-PLONK) rely on trusted setup ceremonies whose cryptographic and operational assumptions remain unsatisfying—even for universal powers-of-tau setups, which still incur concrete Cheon $q$-SDH and exTNFS security degradation alongside elliptic-curve discrete-logarithm exposure. That is why Ix 0.5 already makes transparent zkSTARKs its sole production proof endpoint and demotes pairings to `--allow-legacy`.
-2. **Post-Quantum Migration Guidance and Frontier AI Capabilities:** The guidance of the cryptographic community—underscored by the public **Anthropic and OpenAI joint statement on cryptography** [`anthropicOpenai2026crypto`] alongside U.S. government (NSA/CISA) and broader industry post-quantum transition guidance—is clear: move decisively to post-quantum protocols. As the joint statement reports, testing of frontier AI models independently uncovered longstanding mathematical weaknesses in certain classical internet cryptography while NIST post-quantum standards remain unaffected. We view transitioning the entire verification stack to strong post-quantum protocols as prudent *even for components not directly implicated by current events*, as frontier AI mathematical capabilities continue to advance.
-3. **Early-2027 Ix 1.0: ~256-Bit Classical ROM / ~128-Bit QROM & Sub-100 kB Proofs:**
-   - **Protocol `v7` (`BLAKE2b-512` FRI + Quintic Goldilocks $\mathbb{F}_{p^5}$):** Because `Audit05Qrom64.lean` constructively proves that 32-byte BLAKE3 and cubic Goldilocks $\mathbb{F}_{p^3}$ cannot clear 100-bit or 128-bit QROM, **Ix 1.0 (targeted for early 2027)** upgrades to **64-byte RFC 7693 `BLAKE2b-512` FRI** and the **quintic Goldilocks extension field $\mathbb{F}_{p^5} = \mathbb{F}_p[X]/(X^5 - 3)$** ($\log_2 p^5 \approx 320$ b), achieving **~256-bit classical ROM / ~128-bit unbounded-depth QROM** security with only modest prover and verifier overhead. Key building blocks of Protocol `v7`—including pairwise-distinct 16-byte RFC 7693 domain separation, canonical 40-byte $\mathbb{F}_{p^5}$ serialization, chained-absorb/counter-mode-squeeze transcript injectivity (`V7TranscriptSound.lean`: `blake2bDomain_initState_injective`, `v7_absorb_squeeze_domains_disjoint`, `v7_absorbMsg_injective`, `v7_squeezeMsg_injective`, `v7_squeeze_single_compress`, `goldilocksExt5_ofBytesAt_pushBytes`), and Stage-1-pinned $\mathbb{F}_{p^5}$ Johnson + compressed-oracle QROM soundness (`GoldilocksExt5*.lean`, `Ix.Cert.Pq.Security128PqAudit`)—are already prototyped and machine-checked in `CertiFRI` and `Ix`.
-   - **Akita Transparent Lattice-Based PCS (`< 100 kB` Proofs):** To compress final transparent post-quantum proofs from Ix 0.5's `< 500 kB` zkSTARKs down to **`< 100 kB`** without reintroducing elliptic curves or trusted setups, Ix 1.0 will compose Protocol `v7` with an implementation of **Akita** [`dao2026akita`]—a transparent, high-performance Module-SIS lattice-based polynomial commitment scheme (extending *Hachi* via setup offloading and sublinear prover memory)—delivering compact, fully post-quantum certificates at high verifier speed.
-
-**Companion Paper (`IxPL`).**
-Standalone programming-language infrastructure built atop Ix's certified `IxON`/`IxCK`/`IxCC` core—including whole-library pure frontend elaboration (`Ix.Frontend`), commutative type-contract-preserving semantic version control (`IxVCS`), 4-tier content-addressed storage with Iroh P2P (`IxStore`), the `Lane` multi-agent theorem-proving workbench, zero-lexer-pollution surface substructural modes (`open scoped Ix.Modes` / `IxCK/Resource`), self-hosting `IxCK`, and `IxOS` Ring-0 software-isolated processes—is detailed in a companion paper (`outline_ixpl.md`), alongside trustless declaration-granular build/binary caches and post-quantum proof markets.
-
-### 9.3 Conclusion
-
-Fermat's 1637 marginal note captured a timeless asymmetry: formal mathematical statements are compact, whereas their proofs—and, in the era of AI autoformalization, the cost of re-verifying them—can grow to tens of millions of lines. By uniting content-addressed $\alpha$-invariant serialization (`IxON`), a $\mathsf{ZFC}$-backed certified Lean 4 typechecker (`IxCK`), a dual-target produce-and-recheck certified compiler (`IxCC` targeting zero-`libc` x86-64 and Formal `Aiur`), a single-source compiled universal zkVM (`IxVM`) over QROM-verified `CertiFRI` STARKs, 19-shape recursive aggregation with dynamic circuit linking and certified statement elaboration (`ElabFLT`), a 4-hop compiled outer shrinker checked by a certified zero-`libc` x86-64 verifier ELF (`OuterCompiled`), and 257-byte transparent BLAKE3 Merkle margin amortization (`Ix.Margin`), Ix turns Necula and Lee's proof-carrying code into practical, post-quantum **argument-carrying code**. Over a 256-theorem table, every theorem carries post-quantum evidence of its proof in 257 bytes—fitting cleanly inside Fermat's 262-byte margin—while Protocol `v7` and Akita chart a clear early-2027 path to ~128-bit QROM security in under 100 kB.
-
----
-
-## Appendices *(Outside Main-Text Page Budget)*
-
-> **Drafting & Placeholder Convention:** All Release 0.5 clean-room benchmark cells marked `[TBD: v0.5 pin]` are deterministically regenerated from `data/v05_manifest.json` via `scripts/gen_paper_assets.py` once the `v0.5.0` release commit freezes. Prior directional or historical reference measurements (such as Sam's Wave 5 + K4 Pillars 1–3 paired Ryzen 9 7900 suite, pre-cutover `IxVM-HW` GPU runs, and prior `IxON` corpus comparisons) are explicitly labeled as reference rows and never conflated with pinned `v0.5.0` release measurements.
-
-## Appendix A: IxON — Wire Specification, Compact Margin Format, Worked Example, and Format Comparison
-
-### A.1 Scope, Versioning (`ixon-v5` & `(0, 5)` Headers), and Notation
-
-This appendix specifies the **Ix Objective Notation (IxON)** wire format (`wireFormatId = "ixon-v5"` in `IxCK/Ixon/Codec.lean` and `WIRE_FORMAT_ID` in `crates/ixon/src/lib.rs`), mirrored across `Ix/Ixon.lean`, `Ix/Claim.lean`, `Ix/Catalog.lean`, `Ix/Ixon/CircuitMeta.lean`, `Ix/Margin.lean`, and `crates/ixon/src/{serialize,proof,metadata,circuit_meta,catalog}.rs`.
-
-- **Envelope & Scope Versioning:**
-  - `.ixe` environments begin with a 1-byte `TagN(4)` envelope header under flag `0xE`: `0xE4` (`LEGACY_ENV_VERSION = 4`, unbound environment without role binding) or `0xE5` (`BINDING_ENV_VERSION = 5`, role-bound environment carrying a mandatory `E8 03` role-table binding header).
-  - Checked claims, proof envelopes, and `.ixc` catalog manifests bind their wire grammar via checked scope bytes preceding the payload: current pre-freeze implementation writes `[OBJECT_FORMAT = 0x04][validator: u8]`, upgrading at the `v0.5.0` release freeze to explicit 2-byte `(major: u8, minor: u8)` = `(0, 5)` release headers (`00 05 <validator>` in claims/proofs and `major:u8(0) minor:u8(5) validator:u8(3)` in `.ixc` manifests).
-  - Individual constants carry **no** envelope version byte inside their hashed payload, so mathematical content addresses remain invariant across envelope upgrades unless the constant grammar itself changes.
-- **Notation:** Write $H$ for 32-byte BLAKE3-256, $A$ for a 32-byte content address, $N(n) = T_0(0, n)$ for a `TagN(0)` unsigned 64-bit integer, $T_f(t, n)$ for a `TagN(f)` header ($f \in \{0, 2, 4\}$) with little-endian continuation bytes, $\Vert$ for byte concatenation, `u8` for one unsigned byte, `Vec(X)` for $N(\text{len})$ followed by `len` entries of `X`, `Bytes` for $N(\text{len})$ followed by `len` raw bytes, and `Option(X)` for `00` (absent) or `01 || X` (present). All indices are zero-based.
-
-### A.2 Bijective Scalar and Tag Encodings (`TagN`)
-
-IxON encodes all variable-length integers and constructor headers with a single bijective 6-rung code family **`TagN(f)`** for flag widths $f \in \{0, 2, 4\}$ (`IxCK/Ixon/Codec.lean`, proved bijective in `IxCK/Ixon/Verify/TagN.lean`). Unlike LEB128 or variable-bit universal codes, `TagN(f)` packs the constructor tag into the high $f$ bits of the first byte and uses exact rung-offset subtraction so every legal $(t, n) \in [0, 2^f - 1] \times [0, 2^{64} - 1]$ has a **unique** byte representation of width $1, 2, 3, 4, 5$, or $9$ bytes.
-
-With payload width $r = 8 - f$, top payload bit $L$ (bit $r - 1$), and second payload bit $M$ (bit $r - 2$) in the header byte $[t : f][L : 1][M : 1][\text{low} : r - 2]$ (MSB first):
-- **Rung 1 ($L = 0$, 1 byte):** low $r - 1$ bits directly encode $n \in [0, R_1(f))$, where $R_1(f) = 2^{r-1}$.
-- **Rung 2 ($L = 1, M = 0$, 2 bytes):** low $r - 2$ bits (high part) plus 1 trailing byte (low part) encode $n - R_1(f)$ for $n \in [R_1(f), R_2(f))$, where $R_2(f) = R_1(f) + 2^{(r-2)+8}$.
-- **Rungs 3–6 ($L = 1, M = 1$, 3/4/5/9 bytes):** low $r - 2$ bits form a selector $c \in \{0, 1, 2, 3\}$ choosing $b \in \{2, 3, 4, 8\}$ trailing little-endian bytes holding $n - R_{c+2}(f)$, where $R_3 = R_2 + 2^{16}$, $R_4 = R_3 + 2^{24}$, $R_5 = R_4 + 2^{32}$, and $R_6 = R_5 + 2^{64}$. Any selector $c \ge 4$ (possible only for $f \in \{0, 2\}$) and any 9-byte payload with $R_5(f) + x \ge 2^{64}$ are rejected fail-closed.
-
-| Code | Header Layout | Rung 1 ($R_1$) | Rung 2 ($R_2$) | Rung 3 ($R_3$) | Rung 4 ($R_4$) | Rung 5 ($R_5$) |
-|---|---|---:|---:|---:|---:|---:|
-| `TagN(4)` ($T_4$) | `[t:4][L:1][M:1][low:2]` | 0–7 (`8`) | `1,032` | `66,568` | `16,843,784` | `4,311,811,080` |
-| `TagN(2)` ($T_2$) | `[t:2][L:1][M:1][low:4]` | 0–31 (`32`) | `4,128` | `69,664` | `16,846,880` | `4,311,814,176` |
-| `TagN(0)` ($N$) | `[L:1][M:1][low:6]` | 0–127 (`128`) | `16,512` | `82,048` | `16,859,264` | `4,311,826,560` |
-
-*Concrete examples:* $T_4(1, 5) = \mathtt{15}$; $T_4(1, 8) = \mathtt{18\;00}$; $T_4(1, 256) = \mathtt{18\;F8}$ ($256 - 8 = 248$); $T_4(1, 1032) = \mathtt{1C\;00\;00}$ ($L=1, M=1, c=0$); $T_2(3, 5) = \mathtt{C5}$; $T_2(3, 100) = \mathtt{E0\;44}$ ($100 - 32 = 68$); $N(1000) = \mathtt{83\;68}$ ($1000 - 128 = 3 \times 256 + 104$).
-
-### A.3 Universes and Expressions
-
-- **Universes (`TagN(2)`):** $\operatorname{Sort}(0) = \texttt{Prop}$ and $\texttt{Type} = \operatorname{Sort}(\operatorname{succ}(0))$. $T_2(0, 0)$ encodes `Zero`; $T_2(0, n)$ ($n > 0$) applies $n$ successors to a following base universe (e.g., $\operatorname{succ}^3(0) = \mathtt{03\;00}$); $T_2(1, 0)$ and $T_2(2, 0)$ encode `max(u, v)` and `imax(u, v)` followed by two universes; $T_2(3, i)$ encodes positional universe parameter $i$. Primary table entries $U$ are `canonUniv`-normalized and sorted by serialized key.
-- **Expressions (`TagN(4)` flags `0x0`–`0xB`):** Evaluated over enclosing constant tables $(S, R, U)$:
-
-| Flag | Scalar $n$ / Constructor | Wire Payload & Semantics |
-|---|---|---|
-| `0x0` | Universe index / `Sort` | None; universe $U[n]$. |
-| `0x1` | Variable index / `Var` | None; de Bruijn index ($0$ = innermost binder). |
-| `0x2` | Univ arity / `Ref` | $N(i)$ then $n$ univ indices ($N$); reference $R[i]$ instantiated from $U$ (e.g., `Ref(0, [0, 1])` = `22 00 00 01`). |
-| `0x3` | Univ arity / `Rec` | $N(i)$ then $n$ univ indices ($N$); mutual-block member $i$. |
-| `0x4` | Field index / `Prj` | $N(i)$ then $E$; project field $n$ from $E$ of structure $R[i]$. |
-| `0x5`, `0x6` | Blob index / `Str`, `Nat` | None; $R[n]$ addresses UTF-8 string (`0x5`) or minimal little-endian natural (`0x6`) blob. |
-| `0x7` | Run length / `App` | Function $E$, then $n$ arguments in application order (`(((f a) b) c)` = `73 f a b c`). |
-| `0x8` | Binder count / `Lam` | $n$ domain types $E$ (outermost first), then body $E$. (Binder modes & `PropWhen` live in §A.4 `binders`.) |
-| `0x9` | Binder count / `All` | $n$ domain types $E$ (outermost first), then codomain $E$. (Binder modes & `PropWhen` live in §A.4 `binders`.) |
-| `0xA` | Packed `LetMode` / `Let` | Scalar $n = \text{nonDep} \mathbin{|} (\texttt{LetMode.toCode} \ll 1) < 16$ (`0`/`1` for default Lean `let`), then `ty:E`, `val:E`, `body:E`. |
-| `0xB` | Sharing index / `Share` | None; expression $S[n]$ (does not shift de Bruijn indices). |
-
-Decoders reject empty telescopes ($n = 0$ for `App`/`Lam`/`All`) and non-maximal runs whose base or body begins with the same outer constructor. In `ixon-v5`, resource modes (`IxCK/Ixon/Types/Modes.lean`) replace inline v4 contract bytes: `BinderMode` has 7 legal codes (`0=many`, `1=borrowed`, `2=unique`, `3=uniqueBorrowed`, `4=once`, `5=onceBorrowed`, `6=erased`), `ResultMode` has 4 codes (`0=shared`, `1=borrowed`, `2=unique`, `3=uniqueBorrowed`), `AllMode` packs `input | (result << 3)` into 5 bits (28 legal values, default `0`), and `LetMode` adds `7=borrow` to the 7 `BinderMode` values. Plain Lean declarations emit code `0` throughout.
-
-### A.4 5-Tuple Constants, Mutual Blocks, `BinderBlock`/`PropWhen`, and Literal Blobs
-
-Every IxON v5 constant is a **5-tuple** $C = (I, S, R, U, B)$ serialized as
+In a naive lookup-bus architecture, a dishonest prover could place a single row
+in `loop`'s table asserting `loop(7) = 42` with multiplicity $1$. That row
+provides `loop(7) = 42` once on the call bus, its body demands `loop(7) = 42`
+once on the call bus, the rational sum cancels to zero, every local constraint
+holds, and a divergent call has just forged an arbitrary output out of thin air.
+Even functions that diverge over the integers can cycle in $\mathbb{F}_p$ due to
+modular wrap-around: in the Goldilocks field, for instance, $2$ has
+multiplicative order $192$, so `f(x) = f(2 * x)` closes into a self-justifying
+192-row ring (`Aiur/Examples/Depth.lean`).
+
+`Aiur` closes this loophole statically and algebraically (`Aiur/Optimized/Depth/*`).
+At compile time, `Aiur` decomposes the program's call graph into strongly
+connected components (SCCs). Any SCC whose recursive calls decrease structurally
+on an algebraic data type (such as `sum(*tail)` above, since immutable `ROM`
+values are DAGs) cannot cycle and pays zero extra trace columns. Every
+remaining recursive SCC receives a witness *call-depth* column constrained to
+strictly decrease across intra-SCC calls via 24-bit limb range checks (sized so
+that $N \cdot 2^{24} \le 2^{63} < p$ across a batch of $N$ rows, preventing
+modular wrap-around). Because integers cannot strictly decrease around a cycle,
+every accepted LogUp trace corresponds to a well-founded finite call tree.
+
+### 3.3 Bidirectional Verification to Multi-STARK AIRs
+
+In nearly all deployed zkDSLs, the compiler lowering high-level programs and
+optimizations down to polynomial constraints sits unverified in the trusted
+computing base. `Aiur` instead formalizes its entire semantics and lowering
+pipeline in Lean 4 (`Aiur/`), covering typechecking, functional big-step
+evaluation, canonical heap deduplication, function inlining, chip grouping,
+call-depth acyclicity, and lowering to the concrete Multi-STARK AIR
+representation (`MultiStarkSpec`, `MultiStarkBridge`, and
+`MultiStarkBridgeForward`, including algebraic equivalence of LogUp lookup-group
+repacking via `retune_batch_logup_equiv`).
+
+Both directions are machine-checked (`propext`, `Classical.choice`, and
+`Quot.sound` only; zero `sorry`):
+
+1. **Backward soundness:** Any witness trace and LogUp bus balance satisfying
+   the lowered Multi-STARK AIR constraints reconstructs a valid, terminating
+   `Aiur` evaluation returning the claimed output (ruling out under-constrained
+   circuit bugs).
+2. **Forward completeness:** Every terminating `Aiur` evaluation within the
+   $2^{39}$-row batch budget produces a satisfying Multi-STARK trace, including
+   exact completeness for $O(1)$ `ptr_eq` over canonical heaps (ruling out
+   over-constrained compiler passes that could wedge honest provers).
+
+An `Aiur` program thus lowers with machine-checked fidelity to a family of
+polynomial AIR tables coupled by LogUp rational sums. What remains is the
+cryptographic proof system that convinces a succinct verifier those tables are
+satisfied, under concrete classical and post-quantum security bounds.
+
+## 4 The CertiFRI Protocol
+
+An `Aiur` program lowers to a system of polynomial AIR tables coupled by LogUp
+rational sums. To prove that a committed execution satisfies those equations
+without trusting elliptic-curve pairings or a structured reference string, Ix
+pairs `Aiur` with **`CertiFRI`**, a formally verified FRI polynomial commitment
+and Multi-STARK verifier written in Lean 4 alongside an untrusted,
+high-throughput Rust and CUDA prover (`multi-stark`, built atop Plonky3).
+
+That division of labor exploits a basic asymmetry of cryptographic verification:
+*soundness is purely a property of the verifier*. So long as the executable Lean
+verifier accepts a byte string only when a valid witness satisfying every AIR
+constraint and LogUp balance exists (up to a concrete error bound), the Rust and
+CUDA prover can deploy aggressive systems optimizations completely outside the
+soundness trusted computing base, including streaming GPU column panels,
+on-device low-degree extension (LDE) regeneration to fit 96 GiB of VRAM,
+reference-counted sharing of fixed preprocessed matrices, and three-tier
+spilling across VRAM, host RAM, and disk.
+
+Prior mechanized FRI developments (such as ArkLib, Garreta et al., and
+Marmsoler) prove soundness for abstract mathematical Interactive Oracle Proofs
+(IOPs). `CertiFRI` closes the gap from coding theory down to executable
+byte-level Lean verifiers (`CertiFri/`, kept free of Mathlib dependencies so
+downstream consumers need not import Mathlib, with all security proofs isolated
+in `Proofs/`). Its theorems discharge 64-bit machine-word Goldilocks field
+arithmetic ($p = 2^{64} - 2^{32} + 1$, with a kernel-evaluated Lucas primality
+proof, two-adic primitive-root tables, and cubic extension
+$\mathbb{F}_{p^3} = \mathbb{F}_p[X]/(X^3 - X - 1)$), Plonky3's pruned multi-batch
+Merkle openings, fail-closed compact wire decoders, and 11-domain keyed BLAKE3
+Fiat-Shamir transcripts.
+
+### 4.1 Protocol `v6`: Cubic Goldilocks, Tensor FRI, and Stage-1 Pinning
+
+Ix ships `CertiFRI`'s Multi-STARK Protocol `v6` (and its zero-knowledge sibling
+`v6-zk`) over the cubic extension $\mathbb{F}_{p^3}$ ($|\mathbb{F}_{p^3}| \approx 2^{192}$).
+Moving from Goldilocks's usual quadratic extension to the cubic extension is
+forced by concrete security: because $p < 2^{64}$, $\mathbb{F}_{p^2}$ has
+strictly fewer than $2^{128}$ elements, capping single-challenge Schwartz-Zippel
+soundness below 128 bits (`negControl_fp2_below_128`). Over $\mathbb{F}_{p^3}$,
+Protocol `v6` batches up to $2^{16} \times 2^{16} = 2^{32}$ column and point
+openings using two-dimensional tensor weights (`FriBatching::Tensor`) across two
+operating regimes:
+
+- **High-throughput multi-shard batches:** Binary FRI folding at $4\times$
+  blowup (`lb = 2`, 128 queries, 20-bit query grinding), tuned for fast parallel
+  proving across hundreds of shards.
+- **Compact sub-500 KiB single-shard proofs:** 8-ary FRI folding (`maxLogArity = 3`)
+  at either $16\times$ blowup (`lb = 4`, 55 to 62 queries, 30- to 24-bit
+  grinding across `compact`, `balanced`, and `fast` presets) or $32\times$
+  blowup (`lb = 5`, 44 to 47 queries, 30- to 24-bit grinding), cutting Merkle
+  opening bulk so an entire proof fits under half a megabyte.
+
+At these query counts, verification operates beyond the unique-decoding radius
+$\delta \le (1 - \rho)/2$, inside the *Johnson list-decoding regime*
+($\rho < \theta^2$). `CertiFRI` proves correlated agreement in the Johnson
+regime *unconditionally* over $\mathbb{F}_{p^3}$ (`curveListCA_fp3`), assuming
+no unproved proximity-gap conjecture.
+
+Operating in the Johnson regime across multiple `Aiur` chips and shards,
+however, hits a real cryptographic obstacle on the LogUp bus. Within a single
+chip, list decoding replaces a unique polynomial with a short list of at most
+$L$ candidate codewords ($L \in [5, 18]$ across our presets), which merely
+multiplies local constraint error by $L$. LogUp balance is different: the
+verifier checks only that the *sum* of lookup accumulators across all $C$ active
+circuits and $S$ shards equals zero. Because shards fork after the lookup
+challenges $(\beta, \gamma)$ are drawn, an adversary can commit ambiguous
+Stage-1 words agreeing equally well with two valid codewords and choose *per
+shard* after seeing $(\beta, \gamma)$ to force an unbalanced batch to sum to
+zero (a genuine attack below 128 bits across $\sim 256$ shards), while a naive
+union bound over candidate choices loses $L^{C \cdot S}$ ($> 46$ bits even on 20
+circuits in one shard).
+
+Protocol `v6` eliminates this blowup without doubling FRI query counts through
+*Stage-1 pinning* (`verifyBytesPinned`): immediately after absorbing the Stage-1
+main-trace commitments, *before* sampling the LogUp challenges $(\beta, \gamma)$,
+the transcript samples an out-of-domain pinning point $z_0 \in \mathbb{F}_{p^3}$
+and requires every shard to open its Stage-1 columns at $z_0$. That single extra
+opening pins each shard's candidate choice ahead of $(\beta, \gamma)$, restoring
+full multi-circuit, multi-shard Johnson-regime integer lookup balance at
+$(3/4)/2^{128}$ round-by-round error (tightened to $(3/4)/2^{133}$ under
+trace-height guards; single-shard outer compact proofs share one FRI query set
+and need no separate pinning point).
+
+### 4.2 Classical, Post-Quantum, and Zero-Knowledge Bounds
+
+Every theorem in `CertiFRI`'s security audit (`Audit128/` and `Audit05Qrom64.lean`)
+is locked via `#guard_msgs` to Lean's three standard axioms (`propext`,
+`Classical.choice`, and `Quot.sound`), with zero `sorry` and zero `native_decide`:
+
+| Security Property | Proved Bound | Model | Scope in Protocol `v6` / `v6-zk` |
+| :--- | :--- | :--- | :--- |
+| IOP round-by-round (full-cap) | $128\text{ b}$ ($(3/4)\cdot 2^{-128}$) | Algebraic IOP, Johnson | Full-cap inner `v6` ($\le 2^{30}$ rows) and all six `lb = 4, 5` outer presets |
+| IOP round-by-round (guarded) | $133\text{ b}$ ($(3/4)\cdot 2^{-133}$) | Algebraic IOP, Johnson | Height-guarded inner `v6` ($\le 2^{23}$ rows) and capped `lb = 4` outer presets |
+| Byte-level classical soundness | $124\text{ b}$ ($123.7\text{ b}$ ZK; $123\text{ b}$ 2-run) | Classical byte-level ROM | Executable byte verifiers, charging keygen + adversary + verifier hashing work $T$ |
+| Classical 32-byte sponge ceiling | $127.71\text{ b}$ | Classical byte-level ROM | Proved ceiling ($\frac{3}{2} N^2 / 2^{256} > 1$ at $N = 2^{128}$) for any 32-B digest |
+| Post-quantum soundness (full-cap) | $61.5\text{ b}$ ($\le \frac{7}{8} M^2 / 2^{123}$) | Standard QRO (ideal sponge) | Full-cap inner `v6` ($\le 2^{30}$ rows) and all transparent & hiding `lb = 4, 5` outer presets |
+| Post-quantum soundness (guarded) | $64.0\text{ b}$ ($\le (M / 2^{64})^2$) | Standard QRO (ideal sponge) | Direct inner batches ($\le 2^{23}$ rows, $\le 4{,}096$ shards) and capped `lb = 4` outer presets |
+| Quantum hash & field ceilings | $84\text{ b}$ BHT / $83\text{ b}$ CMS19 / $<100\text{ b}$ $\mathbb{F}_{p^3}$ | QROM | Proved ceilings on 32-byte BLAKE3 collisions and $\mathbb{F}_{p^3}$ challenge entropy |
+
+- **Classical byte-level ROM soundness:** Incremental sponge chaining bounds
+  transcript collision probability by $\frac{3}{2} N^2 / 2^{256}$, independently
+  of shard count and FRI round depth. Lifting the 128-bit and 133-bit IOP bounds
+  through prefix-free byte-transcript encoding, exact field rejection sampling,
+  and explicit fixed-trace key-generation query budgets (`BitsCorollaries.lean`)
+  yields $T / 2^{124}$ single-run soundness for transparent byte verifiers
+  ($123.7$ bits for hiding `v6-zk`, and $123$ bits across two-run/multi-run
+  compositions), within four bits of the proved $127.71$-bit collision ceiling
+  of a 32-byte digest.
+- **Post-quantum standard-QRO soundness:** `CertiFRI` mechanizes Zhandry's
+  compressed-oracle equivalence (`StdEquiv.lean`) directly against a concrete
+  finite ideal-sponge and Merkle oracle under honest pre-adversary key
+  generation (`StarkPinnedQrom.lean`, `GoldilocksExt3QromCompact.lean`). Against
+  total quantum query budget $M = Q + N_v + 2N_T$, full-capacity inner batches
+  and all `lb = 4` and `lb = 5` transparent and hiding outer presets achieve
+  $61.5$-bit security (tightening to $64.0$ bits on height-guarded `lb = 2` and
+  `lb = 4` shapes), requiring $\sim 2^{62}\text{--}2^{64}$ quantum queries on par
+  with NIST Category 1 Grover search against AES-128. To our knowledge, no other
+  deployed STARK verifier carries a machine-checked post-quantum QROM proof.
+- **Zero-knowledge (`v6-zk`) and constructive ceilings:** Single-shard hiding
+  proofs blind witness columns by $(X^N - 1)b(X)$, slice telescoping quotients,
+  mask cross-circuit LogUp boundary accumulators ($A'_p = A_p + \mu_p$), add
+  four FRI randomizer columns, and salt Merkle leaves with 32 random bytes.
+  `CertiFRI` proves exact zero-total-variation algebraic HVZK outside a
+  closed-form bad-challenge set of probability $3/p^2 + k_{\text{open}}/p^3 \approx 2^{-126.4}$
+  across multi-height circuits and multi-arity FRI roll-ins
+  (`hiding_hvzk_heights_fri`), classical-ROM salted-leaf HVZK, and an adaptive
+  programmable-ROM privacy game after fixed-trace key generation
+  (`WholeProofPer.Generated.privacy`, bounding query-dependent salt and digest
+  leakage by $(Q_1 + Q_2)/2^{185}$)[^zk-sweep]. Two production boundaries remain
+  outside that mechanized simulator: the Rust prover's deterministic keyed
+  BLAKE3-CTR salt derivation, and public active-circuit masks and trace heights
+  (which may reveal coarse witness size).
+- **Constructive security ceilings:** `CertiFRI` also proves constructive
+  negative controls establishing Protocol `v6`'s exact upper bounds: 127.71 bits
+  for any 32-byte classical sponge, 84.0/83.0 bits (BHT/CMS19) for quantum
+  collision search against 32-byte BLAKE3 digests, and $<100$ bits in the QROM
+  for cubic Goldilocks $\mathbb{F}_{p^3}$ challenge entropy.
+
+[^zk-sweep]: Formalizing the multi-height hiding game also surfaced subtle parameter boundary conditions via proved *unsatisfiability* lemmas (`Audit128/ZeroKnowledge.lean`): across a key's full 18 allowable trace heights ($\log_2 N \in [9, 26]$), the boundary-mask degree budget requires $18q + 4 \le 1024$, which holds for `compact-lb4` ($q = 55$, giving $994 \le 1024$) and all `lb = 5` presets ($q \in \{44, 45, 47\}$), while failing at $q = 58$ ($1048$) and $q = 62$ ($1120$).
+
+### 4.3 Protocol `v7`, `Akita` Compression, and the Ix 1.0 Roadmap
+
+Protocol `v6`'s proved ceilings isolate the two exact parameter bottlenecks
+standing between Release 0.5's 61.5–64.0-bit post-quantum bound and full
+128-bit post-quantum soundness: 32-byte digest width and 192-bit
+$\mathbb{F}_{p^3}$ challenge entropy. Our Ix 1.0 architecture pairs an upgraded
+128-bit post-quantum STARK layer (**Protocol `v7`**, already prototyped and
+machine-checked in `CertiFRI` under Lean's three standard axioms; Appendix C)
+with a lattice-based outer polynomial commitment step:
+
+1. **128-bit post-quantum STARKs (Protocol `v7` / `v7-zk`):** Replaces 32-byte
+   BLAKE3 with 64-byte RFC 7693 BLAKE2b-512 across 15 personalization domains,
+   lifts challenges and Stage-1 pinning to 320-bit quintic Goldilocks
+   $\mathbb{F}_{p^5} = \mathbb{F}_p[X]/(X^5 - 3)$ (irreducibility certified via
+   Kummer's criterion), and raises FRI query budgets (`lb = 3, q = 174` inner;
+   `lb = 4, q = 130` outer, `qpow = 28`), achieving $\le ((Q + N_v) / 2^{128})^2$
+   quantum forgery probability under Zhandry's compressed-oracle BCS lift.
+2. **Sub-100 KiB post-quantum compression via `Akita`:** Adapts `Akita`
+   (Module-SIS lattice PCS) as the final outer compression step in place of a
+   terminal FRI hop, committing and opening the outer `CertiFRI` verifier trace
+   with succinct lattice arguments rather than wide 64-byte Merkle-FRI paths.
+   Although Akita itself is not zero-knowledge, compressing a hiding `v6-zk` or
+   `v7-zk` outer zkSTARK with Akita *preserves zero-knowledge over the
+   underlying `IxON` claim*, because the Akita witness consists solely of the
+   already-simulatable public byte transcript and deterministic verifier trace
+   of the hiding zkSTARK.
+
+With an expressive verified circuit language (`Aiur`) and a mechanized
+post-quantum Multi-STARK verifier (`CertiFRI`), we have the cryptographic
+machinery needed to build a certified zero-knowledge virtual machine for `IxON`.
+
+## 5 The Ix Virtual Machine in Aiur (IxVM-A)
+
+With `IxON` (§1), `IxCK` (§2), `Aiur` (§3), and `CertiFRI` (§4) in place, the
+most direct way to build a certified zero-knowledge typechecker is to write an
+`IxON` kernel directly in `Aiur` and prove in Lean 4 that every execution
+accepted by the circuit implies `IxCK`'s set-theoretic consistency guarantee.
+That direct construction is **`IxVM-A`** (`IxVM_A/`, spanning 64,742 lines of
+`Aiur` across 149 modules), paired with a pure-`Aiur` recursive aggregation and
+compression stack that scales single-claim checking to million-constant
+libraries under a single fixed verifying key.
+
+### 5.1 Direct Kernel Implementation and Refinement (`circuitComposed`)
+
+`IxVM-A` implements `IxON` wire decoding, 108-role structural specification
+checking (`Binding`), universe algebra, weak-head reduction, conversion,
+inductive positivity and recursor generation, and selective commitment opening
+(`Reveal`) directly as first-order `Aiur` functions over Goldilocks field
+elements and in-circuit 11-domain BLAKE3 chips.
+
+To rule out §0's explosion attack without trusting those 64,742 lines of circuit
+code, `IxVM_A_Refinement/` proves an unconditional, zero-hypothesis refinement
+theorem (`IxVM.Refinement.Endpoint.circuitComposed` in
+`Endpoint/ComposedResidual.lean`, locked by `ConsistencyAudit.lean` to
+`propext`, `Classical.choice`, and `Quot.sound` with zero `sorry`). Given an
+accepted `Aiur` derivation of a `Binding` claim for role table $\beta$ and an
+accepted derivation of an unconditional `Check` or `CheckEnv` claim citing
+$\beta$, `circuitComposed` establishes a constructive dichotomy: *either* the
+finite set of BLAKE3 calls observed across the two traces exhibits an explicit
+hash collision, *or* the role table is well-formed and the claimed environment
+admits a set-theoretic model $\mathcal{M} \in \mathsf{Model}_V(E)$ in any
+Theorem 1 universe $V$, ruling out any proof of `False`.
+
+### 5.2 Sharded Recursion, Dynamic Linking, and Outer Compression
+
+A single `IxVM` invocation suffices for self-contained declarations, but full
+mathematical libraries exceed the memory of a single prover run. Ix scales to
+arbitrary library sizes through two pure-`Aiur` recursive layers:
+
+1. **Two-axis sharding and 19-shape recursive aggregation (`ix_aggr`).** Proving
+   decomposes along two orthogonal axes: *environment sharding* partitions the
+   declaration DAG into $m$ `CheckEnv` shards ($S_1 \sqcup \cdots \sqcup S_m = E$),
+   each assuming its external imports $\alpha_i$, while *trace sharding* splits
+   an individual heavy declaration check into contiguous execution segments
+   linked by telescoping read-only memory (`MEMSEG`) boundaries and zero-sum
+   $\mathbb{F}_{p^3}$ LogUp residuals. Both fold inside a single pure-`Aiur`
+   recursive `CertiFRI` verifier circuit, `ix_aggr`, dispatching over 19
+   exhaustive shapes: leaf wrapping (Shapes 0–1), environment joins (Shapes
+   2–9), trace-segment folding (Shapes 10–12), role-binding discharge and
+   cross-toolchain catalog merges spanning Lean `v4.29` through `v4.36` (Shapes
+   13–16), and dynamic circuit linking (Shapes 17–18). Environment joins enforce
+   a unidirectional left-to-right cut-elimination rule:
+   $$S_{\mathrm{out}} = S_L \cup S_R, \qquad A_{\mathrm{out}} = A_L \cup (A_R \setminus S_L).$$
+   Because left assumptions pass through untouched and only right assumptions
+   are discharged against left subjects, joins enforce a topological shard order
+   and forbid mutual inter-shard cycles by construction[^aggr-rom]. Leaf shards
+   embed an 80-byte recursive verifying-key policy (`aggregation-a` or
+   `aggregation-c`), while environment joins come in both flat tree-rebuilding
+   forms (Shapes 2–5) and $O(1)$ structural root joins $J(r_L, r_R)$ (Shapes
+   6–9), letting downstream libraries prove only delta declarations and
+   discharge upstream assumptions via Shape 9 (or across toolchains via Shape 15)
+   without re-proving upstream bodies, while Hop-4 `v6-zk` wrapping hides private
+   shard boundaries and counts.
+2. **Dynamic circuit linking via closed equality reflection (Shapes 17–18).**
+   Freezing a monolithic kernel circuit ordinarily means any new domain-specific
+   accelerator or syntax checker forces every downstream verifier to rotate its
+   pinned verifying key. Shapes 17–18 avoid key rotation by accepting an
+   external `CertiFRI` circuit's verifying key *as witness data*, checking in
+   circuit that its FRI parameters clear uniform security floors ($\ge 128$-bit
+   finite-parameter Johnson, $\ge 80$-bit unique decoding, $\ge 220$-bit
+   conjectured), verifying the external proof, and recording the external key's
+   BLAKE3 digest in the public claim so consumers can enforce a default-deny
+   allowlist. Splicing that external result back into kernel typechecking is
+   justified semantically by extending `IxCK`'s relational rules tier
+   (`IxCK/Kernel/Rules/Rel.lean`) with *closed equality reflection*
+   (`Red.eqProof`, `DefEq.eqProof`, proved sound in the set model in
+   `Model/Rules/EqSound.lean`): interactive Lean separates propositional
+   equality (`a = b`) from definitional conversion (`a ≡ b`) only to keep
+   unassisted typechecking decidable, whereas in zero-knowledge the prover
+   already supplies an explicit witness, allowing an allowlisted circuit proving
+   `@Eq` to discharge an evaluation step cleanly without weakening consistency.
+3. **Four-hop outer compression (`lean-tiling2-v1`).** An aggregated `ix_aggr`
+   root is a multi-megabyte `lb = 2` batch proof tuned for fast recursive
+   throughput. When a compact standalone certificate is needed, Ix runs the root
+   through a four-hop pure-`Aiur` shrinker ladder (`lean-tiling2-v1`), stepping
+   active circuit counts down across `129 -> 63 -> 14 -> 4` tiled chips (Hops
+   1–3 at 8-ary `lb = 4` using fixed-width `FixedHop` tiles of width
+   $W \in \{12, 20\}$, rotating on Hop 4 to 8-ary `lb = 5` blowup-32 FRI) to
+   compress the entire library proof below 500 KiB as either a transparent STARK
+   or a hiding `v6-zk` zkSTARK (alongside a fast 1-hop `compiled-trace-v1`
+   `lb = 4` option yielding $\sim 5\text{--}7.4$ MiB proofs).
+
+[^aggr-rom]: Rather than assuming global BLAKE3 injectivity across an aggregation tree, `Blake3BindingOn` proves a decidable witness-local dichotomy over the finite table of digests observed in the tree (collision-free or an explicit collision), while `HashAcyclicity` bounds digest-cycle probability in the 256-bit ROM by $R Q(Q+1)/2^{257}$. For multi-hop soundness, although an abstract shared-oracle schema (`MonolithicRom`) avoids $\log_2 m$ union-bound loss under straight-line extraction, `not_inCircuitHashesAreOracleQueries` constructively proves that straight-line oracle identification fails once keyed BLAKE3 runs as polynomial constraints inside `ix_aggr`; deployed tree soundness therefore uses depth-indexed proof-carrying data (`RecursionPcdDepth`) at 123-bit classical security under per-hop child knowledge extraction (`ChildKnowledgeAfter`).
+
+## 6 The Ix Certified Compiler (IxCC)
+
+By the goal we set out in the Introduction, it might look as though our work is
+already finished. On a single Blackwell GPU, `IxVM-A` and its pinned aggregator
+(`aggregation-a`) prove and aggregate all of Mathlib across 31 shards in 40
+minutes 48 seconds (`2,447.8 s`), and four-hop outer compression brings the
+total end-to-end run to **45 minutes 54 seconds** for a `403.7 KiB` transparent
+STARK (or 47 minutes 52 seconds for a `464.5 KiB` hiding zkSTARK), backed by a
+machine-checked circuit-refinement proof to `IxCK`'s set-theoretic model. If our
+sole ambition were fitting pure mathematical theorems into Fermat's margin, we
+could stop at `IxVM-A`.
+
+Yet recall §0's Curry-Howard premise: Lean is not only a vehicle for abstract
+theorems, it is a functional programming language whose types can specify the
+behavior of real software. That observation connects our zero-knowledge stack to
+a third idea from the 1990s. In 1997, George Necula and Peter Lee introduced
+*proof-carrying code* (PCC), proposing that untrusted native binaries ship
+alongside formal proofs that they obey a host's safety or correctness policy,
+checked locally before execution so verified machine code can run at full
+hardware speed without sandboxing overhead. Despite its elegance, classical PCC
+largely stalled in practice on two obstacles: proofs of rich program properties
+were large and had to be transmitted and rechecked in the clear, and proving
+that *optimized native machine code* refined a high-level functional program
+without pulling a C runtime, `libgmp`, and a garbage collector into the trusted
+base was formidably hard. `IxVM-A` removes the first obstacle by compressing
+`IxCK` proofs into succinct zero-knowledge arguments, yet leaves a gap between a
+verified `IxON` definition and the machine code that actually executes on
+silicon.
+
+Attacking that second obstacle had begun as an independent side-project by one
+of the authors: extending an `IxON` and `IxCK` variant with substructural
+ownership and usage annotations (building on our earlier Quantitative Type
+Theory implementation in `yatima-lang-alpha`[^qtt]) and pairing verified
+compiler passes with Necula-style translation validation to emit standalone,
+zero-`libc` x86-64 binaries carrying their own checkable compilation
+certificates. Meanwhile, `IxVM-A` had hit a software-engineering wall of its
+own: certifying 64,742 lines of hand-authored `Aiur` circuits against `IxCK`
+required **487,940 lines of Lean refinement proofs across 810 modules**,
+breaking thousands of lines of bespoke invariants on every circuit optimization
+and offering no scalable path to certify new dynamically linked circuits (Shapes
+17–18) or standalone native STARK verifiers. Because our native compiler already
+lowered `IxON` to a clean, model-grounded first-order intermediate
+representation (`Fir`), the two efforts converged on a natural experiment: could
+a second backend lowering `Fir` to `Aiur` match the proving speed of
+hand-written `IxVM-A`?
+
+[^qtt]: Following McBride (2016) and Atkey (2018) on Quantitative Type Theory; see our earlier prototype at `https://github.com/argumentcomputer/yatima-lang-alpha`.
+
+The result of that convergence is the **Ix Certified Compiler (`IxCC`)**, a
+formally verified dual-target compiler written in Lean 4. Starting from
+authenticated `IxON` declarations checked by `IxCK`, `IxCC` lowers pure Lean
+programs through a shared four-stage front end (`IxON -> Src -> Lam -> Anf -> Fir`)
+into typed first-order procedures with explicit value layouts and no indirect
+calls (§6.1), before branching into two backends with complementary proof
+obligations: *forward refinement* to standalone, zero-`libc` Linux x86-64 ELF64
+executables (§6.2), and *backward soundness* (with forward completeness) to
+`Aiur` Multi-STARK circuits (§6.3).
+
+### 6.1 Substructural Modes, Produce-and-Recheck, and Set-Theoretic Grounding
+
+To compile pure functional programs without a tracing garbage collector or C
+runtime, `IxCC` cashes in the opt-in 5-bit substructural annotations packed into
+`IxON`'s binder and constructor tables (§1.2). While `IxCK`'s logical
+typechecker ignores those bits, the companion certified checker `IxCK.Resource`
+verifies usage (`many`, `once`, `erased`), uniqueness, and lexical borrowing
+modes against a four-monitor operational reference semantics, statically ruling
+out reads of erased data, use-after-consume, escaping borrows, and re-entry of
+`once` closures (with unannotated Lean 4 code defaulting to unrestricted `many`,
+where the native backend infers Perceus reference counting and re-checks mode
+annotations via `RcReplay` with two-layer distrust so `IxCK.Resource` stays
+outside the machine-code TCB).
+
+Rather than proving complex heuristic optimization algorithms correct directly,
+`IxCC` structures compilation around a *produce-and-recheck* architecture that
+blends CompCert-style universal pass verification ($\forall p$) with
+Necula-style per-program translation validation: untrusted native *producers*
+compute inlining, defunctionalization, static single assignment (SSA), register
+coalescing, and circuit-grouping decisions alongside compact witnesses, while
+small structurally recursive *recheckers* verified in Lean's kernel validate
+each transformation (falling back to a simpler certified lowering if a witness
+is rejected). Across the shared front end:
+
+1. **Escape freedom and checked advice (`IxON -> Src`):** Static shape checking
+   (`SrcShape`) proves that erased proofs, types, and universe levels never
+   reach runtime values and that well-shaped programs never get stuck. Over the
+   same syntax, a relational overlay (`SrcG`) supports kernel-checked witness
+   advice (`guess f c θ`, carrying a proof
+   $\theta : \forall xs\, y,\; c\, xs\, y = \mathrm{true} \to y = f\, xs$):
+   native builds evaluate $f$ directly, whereas circuit builds can supply
+   untrusted advice verified by $c$ without widening the TCB.
+2. **Erasure and defunctionalization (`Src -> Lam -> Anf -> Fir`):** Guided by
+   §1.2's `PropWhen` tags, `IxCC` erases propositions and universe parameters,
+   flattens recursors and quotient lifters into pattern matches, applies
+   A-normalization, partial-application specialization, and closed-world 0-CFA
+   defunctionalization, and emits first-order `Fir` procedures with explicit
+   value layouts and zero indirect calls.
+
+Most verified functional compilers stop at an operational semantics for their
+surface AST. `IxCCGrounding` (`rootSound_noCanon`) goes one step deeper,
+connecting `Src` evaluation directly to Theorem 1's set-theoretic models
+$\mathcal{M} \in \mathsf{Model}_V(E)$ without extra canonicity axioms:
+
+> **Theorem 2 (`IxCC` dual-target soundness).** *Let $E$ be an `IxON`
+> environment admitting a model $\mathcal{M} \in \mathsf{Model}_V(E)$, let $e$
+> be a closed target term at a supported ground ABI (scalar or byte-stream
+> inputs and ground output), and let $P$ be its lowered `Fir` program.*
+>
+> *(a) Native x86-64 forward refinement:* Under `IxCC`'s formal x86-64, static
+> ELF64 loader, and five-syscall Linux models on the certified path, if the
+> grounded executable verifier accepts binary $\mathcal{B}$ for $e$, every
+> modeled execution trace $\tau$ of $\mathcal{B}$ stays confined to its static
+> memory segments, invokes only modeled syscalls, never enters an unspecified
+> state, and any output value $v$ denotes $[\![v]\!]_{\mathcal{M}} = [\![e]\!]_{\mathcal{M}}$
+> in every set model $\mathcal{M}$.
+>
+> *(b) `Aiur` circuit backward soundness:* Under the certified Goldilocks
+> pipeline's call-depth acyclicity, fuel-erasure floor ($\ge 2^{55}$), row-cap
+> bound ($N \cdot 2^{24} < p$), and checked driver invariants, if $C$ is the
+> `Aiur` circuit compiled from $P$, then for every valid memory table
+> $\mathit{rom}$ and decoded inputs $x$ and outputs $y$, satisfying $C$'s
+> Multi-STARK constraints implies a terminating evaluation $P(x) \Downarrow y$.
+
+Notice why the two halves point in opposite directions: x86-64 hardware executes
+deterministically on given inputs, so forward refinement suffices, whereas in
+zero-knowledge an untrusted prover supplies the witness trace, requiring
+backward soundness from satisfied polynomial constraints back to source
+evaluation.
+
+### 6.2 Zero-`libc` Native x86-64 Compilation and Self-Certifying Binaries
+
+From `Fir`, the native backend lowers through ownership and Perceus
+functional-but-in-place (FBIP) reference counting (`Own`, over a verified
+71-size-class allocator, an iterative $O(1)$-stack pointer-reversal deallocator,
+borrowed parameters, automatic count-free static reuse and leaf drops, a backend
+`@[no_rc]` gate, and unboxed 8- to 64-bit scalar arrays), control-flow graphs (`Cfg`, including pure-Lean `IxMP` multi-precision
+arithmetic removing `libgmp`), translation-validated SSA optimizations on `Lir`
+(global value numbering, loop-invariant code motion, Granlund–Montgomery strength reduction,
+store-to-load forwarding, bounds-check elimination, and verified conditional
+moves), and iterated register coalescing across 13–14 general-purpose registers
+targeting 288 unprivileged x86-64 instructions (`Xv -> X86 ELF64`).
+
+Every emitted executable is a statically linked Linux ELF64 binary with fixed
+`PT_LOAD` stack, heap, and guard-page segments, zero indirect jumps, zero `libc`
+or `libgmp` dependencies, and at most five modeled syscalls (`prctl`, `seccomp`,
+`read`, `write`, and `exit`, with no runtime `mmap`), differential-tested across
+`80,408 / 80,408` live silicon instruction checks on Xeon 6975P-C hardware and
+running as a `seccomp`-confined Linux user-mode process whose machine-checked
+frame-isolation theorem (`admittedRing0Sip_multi_sip_frame`) also supports
+Singularity-style Ring-0 software-isolated process (SIP) deployment. By default,
+binaries embed a `.ix.cert` translation-validation trailer (`mode 0x01`)
+independently rechecked by `ixcc verify-exe` (hashing the section-header-zeroed
+ELF core to avoid self-referential cycles, and covering both `--rc on` plain and
+`--rc on --opt` optimized routes). On an isolated AWS `r8i.16xlarge` host
+(pinned Xeon 6975P-C core, 0 disturbed attempts, `3,870` valid samples) across
+all 28/28 non-GMP certified `--rc on --opt` fixtures against 9 peer compilers
+all run at full `-O3` optimization (Appendix B)[^bignat-mode], paired
+geometric-mean normalized execution times `IxCC / peer` ($<1.00\times$ favors
+certified `IxCC`, lower is better) reach $0.39\times$ CakeML (winning 26/28
+fixtures), $0.53\times$ Lean 4's C-emitting `leanc -O3` (26/28), $0.65\times$
+OCaml 5.4 (18/28), $0.77\times$ OxCaml (18/28), and $0.81\times$ CompCert
+(17/26), alongside $1.05\times$ Koka (9/9), $1.08\times$ `Rust` at `opt-level=3`
+(matching or beating `Rust` across all three scalar, list, and symbolic-tree
+suites at $1.00\times$, $0.78\times$, and $0.77\times$), $1.22\times$ `clang -O3`
+(beating `clang -O3` on scalar loops $0.94\times$ and linked-list FBIP
+$0.88\times$, near parity on symbolic trees $1.05\times$, and
+$2.50\text{--}2.57\times$ on tight array-crypto loops lacking SIMD
+auto-vectorization), and $1.33\times$ `gcc -O3` (reaching $0.46\times$ `Rust`
+and $0.57\times$ `clang -O3` at `520 KiB` RSS on linear `msg-loop`). Across all
+six grounded multi-core `ThreadShell` benchmarks (`7.9–31.5 KB` static ELFs),
+24-core self-speedups $T_1 / T_{24}$ reach $21.5\text{--}23.8\times$
+(`4.75 GB/s` BLAKE3 at $0.31\times$ Lean 4 and `2.87 GB/s` ChaCha20 at
+$0.39\times$ Lean 4), beating all five native peers on the 5-benchmark 24T
+`IxCC / peer` geomean ($0.49\times$ OCaml, $0.57\times$ Lean 4, $0.85\times$
+`gcc -O3`, $0.91\times$ `Rust`, and $0.97\times$ `clang -O3`).
+
+[^bignat-mode]: Six large tree/array fixtures currently exceed the 900 s compile budget under `--rc on --opt`. Explicit `Array UInt64` `BigNat`/`IxMP` limb operations are grounded end-to-end (`bigNat_binop_src_sound`) and pass `8,200 / 8,200` differential checks across `16–10,000` limbs (running in $0.08\text{--}0.42\times$ of Lean 4's runtime and within $1.69\text{--}1.76\times$ of GMP 6.3.0 assembly on `10,000`-limb predecessor and comparison operations), while six implicit-`Nat` ($\ge 2^{63}$) fixtures run on the `--replay-only --nat-cells` staging route at $0.02\times$ CakeML and $4.55\text{--}6.67\times$ `libgmp`-backed peers pending certified leaf-cell refinement in Ix 1.0 (Appendix B).
+
+As an immediate payoff for Ix's own verification TCB, `IxCC` compiles four
+monomorphized two-limb (`2xUInt32` Goldilocks, zero-extern BLAKE3) key-pinning
+twins of `CertiFRI`'s transparent outer verifiers (`OuterCompiled`: two 1-hop
+`lb = 4` and two 4-hop `lb = 5` tiled profiles, $\approx 32.3$ MB each with
+their embedded `.ix.cert` trailers). Each standalone ELF64 pins its outer
+verifying-key digest in code, carries an end-to-end 124-bit byte-ROM soundness
+theorem (`Ep1Bridge.verify_sound`), and verifies a transparent outer STARK in a
+few seconds on a CPU without linking the Lean runtime, `libgmp`, or `glibc`.
+
+### 6.3 Certified Compilation to `Aiur` Circuits (`IxCCAiur`)
+
+From the same `Fir` representation, `IxCCAiur` compiles pure Lean programs into
+cryptographically sealed Multi-STARK `Aiur` packages (`.ixa`) across three
+backward-sound (and forward-complete) phases, requiring zero hand-written
+per-program circuit proofs:
+
+1. **Unboxing, pointer boxing, and fuel erasure:** Unboxes scalars and flat
+   tuples, boxes recursive algebraic data behind `&D<d>` heap pointers to unlock
+   `Aiur`'s $O(1)$ structural `ptr_eq` (§3.1), and erases structural recursion
+   fuel columns (`FuelErase`, above a $\ge 2^{55}$ floor) once `Aiur`'s
+   call-depth acyclicity (§3.2) holds. Fuel erasure is critical for circuit
+   memoization: without it, two identical calls `f(x)` made at remaining fuel
+   $10{,}000$ and $9{,}999$ carry distinct argument tuples and miss §3.1's LogUp
+   memo table.
+2. **Certified chip optimizations:** Applies hot/cold fastpath splitting
+   (`SplitFastpath`), inline fusion, stream and dead-field elimination,
+   verified 11-domain keyed BLAKE3 and `WitnessIO` intrinsics, chip grouping, up
+   to 16-lane horizontal vectorization ($w_{\mathrm{lane}} \le 16$ with
+   certified lane-weighted row accounting), and quotient-aware degree budgeting
+   (raising AIR constraint degree up to $2^{\mathrm{lb}} + 1$ where LogUp groups
+   already pay for that quotient degree).
+3. **Multi-STARK lowering, `EvalAbi` linking, and `VerifyParams` frontends:**
+   Lowers through §3.3's bidirectional `MultiStarkSpec` bridge into a pinned
+   `.ixa` package. Pure-Lean domain accelerators compiled behind the 18-word
+   depth-free `EvalAbi` interface (exercised end to end on our `FibCert`
+   witness) plug directly into `ix_aggr` Shapes 17–18 (§5.2) under a fixed
+   verifying key, while our pure-Lean `Ix.Frontend` statement elaborator
+   compiles across four certified `VerifyParams`-ABI circuits to prove
+   `ElabClaim`s (§6.4, §7.3).
+
+### 6.4 Source Annotations, Circuit Pragmas, and Certified Elaboration
+
+Unannotated Lean 4 programs compile out of the box through both `IxCC` backends.
+When low-level systems code or tight cryptographic circuits require stronger
+static guarantees, authors attach opt-in ownership modes, circuit scheduling
+pragmas, and verified witness hints directly in Lean source via two scoped
+namespaces (`Ix.Modes` and `Ix.Circuit`, implemented with `nonReservedSymbol`
+parsers adding zero global keywords to Lean's `TokenTable`), paired with a
+pure-Lean surface elaborator (`Ix.Frontend`):
+
+1. **Substructural usage modes and definition assertions (`open scoped Ix.Modes`):**
+   Composable prefixes on binders (`@[unique]`, `@[borrowed]`, `@[once]`,
+   `@[erased]`), return types (`: @[unique] T`), and `let @[borrow]` bindings
+   elaborate into `IxON`'s 5-bit `AllMode` table (§1.2) and are checked by
+   `IxCK.Resource` and `Own` RC replay, while definition-level assertions
+   (`@[no_rc]`, `@[no_alloc]`, `@[bounded_stack]`, `@[in_place]`, `@[unboxed]`)
+   act as fail-closed compilation contracts (`checkFunAsserts`).
+2. **Address-preserving circuit pragmas and verified witness hints (`open scoped Ix.Circuit`):**
+   Attributes (`@[circuit_inline]`, `@[circuit_noinline]`, `@[circuit_group]`,
+   `@[circuit_lanes]`, `@[circuit_split_fastpath]`, `@[circuit_fuel]`,
+   `@[circuit_nofuel]`, `@[circuit_repr]`, `@[circuit_intrinsic]`,
+   `@[circuit_budget]`) and `checked def ... := hint ... where check ... by ...`
+   write exclusively to `.ixe`'s unhashed **Segment 7** (`0xE8 0x10`, §1.3),
+   never mutating `ConstantInfo` or 32-byte `IxON` content addresses.
+3. **Deterministic pure-Lean surface elaboration (`Ix.Frontend`):** Because
+   Lean's 100k+ LOC stateful `MetaM` elaborator cannot be compiled into an
+   `Aiur` circuit, Ix includes `Ix.Frontend` (6,615 pure-Lean constants, zero
+   `IO`/`partial`/`unsafe`): a total, fuel-bounded parser and elaborator
+   supporting core Lean commands, `Ix.Modes` annotations, Tarjan-SCC order-free
+   mutual recursion with deterministic constructor tie-breaking, and
+   content-addressed imports (`import #<64-hex>`, `map Name := #<64-hex>`),
+   compiled via `IxCCAiur` into four certified `VerifyParams` circuits (§7.3).
+
+With `IxCC`'s surface language, shared front end, and dual native and `Aiur`
+backends in place, we can now return to the experiment that motivated its
+circuit backend in the first place: compiling `IxCK` itself.
+
+## 7 The Ix Virtual Machine Compiled (IxVM-C)
+
+When we first pointed `IxCC`'s `Aiur` backend at `IxCK`, the answer to §6's
+experiment was a sobering *no*: under an exact FFT cost model on `Init+Std`, an
+unoptimized compile of `IxCK` incurred **$31.47\times$** the proving cost of
+hand-authored `IxVM-A`. Functional typecheckers written strictly for CPUs lean
+on idioms that are cheap in silicon and ruinous in algebraic tables, while a
+naive lowering scatters hot paths across hundreds of tiny, wide chips.
+
+Closing that $31.5\times$ gap to within $1.32\times\text{--}1.35\times$ of
+64,742 lines of hand-authored `Aiur` on Mathlib (while cutting VM-specific proof
+volume by $4.4\times$) required co-designing `IxCK`'s internal data structures
+with `IxCCAiur`'s optimizer passes so that a single pure-Lean kernel codebase
+runs fast as a native CPU binary (`ixck`, §2.2) and compiles into a compact
+Multi-STARK virtual machine, **`IxVM-C`**.
+
+### 7.1 Co-Designing a Pure-Lean Kernel for Circuit Compilation
+
+Five kernel-verified representations inside `IxCK` account for most of that
+convergence:
+
+1. **Persistent hash-free tries for environments:** Hash-mapped environments are
+   fast in RAM, but in zero-knowledge they force an in-circuit cryptographic
+   hash on every constant lookup (a primary bottleneck of our earlier
+   Yatima-on-Lurk prototype). `IxCK` indexes active environments with purely
+   functional, hash-free prefix tries, turning lookups into cheap pointer
+   traversals over `Aiur`'s `ROM` heap (§3.1).
+2. **Reduction-stable `PropWhen` annotations (§1.2):** Propagates
+   propositional-codomain predicates algebraically across $\beta$-reduction and
+   universe instantiation without re-entering type inference inside the circuit.
+3. **Order-preserving locally-nameless rebasing:** While bound de Bruijn indices
+   (`bvar`) count outward from their innermost binder, opening binders during
+   typechecking allocates locally-nameless free variables (`.fvar d ty`) tagged
+   by the ambient binder depth $d$. Left unnormalized, identical subterms checked
+   at different ambient depths carry distinct free-variable levels, defeating
+   both `ROM` pointer deduplication and §3.1's LogUp call memoization. Before
+   memoized `whnf`, `inferType`, and `isDefEq` calls, `rebaseFvars` compacts
+   referenced free-variable levels order-preservingly (running closed subterms
+   at depth $0$ with zero allocation and mapping sparse open levels such as
+   $\{3, 7\}$ at depth $8$ onto $\{0, 1\}$ at depth $2$), keeping shared
+   subterms identical across binder depths.
+4. **First-order monomorphic control flow with checked advice:** Avoids
+   higher-order closure dispatch on hot conversion paths and reads untrusted
+   byte-stream witnesses (`VerifyParams.advice`), checked in-kernel, to
+   accelerate structural positivity and subterm checks over nested inductives.
+5. **Certified primitive evaluators and unhashed Segment 7 schedules:** Checks
+   `Nat`, `Int`, `String`, and `BitVec` operations against their prelude role
+   specifications, while profile-guided chip-grouping, inlining, and vectorization
+   schedules ride in `IxON`'s unhashed Segment 7 trailer (§1.3). Profile-guided
+   grouping alone cut `Init+Std` FFT overhead from $31.47\times$ down to
+   $14.67\times$; pointer boxing (`ptr_eq`), fuel erasure, and hot/cold fastpath
+   splitting closed the rest without altering a single cryptographic content
+   address.
+
+### 7.2 Eight-Stage End-to-End Soundness and TCB Disjointness
+
+Compiling `IxCK` through `IxCCAiur` produces the pinned **`IxVM-C`** package
+(20.9 MB `.ixa`, 560 circuits, 31 allowlisted bindings, $\text{maxDegree} = 4$,
+$2^{62} - 1$ fuel-erasure floor, and $2^{39}$ lane-weighted row cap), which
+drops directly into §5.2's recursive aggregator (via its fixed-key
+specialization `aggregation-c`) and four-hop `lean-tiling2-v1` shrinker.
+
+Instead of `IxVM-A`'s 487,940 lines of bespoke circuit-refinement proofs across
+810 modules, `IxVM-C` requires a **111,292-line driver and ABI verification
+layer across 25 modules** (`IxCCAiur/IxVM/`) atop the reusable `IxCCAiur`
+compiler proof, a **$4.4\times$ reduction in VM-specific proof code** that
+decouples kernel improvements from manual proof repair. An eight-stage
+refinement chain composes Theorem 1 (`IxCK`), Theorem 2(b) (`IxCCAiur`), and
+`CertiFRI` (§4.2) end to end: *Stages 1–5* lower set-grounded `IxCK` through
+`Src`, `Fir`, `BigNat`, `InlineFuse`/`StreamElim`, and all 31 allowlisted
+bindings into `Aiur`; *Stage 6* verifies canonical pointer-heap memoization and
+exact $O(1)$ `ptr_eq` completeness; *Stage 7* establishes 24-bit `Depth`
+call-graph acyclicity, chip grouping, and lane-weighted Stage-2 Multi-STARK
+LogUp balance $\sum_i H_i\, w_{\mathrm{lane},i} \le 2^{39}$; and *Stage 8*
+closes the `--params-entry` driver and witness-translator seam under fail-closed
+verifying-key pinning.
+
+> **Theorem 3 (Compiled `IxVM-C` soundness in the byte-level ROM).** *Let $V$
+> satisfy Theorem 1's set theory, and let the compiled `IxVM-C` package pass
+> the certified compilation, driver, translator, linking, row-cap ($\le 2^{39}$),
+> and key-pinning checks. For any classical byte-level ROM adversary with total
+> hashing work $T = (N_T + Q) + (N_T + N) + W$ (counting $Q$ adversary queries,
+> $N$ verifier queries, $2N_T$ fixed-trace keygen queries, and transcript block
+> load $W$), the probability of producing an accepted single-run proof of a
+> `Check` or `CheckEnv` claim whose environment has no model in $V$ is at most
+> $T / 2^{124}$ ($\le 2^{-64}$ for $T \le 2^{60}$; and $T_2 / 2^{123}$ for
+> two-run binding-plus-typing compositions). In `VSet` under
+> `VSet.OmegaUniverses`, no accepted self-contained claim can inhabit `False`.*
+
+Even after `IxVM-C` became Ix's default prover, we kept `IxVM-A` (§5) alive as a
+non-circular, compiler-independent TCB backstop: CI enforces static import-graph
+disjointness (`Scripts/CheckTcbDisjointness.lean`) forbidding any direct or
+transitive import edge between `IxVM_A` / `IxVM_A_Refinement` and `IxCC` /
+`IxCCAiur`, so an auditor who distrusts the compiler altogether can cross-check
+claims under an independent circuit TCB.
+
+### 7.3 Dynamically Linked Circuits: Certified Precompiles without Key Rotation
+
+In conventional zkVMs, accelerating a bottleneck operation (a hash function,
+signature scheme, or domain parser) means hand-writing a custom "precompile"
+chip in raw constraints, expanding the soundness TCB and rotating the system's
+verifying key. Combining `IxCCAiur` (§6.3) with `ix_aggr` Shapes 17–18 (§5.2)
+turns custom accelerators into ordinary, compiler-certified Lean functions
+linked dynamically at proving time under a *fixed* verifying key
+(`Ix/DynamicLink/Spec.lean`):
+
+1. **In-circuit key verification and bridge binding (Tier 1, Shape 17).** Given
+   an external `CertiFRI` circuit $C$, Shape 17 ingests $C$'s verifying key
+   $\mathit{vk}_C$ as witness data, checks in-circuit that its FRI parameters
+   clear uniform security floors, verifies $C$'s proof over public input/output
+   words, and emits a `DynamicLinkStatement` (`0xE8 0x0D`) pinned to
+   $h_C = H(\mathit{vk}_C)$. An optional `BridgeBinding` attaches an
+   `IxVM`-verified soundness theorem $T_C$ tying $C$'s word-level relation to a
+   specific `IxON` constant $f$ under $(\text{spec}, \text{binding}, \text{codec})$.
+2. **Assumed evaluations and domain-separated discharge (Tier 2, Shape 18).**
+   Rather than stepping a heavy closed computation $f(x) = y$ inside `IxVM-C`'s
+   general reducer, `IxVM-C` can record an `EvalAssumption` leaf (`0xE8 0x0E`,
+   isolated under internal validator bytes `10`/`11`). Shape 18 discharges that
+   obligation via §5.2's closed equality reflection, either from a direct `@Eq`
+   kernel proof (validators `14`/`15`) or from a Tier 1 linked circuit
+   (validators `12`/`13`). In the linked case, Shape 18 commits a 210-byte
+   `LinkedCircuitEntry` (`0xE8 0x0F`, recording $h_C$, target constant, bridge
+   certificate, type, and role context) into a canonical `linkedCircuits` Merkle
+   root. Because validators `12`/`13` are strictly disjoint from pure kernel
+   validators `03`/`04`, an external circuit can never silently masquerade as an
+   unlinked kernel proof; downstream verifiers inspect `linkedCircuits` against
+   an explicit default-deny allowlist.
+3. **Automatic linking soundness via `EvalAbi`.** When the external circuit is
+   itself a pure Lean 4 function compiled through `IxCCAiur` behind the
+   depth-free 18-word `EvalAbi` interface, `IxCC`'s compiler theorem
+   (`evalAbi_discharges_hLinkSound`) discharges its `EvalSound` obligation
+   automatically, with zero hand-written circuit proofs. We exercise this path
+   both on domain accelerators (such as our `FibCert` witness) and on
+   `Ix.Frontend`, a pure, total Lean statement elaborator compiled to `Aiur` to
+   prove `ElabClaim`s (§1.3) at a cost proportional only to the theorem
+   *signature* rather than its multi-million-line proof body.
+
+### 7.4 Whole-Library Proving on a Single Blackwell GPU
+
+Measured on a single NVIDIA RTX PRO 6000 Blackwell GPU (96 GiB VRAM,
+`g7e.8xlarge`-equivalent) on a single pinned repository commit using byte-equal
+formal verifying keys (zero `--dev-keys`), both hand-authored `IxVM-A`
+(`aggregation-a`) and compiled `IxVM-C` (`aggregation-c`) prove Lean 4's core
+`Init+Std` libraries in 11 to 15 minutes and the entire Mathlib 4 repository
+across 31 shards (zero shard bisections) in 46 to 63 minutes:
+
+| Corpus (`v4.34.1`) & Engine | Claimable / Unique | Shards | Leaf + Aggr | 4-Hop E2E (TR / ZK) | Outer Proof (TR / ZK) | Verify (Rust / Dual CLI) |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `Init+Std` (`IxVM-A`, hand-authored) | $99{,}465$ / $100{,}402$ | $3$ | $6\text{m }26\text{s}$ ($386.1\text{ s}$) | $11\text{m }22\text{s}$ / $13\text{m }17\text{s}$ | $404.3\text{ KiB}$ / $467.4\text{ KiB}$ | $3.7\text{ ms}$ / $3.5\text{--}4.4\text{ s}$ |
+| `Init+Std` (`IxVM-C`, compiled) | $99{,}465$ / $100{,}402$ | $3$ | $8\text{m }38\text{s}$ ($517.7\text{ s}$) | $13\text{m }08\text{s}$ / $15\text{m }03\text{s}$ | $407.1\text{ KiB}$ / $470.8\text{ KiB}$ | $3.7\text{ ms}$ / $3.5\text{--}4.4\text{ s}$ |
+| `Mathlib` (`IxVM-A`, hand-authored) | $684{,}691$ / $689{,}237$ | $31$ | **$40\text{m }48\text{s}$** ($2{,}447.8\text{ s}$) | **$45\text{m }54\text{s}$** / **$47\text{m }52\text{s}$** | **$403.7\text{ KiB}$** / $464.5\text{ KiB}$ | $3.7\text{ ms}$ / $3.5\text{--}4.4\text{ s}$ |
+| `Mathlib` (`IxVM-C`, compiled) | $684{,}691$ / $689{,}237$ | $31$ | $55\text{m }08\text{s}$ ($3{,}307.7\text{ s}$) | $60\text{m }49\text{s}$ / $62\text{m }42\text{s}$ | $404.3\text{ KiB}$ / $467.7\text{ KiB}$ | $3.7\text{ ms}$ / $3.5\text{--}4.4\text{ s}$ |
+
+On identical 31-shard schedules, compiled `IxVM-C` comes within
+$1.34\times\text{--}1.35\times$ of hand-authored `IxVM-A` in leaf-and-aggregation
+throughput (`55m 08s` vs. `40m 48s` on Mathlib, down from the initial
+$31.47\times$ unoptimized FFT gap), peaking at `94.1 GiB` VRAM and `177.5 GiB`
+host RSS (`170.4 GiB` RSS on `IxVM-A`; host `.olean`-to-`.ixe` export adds
+`48.6 s` on `Init+Std` and `429.2 s` on `Mathlib`). Four-hop `compact-lb5` outer
+compression adds `4m 20s–4m 24s` transparent (`6m 17s–6m 19s` hiding `v6-zk`),
+compressing all 684,691 claimable Mathlib constants into a `403.7–404.3 KiB`
+transparent STARK or a `464.5–467.7 KiB` hiding zkSTARK (`474.1 KiB` under
+`balanced-lb5`; 1-hop `lb = 4` `compiled-trace-v1` finishes in `44.3 s` at
+`7.09 MiB`).
+
+| System | Soundness TCB | Lean 4 Coverage | Mathlib Check / Prove | Proof & PQ Security |
+| :--- | :--- | :--- | :--- | :--- |
+| `zkPi` | Hand-written R1CS + BN254 SRS ceremony | `14.1%` Lean 3 sample (no quotients: `20.5%`) | `242 s`/thm; `62.6%` OOM/timeout | `~256 B` Groth16; `0 b` PQ, leaks inductives |
+| RISC-V zkVM (`SP1`/`ZisK` + Rust `IxON`) | Rust checker + `rustc`/LLVM + RISC-V AIR | Core `IxON` subset (no $\mathsf{ZFC}$ proof) | `97k–162k` cyc/hb; `23.5m` `mergeSort` (`147 GiB`); `>143 GiB` OOM | STARK / BN254 wrap; unverified QROM |
+| `con-leche` / `IxCK` (clear CPU) | Lean 4 $\mathsf{ZFC}+\omega$ model (`IxCK`: raw bytes) | Safe Mathlib (`99.972%` on `IxCK`, 0 rejects) | `16.8m` virt Arena (`5.9 GiB` JSON) / `8m 56s` `ixck` (`2.24 GiB`) | Clear replay only (`2.24–5.9 GiB`, no ZK) |
+| **Ix 0.5** (`IxVM-A` / `IxVM-C` + `CertiFRI`) | Mechanized $\mathsf{ZFC}+\omega$ + `Aiur`/`IxCC` + `CertiFRI` | **`99.972%` Mathlib** (`684,691` claimable) | **`45m 54s–62m 42s`** on `1x` Blackwell GPU | **`404–474 KiB`** (`257 B–2 KiB` path); **`61.5 b` QROM** |
+
+Verification flips the symmetry we began with in the Introduction: replaying
+Mathlib in the clear takes minutes to hours and gigabytes of RAM, whereas
+checking an outer sub-500 KiB STARK takes **3.40 to 3.73 milliseconds** in the
+native Rust verifier or 3.51 to 4.40 seconds in the strict dual Rust-and-Lean
+CLI (of which `~3.44 s` is one-time 714-circuit registry startup, leaving
+**50–180 ms transparent and 0.90–1.01 s hiding** for in-process Lean
+`outerAcceptsStrict` checking; full `--ixe`-bound verification takes
+`13.3–14.4 s` on `Init+Std` and `4m 46s–4m 48s` at `19.5 GiB` RSS on `Mathlib`),
+or a few seconds inside §6.2's standalone zero-`libc` `OuterCompiled` x86-64
+verifier binary.
+
+## 8 Argument-Carrying Code
+
+Taken individually, `IxON`, `IxCK`, `Aiur`, `CertiFRI`, `IxCC`, and `IxVM-C`
+solve specialized problems in serialization, typechecking, compilation, and
+proof systems. Taken together, they instantiate what we call
+***argument-carrying code* (ACC)**: Necula and Lee's proof-carrying code (1997)
+in which explicit, linear deductions are replaced by recursive proof-carrying
+data (Chiesa and Tromer, 2010) over content-addressed mathematical and
+computational claims.
+
+### 8.1 Scale-Free Verification and the Consumer Acceptance Contract
+
+Under classical PCC, verification remained symmetric with proof size: the more
+sophisticated a program's safety or functional invariant, the larger the proof
+object a consumer had to download and replay in the clear. ACC breaks that
+scaling law while adding optional zero-knowledge privacy. Whether an `IxON`
+theorem or compiled executable required ten lines of hand-written tactics or ten
+million lines of autonomous AI proof search across a GPU cluster, a verifier on
+an ordinary laptop checks the resulting guarantee at the same millisecond-to-second
+cost. In an era of agentic code synthesis, ACC shifts software engineering toward
+*specification engineering*: untrusted models or third parties bear the
+unbounded search cost of filling types and generating proofs, while consumers
+pin compact specifications and verify compliance at constant cost.
+
+Concretely, a consumer configured with local policy $\theta$ (pinned verifying
+keys for `IxVM-C`, `aggregation-c`, and the outer shrinker, a pinned primitive
+specification digest $s_\theta$, an allowed axiom policy $\mathcal{P}_\theta$,
+and a default-deny allowlist $\mathcal{L}_\theta$ of dynamically linked circuit
+keys) accepts a target statement or artifact $T$ accompanied by claim $q$ and
+cryptographic argument $\pi$ if and only if four local checks pass:
+
+$$\mathrm{Accept}_\theta(T, \pi) \;:\Longleftrightarrow\; \bigl(\kappa.\mathrm{spec} = s_\theta \wedge \kappa.\mathrm{axioms} \in \mathcal{P}_\theta \wedge \mathrm{links}(q) \subseteq \mathcal{L}_\theta\bigr) \;\wedge\; \mathrm{Bind}(T, a) \;\wedge\; \mathrm{Verify}_\theta(q, \pi) \;\wedge\; (\alpha = \bot).$$
+
+The first clause enforces foundational hygiene: $\mathcal{P}_\theta$ typically
+accepts only $\kappa.\mathrm{axioms} = \mathrm{none}$ (restricting the entire
+transitive dependency cone to Lean's three standard axioms), while
+$\mathcal{L}_\theta$ ensures no unapproved external circuit (§7.3) participated.
+The second clause binds the human-audited specification or binary $T$ to its
+32-byte `IxON` address $a$. The third verifies $\pi$ (via the Rust verifier,
+Lean verifier, standalone zero-`libc` `OuterCompiled` ELF, or an amortized
+Merkle path against a pre-verified root; §9). The fourth requires $\alpha = \bot$,
+confirming that every intermediate shard and role-binding assumption has been
+discharged.
+
+Notice two design properties built into $\mathrm{Accept}_\theta$. First,
+acceptance certifies semantic `no-False` model existence (§2.1) rather than
+operational reduction-trace equivalence with Lean's C++ kernel, permitting
+circuit-oriented rules such as closed equality reflection without weakening
+logical consistency. Second, ACC distinguishes *statement-level witness
+omission* (every claim exposes only 32-byte digests, decoupling `0xE` claim
+identity from `0xF` proof envelopes so proof covers can upgrade asynchronously)
+from *cryptographic zero-knowledge* (provided when sensitive definitions or
+witnesses are blinded behind salted `Reveal` commitments and hiding `v6-zk`
+outer proofs).
+
+### 8.2 Systems Primitives Substantiated by ACC
+
+Because Lean unifies mathematical propositions, functional programs, and
+system specifications in one calculus, and §1.3's nine `IxON` claim formats bind
+all of them to shared 32-byte addresses, $\mathrm{Accept}_\theta$ unlocks four
+concrete infrastructure primitives (developed further across our companion
+`IxPL`/`IxDE`, `TruthLib`, `Valus`, and `ACAI` architectures):
+
+1. **Trustless certified build caches, over-the-air updates, and Ring-0 isolation (`Compile`).**
+   Conventional package repositories and reproducible-build caches (such as Nix
+   binary caches or OS package mirrors) spare users from recompiling the world
+   only by asking them to trust a build farm's signing keys and opaque C/LLVM
+   build environments, turning package registries and CI runners into prime
+   supply-chain targets. Pairing `IxCC`'s `Compile` claims (`E8 05`) and
+   `.ix.cert` certificates (§6.2) with `Check` claims turns a binary cache into
+   an untrusted byte transport: any client can fetch a precompiled zero-`libc`
+   x86-64 ELF64 binary from a peer-to-peer mirror (`IxStore`) and verify locally
+   that its machine code refines the exact `IxON` constant whose safety or
+   functional specification was proved in `IxVM-C`. The same mechanism enables
+   *trustless over-the-air updates*: deployed devices or services can accept hot
+   patches and performance upgrades automatically whenever a candidate binary
+   carries a valid argument against the user's already-pinned type specification,
+   requiring no manual audit or vendor-key authority while keeping safety
+   progress monotonic. Combined with `IxCC`'s static memory and five-syscall
+   confinement guarantees, verified ACC binaries can safely execute as
+   Singularity-style Ring-0 software-isolated processes (`IxOS`, contrasting
+   with hardware-page-table-enforced verified microkernels such as `seL4`), avoiding the
+   25–33% cycle overhead of hardware page-table and syscall isolation on
+   I/O-intensive workloads (Aiken et al., 2006). When partnered with `Reveal`
+   (`E6`) and `v6-zk` hiding (§4.2), a vendor can even push a proprietary binary
+   or update with an open mathematical proof of compliance without disclosing its
+   source implementation.
+2. **Proofs of elaboration and Pollack's specification gap (`ElabClaim`).**
+   Once kernel and compiler soundness are machine-checked, adversarial and
+   reinforcement-learning optimization pressure migrates to what Robert Pollack
+   (1998) called *"how to believe a machine-checked proof"* (and Freek Wiedijk
+   termed *Pollack-inconsistency*): making surface text appear to state one
+   theorem while the kernel checks another, via custom notation, homoglyphs,
+   transitive definition smuggling, or vacuous premises. Content-addressed
+   `IxON` DAGs block silent redefinition automatically, because altering any
+   upstream definition changes its 32-byte digest and rolls every downstream
+   address. To close the syntax-to-kernel translation gap, `ElabClaim` (`E8 0B`)
+   runs our pure, total Lean statement frontend (`Ix.Frontend`: 6,615 transitive
+   constants with zero `IO`, `partial`, or `unsafe` dependencies) as a
+   dynamically linked `EvalAbi` circuit (§7.3), proving that raw UTF-8 Lean
+   source text elaborates to the exact `IxON` address $a$ certified by `IxVM-C`
+   at a proving cost proportional only to the theorem *signature*. Our companion
+   `IxPL`/`IxDE` and `TruthLib` systems extend this foundation with certified
+   round-trip pretty-printing (`PrintClaim`), proof-irrelevant three-way
+   semantic merges (`IxVCS`, shipped in pure Lean in Release 0.5 to absorb
+   parallel `Prop` proof edits without merge conflicts), capability-metered
+   agentic orchestration (`AgentM`), and minimal-core dependency factoring
+   $\Delta(T) = \mathrm{Closure}(T) \setminus \mathcal{A}$ (subtracting pinned
+   canonical library anchors $\mathcal{A}$ from an AI submission's
+   content-addressed dependency cone to isolate novel definitions for human
+   review) with non-vacuity witnesses.
+3. **Cross-toolchain omnilibs, root consensus, and data availability (`TruthLib`).**
+   In §5.2, Shapes 15–16 of `ix_aggr` compose libraries compiled across
+   different Lean releases (`v4.29` through `v4.36`) into a single `Catalog`
+   root (`E8 00`). Aggregating formal mathematics (`Mathlib`, `AnthropicFLT`,
+   and frontier formalizations) alongside verified software specifications into
+   one recursively proved cross-toolchain omnilib, **`TruthLib`** (prototyped in
+   Release 0.5 across a 120-package ecosystem catalog with 78 native drivers;
+   Appendix C), replaces per-theorem sub-500 KiB STARKs with **1–2 kB
+   (`1,028–2,056 B`) post-quantum BLAKE3 Merkle inclusion paths** over
+   $2^{32}\text{--}2^{64}$ declarations (§9). Unlike a standalone STARK, which
+   needs no external state beyond $\theta$, an amortized Merkle path is
+   actionable only when verifiers share *consensus* on the canonical omnilib
+   root $R$ and have reliable *data availability* over the Merkle tree (sibling
+   paths and statement closures), responsibilities addressed directly by the
+   `TruthLib` infrastructure.
+4. **Post-quantum blockchains and verifiable state machines (`Eval`, `Reveal`, `Contains`).**
+   First-generation smart-contract blockchains required every validator to
+   re-execute every transaction in the clear; RISC-V zkVMs compressed execution
+   at the cost of putting unverified C/Rust/LLVM toolchains inside the soundness
+   TCB, while pairing-based L1 verifiers (such as BN254 Groth16) remain
+   vulnerable to quantum attacks. Under ACC, a ledger or microchain state is
+   simply a 32-byte `IxON` Merkle root (for public registries such as `TruthLib`
+   epochs or a trustless `IxCC` binary cache) or a salted `E1` commitment
+   $c_t = H(\mathtt{E1} \Vert s_t \Vert a_t)$ (for private balances and
+   contracts). State transitions are pure-Lean functions certified by hiding
+   `Eval` (`E3`) or `EvalAbi` proofs; cross-chain and library reads are
+   67-byte `Contains` (`E7`) Merkle proofs; selective disclosures (such as
+   proving compliance with a formalized statutory safe harbor without exposing
+   private financial records) are `Reveal` (`E6`) claims; and the node software
+   itself compiles via `IxCC` into a zero-`libc` ACC executable. This model
+   interoperates naturally with permissionless hash-based post-quantum L1
+   consensus (notably Ethereum's Lean-4-verified `leanEthereum/leanVM`
+   initiative) and underpins our companion **`Valus`** ledger architecture.
+
+### 8.3 The Gödelization Barrier and Explicit Trust Boundaries
+
+Because `IxCK` and `IxCC` are pure Lean programs and `IxVM-C` certifies pure
+Lean computations, it is tempting to ask whether `IxVM-C` can authenticate its
+own verifying key $\mathit{vk}_{\mathrm{IxVM}}$ in-circuit by Gödelizing the
+compiler and key generator, producing a proof that attests to the honest
+derivation of the key that checks it. No sound proof system can close that loop
+internally. By a direct cryptographic analogue of Gödel's second incompleteness
+theorem, if a consumer accepted any pair $(\mathit{vk}', \pi)$ in which $\pi$
+(verified under $\mathit{vk}'$) certified that $\mathit{vk}'$ was compiled from
+`IxCK`, an adversary could pick $\mathit{vk}'$ to be the verifying key of a
+trivial constraint system that accepts *every* public claim, including the false
+claim of its own honest compilation.
+
+Deriving $\mathit{vk}_{\mathrm{IxVM}}$ and the shrinker's fixed-trace roots is
+therefore irreducibly an out-of-circuit step. Unlike a pairing SNARK's trusted
+setup, however, Ix's compilation and key-generation pipeline is deterministic
+and transparent: zero secret randomness is sampled and no toxic waste exists, so
+any auditor can reproduce the 32-byte key digests directly from source.
+
+Across Release 0.5's ten SHA-256-pinned definitional closure manifests (including
+466 roots and 60,012 constants in the compiled `IxVM-C` manifest; Appendix C),
+every mechanized theorem across Layers 0–6 compiles with zero `sorry`, zero
+compiler-trust axioms (`trustCompiler`, `ofReduceBool`), and only Lean's three
+standard axioms. Importantly, the *entire Rust and CUDA proving stack sits
+outside the soundness TCB*: a prover bug can prevent a valid proof from
+verifying, but cannot make an invalid claim pass the Lean verifier or a
+standalone `OuterCompiled` ELF. What remains in the TCB or carries explicit
+hypotheses is sharply bounded:
+
+- **Foundations and out-of-circuit keys:** Standard set-theoretic consistency of
+  $\mathsf{ZFC}$ with $\omega$ inaccessible cardinals, out-of-circuit deterministic
+  key derivation, and Lean 4's meta-kernel when checking our proofs (mitigated
+  by independent replay through `replayFromImports`, self-replay in `ixck`, and
+  the compiler-disjoint `IxVM-A` circuit TCB of §5).
+- **Multi-hop recursive composition:** Single-run `IxVM-C` proofs (Theorem 3)
+  and terminal outer STARK verifiers are unconditional in their oracle models,
+  whereas multi-hop tree composition across `ix_aggr` and the four-hop shrinker
+  is parameterized by per-hop recursive knowledge extraction
+  (`ChildKnowledgeAfter`, matching standard open boundaries for unbounded
+  hash-based PCD), alongside three remaining linking/CI-evaluation glue
+  obligations across segmented Hop 1 and Hop 4 fixed-trace roots (Appendix C).
+- **Cryptographic oracle and hiding boundaries:** Post-quantum QROM bounds model
+  11-domain BLAKE3-256 as a finite ideal sponge under honest pre-adversary key
+  generation (leaving byte-level multi-block BLAKE3 QROM and mechanized Merkle
+  collision reductions to future work), while `v6-zk` hiding is proved for
+  `CertiFRI`'s Lean protocol model rather than the Rust prover's deterministic
+  BLAKE3-CTR salt stream or outer active-circuit height bitmaps (§4.2).
+- **Native machine model and certificate trailers:** Standalone `OuterCompiled`
+  verifiers eliminate the Lean runtime, `libgmp`, and `glibc` for transparent
+  outer proofs (host tools and hiding verification still run on the Lean host
+  runtime), relying on `IxCC`'s 288-instruction x86-64 and five-syscall Linux
+  model plus hardware and OS integrity; native binaries currently carry
+  mode-`0x01` translation-validation replay trailers pending compilation of
+  `verifySoundShipped` to `Aiur` for succinct mode-`0x02` STARK trailers in
+  Ix 1.0 (Appendix C).
+
+## 9 Fermat's Marginal Proof
+
+We can now return to the note Samuel de Fermat printed in 1670 from the margin
+of his father's copy of Bachet's *Diophantus*. In Fermat's original Latin:
+
+> *Cubum autem in duos cubos, aut quadratoquadratum in duos quadratoquadratos &
+> generaliter nullam in infinitum ultra quadratum potestatem in duas eiusdem
+> nominis fas est dividere cuius rei demonstrationem mirabilem sane detexi. Hanc
+> marginis exiguitas non caperet.*
+
+Counted in standard ASCII, that Latin note occupies **262 bytes**: an empirical
+lower bound on the storage capacity of Fermat's margin, established by Fermat
+himself. By contrast, Anthropic's 2026 Lean 4 formalization of Fermat's Last
+Theorem (`AnthropicFLT`, Lean `v4.33.1`) spans over 13 million lines across
+60,474 modules (49.7 GB of `.olean` files and a 37.8 GB kernel export), even
+though its surface Lean statement (`ElabFLT`) is only 252 UTF-8 bytes
+(elaborating to a 232-byte `IxON` constant)[^frontier-corpora].
+
+[^frontier-corpora]: Alongside `Init+Std` and `Mathlib` (`v4.34.1`, §7.4), our multi-toolchain evaluation exercises `AnthropicFLT` (`v4.33.1`), OpenAI's `NavierStokesAndEuler` (`v4.34.0-rc2`, 2,659 files / 58,510 LOC), and Alpoge's `grh-lean` Riemann formalization (`v4.35.0`, 1,601 files / 590,005 LOC, plus an extracted minimal GRH closure) under a single fixed verifying key `[TODO: insert 4x Blackwell g7e.24xlarge timings]`. For the unrefereed 2026 research repositories, Ix certifies kernel typechecking of their stated formal definitions rather than mathematical peer review of their informal claims, illustrating why §8.2 separates kernel soundness from statement auditing.
+
+### 9.1 Two Kilobytes for All of Mathematics (and 257 Bytes in the Margin)
+
+At 404 to 474 KiB (§7.4), a standalone outer `CertiFRI` STARK already compresses
+tens of gigabytes of whole-library typechecking by five orders of magnitude,
+requiring no external state beyond deterministic source-derived verifying keys.
+Once that outer STARK certifies a canonical `CheckEnv` constant-set root or
+`TruthLib` `Catalog` claim-set root $R$ (`Ix/Margin.lean`), however, individual
+theorems need not carry their own STARK at all: against an agreed 32-byte epoch
+root $R$, each member carries a zero-framing logarithmic BLAKE3 inclusion path
+of $w + 32d$ bytes (a $w$-byte little-endian leaf index followed by $d$ 32-byte
+sibling digests). That logarithmic scaling yields two regimes: the practically
+significant kilobyte regime for unbounded mathematical libraries, and a
+tongue-in-cheek historical specialization sized for Fermat's copy of
+*Diophantus*:
+
+- **The universal regime ($2^{32}\text{--}2^{64}$ theorems in 1–2 KiB):** This
+  is the substantively important construction. At depth $d = 32$
+  ($4.29 \times 10^9$ declarations, $w = 4\text{ B}$), a post-quantum inclusion
+  proof occupies $4 + 32 \times 32 = \mathbf{1{,}028\text{ B}}$
+  ($\approx 1\text{ KiB}$; million-theorem corpora at $d = 20$ need only
+  $644\text{ B}$). At depth $d = 64$ ($2^{64} \approx 1.84 \times 10^{19}$
+  declarations, an effectively inexhaustible namespace for human and
+  machine-generated mathematics, $w = 8\text{ B}$), it occupies
+  $$8 + 64 \times 32 = \mathbf{2{,}056\text{ bytes}} \approx 2\text{ KiB},$$
+  $200\text{--}450\times$ smaller than a standalone STARK, verifiable in
+  microseconds with 64 BLAKE3 compressions, and compact enough to render as a
+  single scannable RFC 9285 Base45 QR code (Figure 7).
+- **Fermat's 262-byte margin ($256$ theorems in 257 bytes):** Pushing the same
+  amortization trick to a tongue-in-cheek extreme, if we restrict a curated
+  `CheckEnv` or `Catalog` table to at most $2^8 = 256$ selected headline
+  theorems ($d = 8$, $w = 1\text{ B}$; Figure 8), `Ix.Margin` emits a canonical
+  `MarginProof` of
+  $$1 + 8 \times 32 = \mathbf{257\text{ bytes}} \le 262\text{ bytes}$$
+  (or, in `MarginEmbeddedProof` mode across up to $128$ theorems at $d = 7$,
+  embeds the 32-byte leaf digest inline in
+  $1 + 32 + 7 \times 32 = \mathbf{257\text{ bytes}}$ as well), checked in at
+  most eight BLAKE3 compressions and printed as a $61 \times 61$-module QR code
+  in the Page-1 margin of this paper. Nobody would seriously partition all of
+  mathematics into 256-theorem registries merely to shave a certificate from two
+  kilobytes down to 257 bytes, of course, though we could not resist answering
+  Fermat's complaint on its literal byte count. Direct whole-environment STARK
+  root checking (`ix margin export --proof`) applies when the target environment
+  itself contains at most $256$ declarations; for a curated $256$-theorem margin
+  table drawn from a million-constant library, the 257-byte path verifies either
+  against an agreed table root (`--root`) or against a 256-claim `Catalog`
+  STARK.
+
+### 9.2 Why Not a Pairing SNARK?
+
+Readers familiar with succinct arguments may reasonably ask why we amortize a
+404 to 474 KiB transparent STARK root via Merkle paths rather than wrapping each
+proof directly in an elliptic-curve pairing SNARK such as BN254 Groth16
+(128–256 bytes, as in `zkPi`) or BLS12-381 PLONK. Indeed, Ix includes a working
+BLS12-381 PLONK/KZG final SNARK compression stage over the universal Filecoin
+Powers-of-Tau setup (alongside BN254 PLONK/KZG and a standalone toy Groth16
+Fermat-margin demonstration, shipped under `ix legacy` for academic comparison
+and reproducibility). Why not recommend that wrapper for production deployment?
+
+First, pairing SNARKs require a trusted-setup ceremony: universal-setup schemes
+such as PLONK (${\sim}400\text{--}800$ B proof size) rely on a global
+Powers-of-Tau ceremony, while Groth16 ($128\text{--}256$ B) additionally
+requires a circuit-specific Phase-2 ceremony whenever the VM circuit changes. In
+both cases, verification relies on idealized Algebraic Group Model assumptions
+and is *not* checkable from first principles without trusting a multi-megabyte
+to multi-gigabyte structured reference string (SRS) and ceremony transcript
+under an uncheckable 1-of-$N$ assumption that no ceremony coalition retained the
+secret trapdoor $\tau$. Additionally, we believe the difference between sub-kilobyte proof artifacts and
+recursively aggregable sub-megabyte proof artifacts should not be material in
+most practical use cases, even on blockchains
+such as Ethereum, which are now exploring in-mempool recursive STARK aggregation
+proposals such as EIP-8288 (`https://eips.ethereum.org/EIPS/eip-8288`).
+
+Second, the public reference string produced by that ceremony exposes secret
+trapdoor powers on elliptic-curve pairing groups whose discrete-logarithm
+problem is broken in polynomial time by Shor's algorithm, giving pairing SNARKs
+**zero bits** of post-quantum security. Even their *classical* margins on
+deployed curves have eroded sharply under algebraic and AI-accelerated
+cryptanalysis: extended and special tower number field sieve (STNFS) attacks in
+$\mathbb{F}_{p^{12}}^*$ lowered BN254 from 128 to ${\sim}100\text{--}103$ bits
+(Barbulescu–Duquesne 2019) and, in fully costed instruction-level ledgers
+(Botrel 2026, `ePrint 2026/2831`), to ${\approx}2^{95.4}$ scalar ARM
+instructions ($<80$ bits normalized) on BN254 and ${\approx}2^{120.4}$ scalar
+instructions on BLS12-381, while Cheon's $q$-SDH attack lowers discrete-log
+recovery of the published $2^{28}-2$ Filecoin BLS12-381 setup trapdoor $\tau$
+directly to $113.44$ bits. Following the December 2026 ONCD/NSA/CISA and
+Anthropic/OpenAI disclosures of withheld AI-discovered classical mathematical
+weaknesses in deployed pre-quantum cryptography (reported to target
+elliptic-curve primitives), the Ethereum Foundation formally advised on December
+6, 2026 that BN254 "should now be treated as insecure, including against
+classical, non-quantum attackers." Given recent developments, we do not feel
+comfortable recommending pairing endpoints for production use, gating them under
+`ix legacy` and keeping transparent `CertiFRI` STARKs as our sole production
+proof format.
+
+Finally, for *closed mathematical theorems* (and pinned archival releases), we
+believe that §9.1's compact Merkle inclusion proofs into a transparent STARK
+root are nearly morally equivalent to small per-claim pairing SNARK artifacts
+pinned to a large trusted-setup reference string, under strictly stronger
+post-quantum assumptions:
+
+| Certificate Regime | Per-Claim Size | Setup & Key Provenance | Security (Post-Quantum / Classical) | Inputs, Verification & Coordination |
+| :--- | :--- | :--- | :--- | :--- |
+| Pairing SNARK (Groth16 / BLS12-381 PLONK) | $128\text{--}256\text{ B}$ (G16) / ${\sim}400\text{--}800\text{ B}$ | Multi-MB to multi-GB SRS ceremony; 1-of-$N$ toxic waste | $0\text{ b}$ PQ / $95.4\text{--}113.44\text{ b}$ classical | Dynamic inputs; ms pairings; global SRS trust (`ix legacy`) |
+| Standalone Ix zkSTARK (`CertiFRI` `v6` / `v6-zk`) | $404\text{--}474\text{ KiB}$ ($<100\text{ KiB}$ 1.0) | Deterministic from source (0 ceremony, 0 toxic waste) | $61.5\text{ b}$ QROM / $123.7\text{--}124\text{ b}$ ROM | Dynamic inputs; $3.4\text{--}3.7\text{ ms}$ Rust; zero shared state |
+| Coordinated STARK root + Merkle path (`Ix.Margin`) | **$257\text{ B}$** ($256$ thms) / **$2{,}056\text{ B}$** ($2^{64}$ thms) | Deterministic STARK VK + public 32-B root $R$ | Post-quantum BLAKE3 + outer STARK QROM | **Static batch**; $\mu$s ($8\text{--}64$ B3 hashes); shared root $R$ & DA |
+
+The two mechanisms are *not* equivalent for general stateful or interactive
+computation: once a pairing SNARK's trusted-setup ceremony finishes, any prover
+can generate succinct proofs for *new, dynamically chosen inputs* against the
+fixed SRS, whereas a STARK-certified Merkle root $R$ is *static* once published,
+committing only to the fixed finite batch of claims aggregated in that epoch
+(proving a computation on fresh inputs requires a new standalone
+$404\text{--}474$ KiB zkSTARK today, or $<100$ KiB under Ix 1.0's `Akita`
+lattice compression; §4.3). Mathematical theorems, however, have no dynamic
+runtime inputs: once proved inside an epoch catalog, a theorem's statement and
+truth value are fixed permanently. Where a pairing verifier agrees out of band
+on a ceremony-derived verifying key, an archival theorem verifier agrees out of
+band on a single **32-byte BLAKE3 Merkle root $R$** per library epoch, whose
+validity anyone can audit once from first principles against a transparent
+post-quantum STARK.
+
+Across Ix 0.5, content-addressed `IxON` representations, the set-theoretically
+grounded `IxCK` kernel, dual-target `IxCC` compilation to zero-`libc` x86-64
+executables and `Aiur` circuits, and `CertiFRI`'s mechanized post-quantum STARK
+verifier turn that asymmetry between proving and verifying into working
+infrastructure. Whole mathematical libraries and software specifications
+compress on a single GPU into sub-500 KiB arguments verifiable in milliseconds,
+and from there into kilobyte- or byte-scale Merkle inclusion paths. Fermat was
+almost certainly mistaken that he possessed a seventeenth-century proof of his
+theorem. On the narrower question of layout, however, he underestimated his
+margin by at least five bytes.
+ 
+
+## Appendix A: IxON Wire Format and Benchmarks
+
+### A.1 Scope, Versioning, and Wire Notation
+
+This appendix gives the normative wire specification for `ixon-v5`
+(`Ixon.wireFormatId = "ixon-v5"`), implemented by the certified Lean 4 codec in
+`IxCK/Ixon/Codec.lean` and mirrored in `Ix/Ixon.lean`, `Ix/Claim.lean`,
+`Ix/Margin.lean`, and the Rust codec (`crates/ixon/src/serialize.rs`,
+`proof.rs`, `metadata.rs`). Claims, proof envelopes, and `.ixc` v3 catalog
+manifests open after their `TagN(4)` tag with the two-byte scope header
+`04 <validator>` (`OBJECT_FORMAT = 0x04` followed by a validator byte), whereas
+`E8 03` role-table preimages begin with `E8 03 <specVersion:u8> <count:u8>`
+(with no validator byte; the default 108-role table occupies `5,069 B`).
+Environment bundles (`.ixe`) begin with `0xE4` (unbound) or `0xE5` (role-bound)
+and contain six mandatory numbered binary segments plus an optional unhashed
+Segment 7 circuit-metadata trailer (`E8 10`). Individual constants carry no
+version byte inside their hashed payload, so content-addressed mathematical
+identities remain invariant across wrapper, claim, and catalog revisions.
+
+Throughout this appendix, $H$ denotes the 32-byte BLAKE3-256 digest, $A$ a
+32-byte content address, $T_f(t, n)$ a `TagN(f)` header ($f \in \{0, 2, 4\}$)
+with any little-endian continuation bytes, $N(n) = T_0(0, n)$ a `TagN(0)`
+unsigned 64-bit integer, $\Vert$ byte concatenation, `u8` a single byte,
+`Vec(X)` a `TagN(0)` count $N(k)$ followed by $k$ serialized `X` values, `Bytes`
+a `TagN(0)` byte count followed by raw bytes, and `Option(X)` either `00`
+(absent) or `01` followed by `X` (present). All indices are zero-based; spaces
+in hexadecimal byte sequences are visual separators omitted on the wire.
+
+### A.2 Complete `TagN` Six-Rung Boundaries and Test Vectors
+
+As introduced for `TagN(4)` in §1.2, every tag, scalar, count, and table index
+in `IxON` uses one of three specializations $f \in \{0, 2, 4\}$ of the
+six-rung length-prefix family `TagN(f)` (`IxCK/Ixon/Codec.lean`, proved
+bijective over $[0, 2^f - 1] \times [0, 2^{64} - 1]$ in
+`IxCK/Ixon/Verify/TagN.lean`). Writing $r = 8 - f$ for the remaining payload
+bits of the leading byte $[t : f][L : 1][M : 1][v : r - 2]$ (MSB first):
+
+- **Rung 1 ($L = 0$, 1 byte):** the low $r - 1$ bits directly encode
+  $n \in [0, R_1(f))$ with $R_1(f) = 2^{r - 1}$.
+- **Rung 2 ($L = 1, M = 0$, 2 bytes):** the low $r - 2$ bits (high part)
+  concatenated with one trailing byte (low part) encode $n - R_1(f)$ for
+  $n \in [R_1(f), R_2(f))$, where $R_2(f) = R_1(f) + 2^{r + 6}$.
+- **Rungs 3–6 ($L = 1, M = 1$, 3, 4, 5, or 9 bytes):** the low $r - 2$ bits form
+  a width selector $c \in \{0, 1, 2, 3\}$ choosing $2, 3, 4,$ or $8$
+  little-endian continuation bytes that encode $n - R_2(f)$, $n - R_3(f)$,
+  $n - R_4(f)$, or $n - R_5(f)$ across consecutive disjoint intervals
+  $[R_2, R_3)$, $[R_3, R_4)$, $[R_4, R_5)$, and $[R_5, 2^{64})$, where
+  $R_3 = R_2 + 2^{16}$, $R_4 = R_3 + 2^{24}$, and $R_5 = R_4 + 2^{32}$. Decoders
+  reject selectors $c \ge 4$ (when $r - 2 > 2$) as well as 9-byte payloads whose
+  offset sum reaches $2^{64}$.
+
+| Code | Header layout | Rung 1 ($[0, R_1)$, 1 B) | $R_2$ (2 B end) | $R_3$ (3 B end) | $R_4$ (4 B end) | $R_5$ (5 B end) | Rung 6 (9 B) |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `TagN(4)` ($T_4$) | $[t:4][L:1][M:1][v:2]$ | $0\text{--}7$ ($R_1 = 8$) | $1{,}032$ | $66{,}568$ | $16{,}843{,}784$ | $4{,}311{,}811{,}080$ | $[R_5, 2^{64})$ |
+| `TagN(2)` ($T_2$) | $[t:2][L:1][M:1][v:4]$ | $0\text{--}31$ ($R_1 = 32$) | $4{,}128$ | $69{,}664$ | $16{,}846{,}880$ | $4{,}311{,}814{,}176$ | $[R_5, 2^{64})$ |
+| `TagN(0)` ($N$) | $[L:1][M:1][v:6]$ | $0\text{--}127$ ($R_1 = 128$) | $16{,}512$ | $82{,}048$ | $16{,}859{,}264$ | $4{,}311{,}826{,}560$ | $[R_5, 2^{64})$ |
+
+Representative test vectors verified against `putTagN`:
+$T_4(1, 5) = \mathtt{15}$,
+$T_4(1, 8) = \mathtt{18\;00}$,
+$T_4(1, 256) = \mathtt{18\;F8}$ ($256 - 8 = 248$),
+$T_4(1, 1032) = \mathtt{1C\;00\;00}$ ($c = 0$, $1032 - 1032 = 0$),
+$T_4(\mathtt{E}, 24) = \mathtt{E8\;10}$ (Segment 7 `CircuitMeta` framing tag),
+$T_2(3, 5) = \mathtt{C5}$,
+$T_2(3, 100) = \mathtt{E0\;44}$ ($100 - 32 = 68$), and
+$N(1000) = \mathtt{83\;68}$ ($1000 - 128 = 3 \times 256 + 104$).
+
+### A.3 Universe and Expression Wire Grammars
+
+Universe levels ($\operatorname{Sort}(0) = \operatorname{Prop}$,
+$\texttt{Type} = \operatorname{Sort}(\operatorname{succ}(0))$) use `TagN(2)`:
+$T_2(0, 0)$ encodes level $0$; $T_2(0, n)$ for $n > 0$ applies $n$ collapsed
+successors to one following base universe (so $\operatorname{succ}^3(0)$ is the
+two-byte sequence $\mathtt{03\;00}$); $T_2(1, 0)$ and $T_2(2, 0)$ encode
+$\max(u, v)$ and $\operatorname{imax}(u, v)$ followed by two child universes;
+and $T_2(3, i)$ references positional universe parameter $i$. Entries in a
+constant's primary universe table $U$ are algebraically normalized by
+`canonUniv` and sorted by serialized byte key, while any unnormalized surface
+spellings live outside the hashed constant in `metaUnivs`/`univPatches`.
+
+Expressions $E$ use `TagN(4)` flags `0` through `B` over the enclosing
+constant's tables $(S, R, U, B)$:
+
+| Tag | Scalar $n$ / Constructor | Following wire fields and interpretation |
+| :--- | :--- | :--- |
+| `0` | Univ. index / `Sort` | None; universe $U[n]$. |
+| `1` | Var. index / `Var` | None; de Bruijn index ($0 =$ innermost binder). |
+| `2` | Univ. arity / `Ref` | $N(i)$ followed by $n$ universe indices $N(u_k)$; external reference $R[i]$ instantiated at $U[u_k]$ (e.g., $\operatorname{Ref}(0, [0, 1]) = \mathtt{22\;00\;00\;01}$). |
+| `3` | Univ. arity / `Rec` | $N(i)$ followed by $n$ universe indices; mutual-block sibling $i$. |
+| `4` | Field index / `Prj` | $N(i)$ followed by struct expression $E$; projects field $n$ of structure $R[i]$. |
+| `5`, `6` | Blob index / `Str`, `Nat` | None; $R[n]$ addresses a raw UTF-8 string (`5`) or minimal little-endian `Nat` (`6`) blob in Segment 1. |
+| `7` | Run length / `App` | Function $E$ followed by $n \ge 1$ arguments $E$ in application order ($((f\,a)\,b)\,c = \mathtt{73}\;f\;a\;b\;c$). |
+| `8` | Binder count / `Lam` | $n \ge 1$ domain expressions $E$ (outermost first) followed by body $E$; no inline contract bytes. |
+| `9` | Binder count / `All` | $n \ge 1$ domain expressions $E$ (outermost first) followed by codomain $E$; binder modes live in $B$. |
+| `A` | Packed flags / `Let` | Type $E$, value $E$, body $E$; scalar packs $\mathrm{nonDep} \mathbin{|} (\texttt{LetMode.toCode} \ll 1) < 16$ across all 8 legal `LetMode` codes (`0..6` for `BinderMode`: `many`, `borrowed`, `unique`, `uniqueBorrowed`, `once`, `onceBorrowed`, `erased`; `7` for `borrow`). |
+| `B` | Share index / `Share` | None; expands to shared subterm $S[n]$ transparently with respect to de Bruijn shifting. |
+
+Decoders reject empty telescopes ($n = 0$ on `App`, `Lam`, or `All`) as well as
+non-maximal telescopes whose head (`App`) or body (`Lam`, `All`) repeats the
+outer constructor, preserving a unique canonical AST for every valid byte slice.
+
+### A.4 Five-Tuple Constants, Mutual Blocks, Binder Tables, and Three-Phase Sharing
+
+An `ixon-v5` constant is a five-tuple $C = (I, S, R, U, B)$ serialized as
 $$\operatorname{encode}(I) \Vert \operatorname{Vec}(E) \Vert \operatorname{Vec}(A) \Vert \operatorname{Vec}(\mathrm{Univ}) \Vert \operatorname{Vec}(\mathrm{BinderBlock})$$
-with content address $a = H(\operatorname{encode}(C))$. Ordinary declarations start with $T_4(\mathtt{0xD}, v)$; mutual blocks start with $T_4(\mathtt{0xC}, m)$ followed by $m$ `MutConst` records (`00` Definition, `01` Inductive, `02` Recursor) sharing $(S, R, U, B)$.
+and addressed by $a = H(\operatorname{encode}(C))$, with every record's
+universe-parameter count bounded strictly below `Ixon.maxLevelCount` ($2^{32}$).
+Singleton declarations open with $T_4(\mathtt{D}, v)$, whereas mutual blocks
+open with $T_4(\mathtt{C}, m)$ followed by $m$ tagged member payloads (`00`
+definition, `01` inductive, `02` recursor) sharing the block's $(S, R, U, B)$
+tables:
 
-| Header | Variant | Wire Payload (counts/indices in `TagN(0)`; Booleans `00`/`01`) |
-|---|---|---|
-| `D0` | `Definition` | Flags byte: low nibble $(\mathrm{kind}\ll 2)\mathbin{|}\mathrm{safety}$ ($\mathrm{kind}\in\{0\text{ defn},1\text{ opaq},2\text{ thm}\}$, $\mathrm{safety}\in\{0\text{ unsafe},1\text{ safe},2\text{ part}\}$), high nibble `DefAsserts` (`alloc ∈ {0 unrestricted, 1 noRc, 2 noAlloc} | (boundedStack << 2)`, `< 8`, must be `0` on theorems); `lvls:N`; `typ:E`; `value:E`. |
-| `D1` | `Recursor` | Flags byte (bit 0 = `k`, bit 1 = `isUnsafe`, `≤ 3`); `lvls`, `params`, `indices`, `motives`, `minors` (`N`); `typ:E`; `Vec(fields:N rhs:E)`. |
-| `D2` | `Axiom` | `isUnsafe:u8`; `lvls:N`; `typ:E`. |
-| `D3` | `Quotient` | `kind:u8` (`0=type`, `1=ctor`, `2=lift`, `3=ind`); `lvls:N`; `typ:E`. |
-| `D4` | `ConstructorProj` | `idx:N`; `cidx:N`; `block:A` (empty $S, R, U, B = \mathtt{00\;00\;00\;00}$). |
-| `D5`–`D7` | `Rec`/`Ind`/`Def` Proj | `idx:N`; `block:A` (`D5` recursor, `D6` inductive, `D7` definition; empty $S, R, U, B$). |
+| Byte | Variant | Payload after tag, in wire order (counts in `TagN(0)`; Booleans `00`/`01`) |
+| :--- | :--- | :--- |
+| `D0` | Definition | Packed byte $((\mathrm{kind} \ll 2) \mathbin{|} \mathrm{safety}) \mathbin{|} (\mathrm{asserts} \ll 4)$ ($\mathrm{kind} \in \{\text{defn } 0, \text{opaque } 1, \text{thm } 2\}$, $\mathrm{safety} \in \{\text{unsafe } 0, \text{safe } 1, \text{partial } 2\}$, high-nibble `DefAsserts` over 6 codes combining $\mathrm{alloc} \in \{\text{unrestricted } 0, \text{noRc } 1, \text{noAlloc } 2\}$ with bit 2 `boundedStack`, zero on theorems); univ count; type $E$; value $E$. |
+| `D1` | Recursor | Flags (bit $0 =$ K-like, bit $1 =$ unsafe); univ, param, index, motive, and minor counts; type $E$; `Vec(Rule)`. |
+| `D2` | Axiom | Unsafe Boolean; univ count; type $E$. |
+| `D3` | Quotient | Quotient kind ($0..3$: `Quot`, `Quot.mk`, `Quot.lift`, `Quot.ind`); univ count; type $E$. |
+| `D4` | Ctor projection | Mutual-member index; constructor index; mutual-block address $A$ (empty $S, R, U, B$). |
+| `D5`–`D7` | Rec / Ind / Def proj. | Mutual-member index; mutual-block address $A$ (`D5` recursor, `D6` inductive, `D7` definition; empty $S, R, U, B$). |
 
-Inside mutual blocks, `Inductive = isUnsafe:u8 lvls:N params:N indices:N typ:E ctors:Vec(Constructor)` and `Constructor = flags:u8(bit0=isUnsafe, bit1=listedFieldModes) lvls:N cidx:N params:N fields:N [fieldModes:u8^fields if bit1] typ:E`, where `FieldMode` is `0=inherited` or `1=shared` (when listed, at least one field must be `shared`).
-
-- **Binder-Data Section (`BinderBlock` & `PropWhen`):** Records for every `Lam` and `All` binder both its `AllMode` and its `IxCK` `PropWhen` predicate (whether the binder's codomain sort evaluates to `Prop` = level 0):
-  ```text
-  binders := nblocks:N block[nblocks]          -- strictly sorted by (shared, index, variant)
-  block   := shared:u8(0=root|1=share) index:N variant:N nnodes:N node[nnodes]
-  node    := (tag | mode<<3):u8                -- tag 0=never, 1=zero (always Prop), 4=undecided
-           | (2   | mode<<3):u8 k:N p[k]:N     -- tag 2=ifAllZero(params) (nonempty, strictly ascending, < lvls)
-           | 0x03 variant:N                    -- tag 3=share (references sharing-entry variant; no mode bits)
-  ```
-  Nodes follow pre-order traversal over every `Lam`, `All`, and binder-bearing `Share` site. `Ixon.Constant.bindersCanonical` requires `lvls < 2^32`, sorted blocks, and valid ascending universe-parameter lists in `ifAllZero`. Because `binders` enters the constant's serialized bytes, content addresses cryptographically commit to both `PropWhen` zero-ness and resource modes.
-- **Sharing & Blobs:** Sharing entries $S[i]$ may reference only $S[j]$ with $j < i$, produced by the certified 3-phase `canonicalSharingTiered` optimizer (`IxSharingVerify`). Literal blobs store raw UTF-8 strings or minimal little-endian `Nat` bytes (`0 = 00`, `256 = 00 01`) addressed at $H(\text{bytes})$.
-
-### A.5 Merkle Roots, Assumption Trees, Claims, Commitments, and Selective Revelation
-
-- **Canonical Merkle Trees:** Leaf hash $L(a) = H(\mathtt{00} \Vert a)$, internal join $J(l, r) = H(\mathtt{01} \Vert l \Vert r)$, 32-byte zero sentinel $Z = \mathtt{00}^{32}$ for empty sets and odd-level padding. Leaves are sorted ascending by 32-byte digest and deduplicated; a singleton $\{a\}$ has root $L(a)$. An `AssumptionTree` (`0xE2`) serializes a prefix-coded tree (`00 A` leaf, `01` padding $Z$, `02 Tree Tree` internal node).
-- **Claims (`0xE`) and Proof Envelopes (`0xF`):** Each claim $q$ has digest $d = H(\operatorname{encode}(q))$, begins with `TagN(4)` flag `0xE`, followed by checked scope bytes (`[format][validator]`, where `validator ∈ {0 structural-v1, 3 erased-lean-v2, 4 erased-lean-v2-assumed, 5 erased-lean-v2-class, 7 compile-v2}`; retired validators `1`, `2`, `6` and reserved `8`, `9` are refused). Typing claims carry `ClaimContext` $\kappa = \text{spec}{:}A \Vert \text{binding}{:}A \Vert \text{axioms}{:}\operatorname{Option}(A)$ ($c \in \{65, 97\}$ B) and optional assumption root ($o \in \{1, 33\}$ B). Proof envelopes replace the `0xE` tag with the matching `0xF` tag and append `proof:Bytes`.
-
-| Claim Tag | Proof Tag | Validator(s) | Variant | Payload After Scope (Wire Order) |
-|---|---|---|---|---|
-| `E3` | `F0` | `03` | `Eval` | $\kappa$, `input:A`, `output:A`, `Option(A)` assumptions |
-| `E4` | `F1` | `03` / `04` | `Check` | $\kappa$, `const:A`, `Option(A)` assumptions (101 B unconditional / 133 B conditional at 1-byte format) |
-| `E5` | `F2` | `03`–`05` | `CheckEnv` | $\kappa$, `root:A`, `Option(A)` assumptions (101 B unconditional / 133 B conditional) |
-| `E6` | `F3` | `00` | `Reveal` | `comm:A`, `RevealConstantInfo`, `Option(A)` binders hash |
-| `E7` | `F4` | `00` | `Contains` | `tree:A`, `const:A` (67 B) |
-| `E8 00` | `F5` | `03` | `Catalog` | `members:A` (canonical Merkle root over unconditional `CheckEnv` claim digests) |
-| `E8 01` | `F6` | `02` | *(retired)* | Retired resource claim — unconditionally rejected by all 0.5 readers |
-| `E8 02` | `F7` | `03` | `Binding` | `spec:A`, `binding:A` (role table `E8 03` meets `spec`) |
-| `E8 05` | `F8 00` | `07` | `Compile` | `env:A`, `Option(A)` roleTable, `target:A`, `policy:u8`, `abiArity:N`, `elfHash:A` |
-| `E8 0B` | *(dynlink)* | `03` | `ElabClaim` | `kind:u8`, `flags:u8`, `sourceAddr:A`, `outputAddr:A`, optional `imports`/`syntax`/`exports` ($A$) (70–134 B) |
-
-- **Blinded Commitments & Selective Revelation:** A commitment over 32-byte secret $s$ and constant address $a$ has digest $c = H(\mathtt{E1} \Vert s \Vert a)$ and 65-byte opening $\mathtt{E1} \Vert s \Vert a$. `RevealConstantInfo` starts with a 1-byte variant (`0..8`) and a `TagN(0)` field-presence bitmask (with strict high-bit rejection via `requireMask`), emitting present fields in ascending bit order (variant 0 `Definition` masks 6 fields: `kind`, `safety`, `lvls`, `typ`, `value`, `asserts`; variant 1 `Recursor` masks 9 fields; `Constructor` inside `Inductive` masks 7 fields including `fieldModes`).
-
-### A.6 Compact 257-Byte Merkle Margin Wire Format (`Ix.Margin`)
-
-To fit transparent post-quantum evidence of an individual theorem inside Fermat's **262-byte** 1670 Diophantus margin note (*"...in duas eiusdem..."*), `Ix/Margin.lean` defines two canonical compact Merkle inclusion formats over a curated sorted, deduplicated export table (`MarginTable`) bound to a single aggregated zkSTARK `CheckEnv` root:
-
-1. **Path-Only Mode (`MarginProof`, up to 256 theorems, depth $0 \le d \le 8$):**
-   ```text
-   [index : u8] [sib_0 : 32 B] [sib_1 : 32 B] ... [sib_{d-1} : 32 B]
-   ```
-   - Exact wire length: $1 + 32d$ bytes (1 B for $d=0$; 225 B for $d=7$; **257 B** for $d=8 \implies 256$ theorems, $257 \le 262$ bytes).
-   - Bit $i$ of `index` (`(index >>> i) &&& 1 == 1`) specifies `isLeft` at tree level $i$, matching `Ix.Merkle.merkleProofCanonical`.
-   - **Fail-closed canonicality:** `MarginProof.de` rejects empty buffers, lengths where `(len - 1) % 32 != 0`, depths $d > 8$, and any nonzero high index bit (`index >= 2^d`). Verification requires the reader to know the target constant address $a$ (recomputed from the theorem record or statement) and the committed table root $r$, executing at most 8 BLAKE3-256 compressions (`ix margin verify`).
-
-2. **Embedded-Leaf Mode (`MarginEmbeddedProof`, up to 128 theorems, depth $0 \le d \le 7$):**
-   ```text
-   [index : u8] [leaf : 32 B] [sib_0 : 32 B] ... [sib_{d-1} : 32 B]
-   ```
-   - Exact wire length: $33 + 32d$ bytes (**257 B** at $d=7 \implies 128$ theorems, $257 \le 262$ bytes).
-   - Used when the reader holds a blinded commitment or wishes the margin note itself to carry the 32-byte leaf digest without transmitting the full constant record. `MarginEmbeddedProof.de` fails closed on `< 33` bytes, misaligned body length, $d > 7$, or `index >= 2^d`.
-
-3. **Curated Export Table (`MarginTable` JSON):** Stores `version = 1`, `root` (64-hex), `count` ($1..256$), `depth`, `proofBytes`, optional aggregate `proof` digest, and strictly address-sorted `entries: [{index, address, name?}]`; `MarginTable.fromJson` recomputes `merkleRootCanonical` and fails closed on any sorting, duplicate, count, depth, or root mismatch.
-
-### A.7 `.ixe` Environments, Optional Unhashed §7 Circuit Metadata, Metadata Arenas, and `.ixc` Catalogs
-
-An `.ixe` file lays out hot anonymous kernel data first, optional nominal metadata second, and an optional unhashed circuit-scheduling trailer last:
+Nested mutual components omit derived properties (recursiveness, reflexivity,
+and nested inductive depth are recomputed by `IxCK`) and pair with the constant's
+strictly sorted binder-mode table $B$ (`IxCK/Ixon/Codec.lean`, `Types/Modes.lean`):
 
 ```text
-Header (unbound)      = E4 root:A main:Option(A) assumptions:Vec(A)
-Header (role-bound)   = E5 root:A main:Option(A) assumptions:Vec(A)
-                        binding-addr:A binding:Bytes        -- canonical E8 03 role table
-1. Blobs              = Vec(A Bytes)                        -- strictly ascending by A
-2. Constants          = Vec(A Bytes)                        -- strictly ascending by A; root = Merkle(§2 keys)
-3. Anon hints         = Vec(delta:N hint:N)                 -- delta-coded §2 ranks + fused unfold hints
-4. Names              = Vec(A NameComponent)                -- 00 anon root; 01 parent utf8; 02 parent nat
-5. Named              = Vec(name:N const:N hint:N Bytes)    -- sorted by name hash; ConstantMeta + original?
-6. Commitments        = Vec(commit:A secret:A payload:A)
-7. CircuitMeta (opt.) = E8 10 version:u8(1) ...             -- TagN(4, 0xE, 24); UNHASHED trailer
+Inductive   = flags:u8(bit0=unsafe) lvls:N params:N indices:N typ:E ctors:Vec(Constructor)
+Constructor = flags:u8(bit0=unsafe,bit1=fieldModes) lvls:N cidx:N params:N fields:N
+              [if bit1: FieldMode[fields]] typ:E   |   Rule = fields:N rhs:E
+
+BinderBlock = shared:u8(0=root,1=sharing) index:N variant:N Vec(BinderNode)
+BinderNode  = (tag | (mode << 3)):u8                      [tag in {0:never, 1:zero, 4:undecided}]
+            | (2   | (mode << 3)):u8  Vec(N)              [tag = 2: ifAllZero ascending params]
+            | 0x03  variant:N                             [tag = 3: share variant; mode bits = 0]
 ```
 
-- **Optional Unhashed §7 Circuit Metadata (`Ix/Ixon/CircuitMeta.lean`):** Tagged `TagN(4, 0xE, 24)` (`0xE8 0x10`, schema version `1`), omitted completely when absent so legacy `.ixe` files remain byte-for-byte identical. Carries `CircuitRangeCheckMode`, auto-inline thresholds, address-keyed `CircuitFnSchedule` bitmasks (11-bit mask covering `inline`, `group`, `unroll`, `lanes`, `isStatic`, `repr`, `intrinsic`, `splitFastpath`, `fuelParam`, `noFuel`), `CircuitBudget` fail-closed ceilings, `CircuitAiurConfig` (`maxDegree = 3`), and address-keyed Tier-2 `CircuitGuessMeta` (`subject`, `checker`, `theoremAddr`, `compAddr?`, optional diagnostic `name`). Because §7 sits outside §2 and never enters any constant's bytes or the environment Merkle root, adding or changing circuit schedules produces **zero** content-address churn.
-- **Reconstruction Metadata Arenas (`ConstantMeta`):** Post-order expression metadata arenas (`kind ∈ {0..9}` packed as `(kind << 3) | implicitChildMask`) encode unshared `App` nodes with two implicit predecessors in a single byte (`0x0B`), paired with `meta-sharing`, `meta-refs`, `meta-univs`, and universe `patches`.
-- **Catalog Manifests (`.ixc`, `Ix/Catalog.lean`):** Magic `49 58 43 00 00 00 00 00`, `version:u32(3)`, `flags:u32` (bit 0 = chunked vs. fat pieces), scope bytes (`OBJECT_FORMAT` + `validator`, upgrading to `major:u8(0) minor:u8(5) validator:u8(3)` at `v0.5.0` freeze), `membersRoot:A`, `contentRoot:A`, `Vec32(Member)` (pinning per-member `envRoot`, `binding`, `constCount`, `label`, `toolchain`, `sourcePin`, topo-ordered `deps`, optional `preimage`), and storage table.
+In `Constructor`, `flags > 3` is rejected; when bit 1 is set, `fields` bytes of
+`FieldMode` (`00` `inherited`, `01` `shared`, requiring at least one `shared`
+entry for canonicality) precede `typ:E`. In `BinderNode`, bits `0..2` pack the
+3-bit universe-polymorphic `PropWhen` predicate (§1.2) and bits `3..7` pack the
+5-bit `AllMode` contract
+$\texttt{AllMode.toCode}(m) = m.\mathrm{input} \mathbin{|} (m.\mathrm{result} \ll 3)$
+over $\mathrm{input} \in \{0..6\}$ (§A.3) and $\mathrm{result} \in \{0..3\}$
+(`0 = shared`, `1 = borrowed`, `2 = unique`, `3 = uniqueBorrowed`), spanning
+the 28 legal codes $\{0, \dots, 31\} \setminus \{7, 15, 23, 31\}$ (`0x00` for
+unannotated Lean 4 binders). `IxCK/Ixon/WireCheck.lean` enforces local ordering
+and canonical parameter bounds (`bindersCanonical`) together with one-to-one
+structural correspondence across all root and shared expressions
+(`bindersComplete`).
 
-### A.8 Worked Hex Example: `propId`
+The constant-local sharing DAG $S$ (in which $S[i]$ may reference only $S[j]$
+with $j < i$) is constructed by `canonicalSharingTiered`: Phase 1 selects
+repeated subtrees under uniform index-width assumptions (`sharing-k16-greedy-v1`:
+exact subset search on connected components of size $\le 16$ and deterministic
+greedy chaining above $16$, certified in `IxSharingVerify/CanonicalProduction.lean`
+and `Family*.lean`, alongside the exact branch-and-bound reference proof in
+`UniformOptimality.lean`); Phase 2 assigns the eight single-byte Rung 1 slots
+`S[0..7]` (`0xB0..0xB7`) in topological Kahn order (`TieredGuard.lean`); and
+Phase 3 performs dynamic-programming rematerialization of entries whose multi-byte
+`TagN(4)` index fails to pay for itself (`TieredPhase3.lean`). Literal blobs in
+Segment 1 store raw UTF-8 string bytes or minimal little-endian `Nat` bytes
+($0 = \mathtt{00}$, $256 = \mathtt{00\;01}$) at address $H(\mathrm{bytes})$.
 
-Consider `theorem propId (P : Prop) (h : P) : P := h` (`Ix/Ixon/ElabClaim.lean` `propIdSource`). With empty sharing and reference tables, universe table $U = [\text{Zero}]$, and complete v5 `BinderBlock`s (two `BinderNode.zero` = `0x01` nodes for both root 0 `typ` and root 1 `val`), its canonical 5-tuple serialization is exactly **28 bytes**:
+### A.5 Merkle Trees, Claim Registry, Commitments, Margin Layouts, and Containers
+
+Environment and assumption sets commit to domain-separated BLAKE3 Merkle trees
+with leaf hash $L(a) = H(\mathtt{00} \Vert a)$ and internal hash
+$J(l, r) = H(\mathtt{01} \Vert l \Vert r)$. Canonical tree construction sorts
+and deduplicates 32-byte addresses, hashes leaves via $L$, and pairs adjacent
+digests bottom-up, padding odd layers with the 32-byte all-zero sentinel $Z$
+(empty root $= Z$; singleton root $= L(a)$). Wire `AssumptionTree` witnesses open
+with `E2` followed by a prefix-coded tree (`00 A` leaf, `01` zero-padding
+sentinel $Z$, `02 Tree Tree` internal join).
+
+Top-level claims $q$ (digest $d = H(\operatorname{encode}(q))$) and proof
+envelopes carry the two-byte scope `04 <validator>` after their `TagN(4)` tag.
+Active top-level validator bytes are `00` (`structural-v1`), `03`
+(`erased-lean-v2`), `04` (`erased-lean-v2-assumed`), `05`
+(`erased-lean-v2-class`), and `07` (`compile-v2`); retired codes (`01`, `02`,
+`06`) and reserved codes (`08`, `09`) are rejected (`Ix/Claim.lean`). Recursive
+intermediate states inside `ix_aggr` (`Ix/DynamicLink/Codec.lean`,
+`Ix/Aggr/Verification.lean`) use disjoint internal validator bytes rejected by
+top-level decoders: `10`/`11` for evaluation-assumed states, `12`/`13` for
+dynamically linked external circuits, `14`/`15` for Shape-18 Mode-2 (`@Eq`)
+unlinked discharged outputs, and `16`/`17` for partially discharged Mode-2
+states, paired with companion wire records `E8 0D` (`DynamicLinkStatement`,
+$51+$ B; 315 B for an 8-word-in/8-word-out bridged instance), `E8 0E`
+(`EvalAssumption`), `E8 0F` (`LinkedCircuitEntry`, 210 B), and `F8 01`
+(`DynamicLinkProof`). Writing $c \in \{65, 97\}$ for the byte length of
+`ClaimContext` $\kappa = \mathrm{spec}{:}A \Vert \mathrm{binding}{:}A \Vert \mathrm{axioms}{:}\operatorname{Option}(A)$
+and $o \in \{1, 33\}$ for an optional trailing `Option(A)`:
+
+| Claim tag | Proof tag | Validator | Variant | Payload after `04 <val>` scope, in wire order | Claim size (B) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `E3` | `F0` | `03` | `Eval` | $\kappa$, input $A$, output $A$, `Option(A)` assumptions | $67 + c + o$ |
+| `E4` | `F1` | `03`/`04` | `Check` | $\kappa$, constant $A$, `Option(A)` assumptions | $35 + c + o$ |
+| `E5` | `F2` | `03`–`05` | `CheckEnv` | $\kappa$, constant-set root $A$, `Option(A)` assumptions | $35 + c + o$ |
+| `E6` | `F3` | `00` | `Reveal` | Commitment $A$, selective-field record $F$, `Option(A)` `binders` | $35 + |F| + o$ |
+| `E7` | `F4` | `00` | `Contains` | Tree root $A$, constant $A$ | $67$ |
+| `E8 00` | `F5` | `03` | `Catalog` | Member-claim Merkle root $A$ | $36$ |
+| `E8 01` | `F6` | `02` | *(retired)* | Retired resource claim (rejected by v5 decoders) | -- |
+| `E8 02` | `F7` | `03` | `Binding` | Specification digest $A$, role-table binding digest $A$ | $68$ |
+| `E8 05` | `F8 00` | `07` | `Compile` | `env`:$A$, `Option(A)` `roleTable`, `target`:$A$, `policy:u8`, `abiArity`:$N$, `elfHash`:$A$ | $103+$ |
+| `E8 0B` | `F8 02` | `03` | `ElabClaim` | `kind:u8`, `flags:u8`, `sourceAddr`:$A$, `outputAddr`:$A$, opt. `imports`/`syntax`/`exports` ($A$) | $70\text{--}166$ |
+
+- **Blinded commitments and `Reveal` bitmasks:** A salted commitment over 32-byte
+  randomness $s$ and constant address $a$ has digest
+  $c = H(\mathtt{E1} \Vert s \Vert a)$ and 65-byte opening $\mathtt{E1} \Vert s \Vert a$.
+  In `Reveal` (`E6`), $F$ opens with a 1-byte constant variant (`0..8`) and a
+  `TagN(0)` presence bitmask followed by the selected fields in ascending bit
+  order, while the trailing `Option(A)` optionally commits to the binder-table
+  digest $H(\operatorname{putBinders}(B))$; revealing only that a definition is
+  `safe` with `binders = none` occupies 39 bytes
+  ($\mathtt{E6\;04\;00} \Vert c \Vert \mathtt{00\;02\;01\;00}$).
+- **Zero-framing Merkle margin paths (`Ix/Margin.lean`):** Given a batch or
+  `TruthLib` root $R_{\mathrm{batch}}$, a general depth-$d$ inclusion path with
+  a $w$-byte little-endian leaf index occupies $w + 32d$ bytes ($1{,}028\text{ B}$
+  at $d = 32, w = 4$; $2{,}056\text{ B}$ at $d = 64, w = 8$). For tables of up
+  to $2^8 = 256$ theorems ($w = 1$), `Ix.Margin` defines two 257-byte
+  specializations (§9.1): path-only `MarginProof`
+  ($\texttt{[index:u8]} \Vert \texttt{sib}_0 \Vert \cdots \Vert \texttt{sib}_{d-1}$,
+  $1 + 32d\text{ B} = 257\text{ B}$ at $d = 8$, checked by folding
+  $h_0 = L(\mathrm{leaf})$ through $J$ along the bits of `index`) and
+  inline-digest `MarginEmbeddedProof`
+  ($\texttt{[index:u8]} \Vert \texttt{[leaf:32B]} \Vert \texttt{sib}_0 \Vert \cdots \Vert \texttt{sib}_{d-1}$,
+  $33 + 32d\text{ B} = 257\text{ B}$ at $d = 7$ across $\le 128$ theorems).
+- **Environment bundles (`.ixe`) and catalogs (`.ixc`):** An `.ixe` file pairs
+  an `E4` (unbound) or `E5` (role-bound, embedding the 5,069-byte `E8 03`
+  role-table preimage and its digest) header with six `TagN(0)`-counted segments
+  and an optional unhashed Segment 7 trailer (`Ix/Ixon/CircuitMeta.lean`):
 
 ```text
-Constant (28 B):
-  D0 09 00                      -- Defn (D0), thm(2)<<2 | safe(1) | asserts(0)<<4 = 09, lvls = 00
-  92 00 10 11                   -- typ: All telescope (len=2): Sort(0), Var(0) -> Var(1)
-  82 00 10 10                   -- val: Lam telescope (len=2): Sort(0), Var(0) => Var(0)
-  00                            -- sharing: N0(0)
-  00                            -- refs:    N0(0)
-  01 00                         -- univs:   N0(1), [Zero (00)]
-  02                            -- binders: N0(2) BinderBlocks
-    00 00 00 02 01 01           --   block 0: root(0), idx=0(typ), var=0, 2 nodes [zero, zero]
-    00 01 00 02 01 01           --   block 1: root(0), idx=1(val), var=0, 2 nodes [zero, zero]
+Header (unbound) = E4 root:A main:Option(A) assumptions:Vec(A)
+Header (bound)   = E5 root:A main:Option(A) assumptions:Vec(A) binding-addr:A binding:Bytes
+1. Blobs      = Vec(A Bytes)            4. Names       = Vec(A NameComponent)
+2. Constants  = Vec(A Bytes)            5. Named       = Vec(name:N const:N hint:N Bytes)
+3. Anon hints = Vec(delta:N hint:N)     6. Commitments = Vec(commit:A secret:A payload:A)
+7. CircuitMeta (opt.) = E8 10 payloadLen:N <01 flags:u8 inlineMaxNodes:N aiurConfig budget
+                        Vec(A FnSchedule) Vec(N FnSchedule) Vec(Str Vec(Str)) Vec(CircuitGuessMeta)>
+```
 
+  Segments 1 and 2 are sorted in ascending 32-byte address order; anonymous
+  kernel checking reads only Segments 1–3, while Segments 4–5 carry lossless
+  nominal and syntax arenas (`ConstantMeta`) and Segment 7 carries `IxCCAiur`
+  inlining, grouping, lane-width, fuel, and `checked def` guess schedules
+  without perturbing Segment-2 hashes. A `.ixc` catalog (`Ix/Catalog.lean`)
+  pairs member `.ixe` files with a version-3 binary manifest (magic
+  `49 58 43 00 00 00 00 00`, scope `04 03`, canonical `members` and `content`
+  Merkle roots, and fixed-width little-endian `Member` descriptors).
+
+### A.6 Worked Hexadecimal Example: `propId`
+
+Consider `theorem propId (P : Prop) (h : P) : P := h`. Lowered through the
+certified exporter with empty sharing and reference tables ($S = [], R = []$),
+universe table $U = [0]$, type
+$T = \operatorname{All}(2, [\operatorname{Sort}(0), \operatorname{Var}(0)], \operatorname{Var}(1))$,
+proof term
+$p = \operatorname{Lam}(2, [\operatorname{Sort}(0), \operatorname{Var}(0)], \operatorname{Var}(0))$,
+and canonical binder table $B$, `propId` serializes to a **28-byte** `ixon-v5`
+constant, a **101-byte** unconditional `Check` claim (under specification digest
+$s$ and toolchain role-binding digest $\beta$), and a **167-byte** minimal
+unbound `.ixe` bundle (`483 B` when full Segment 4–5 display names and syntax
+metadata are attached):
+
+```text
+Constant (28 B): D0 09 00 | 92 00 10 11 | 82 00 10 10 | 00 | 00 | 01 00
+                 | 02 00 00 00 02 01 01 00 01 00 02 01 01
 a = H(constant) = abc414fda6c86538a26afae4d7e30343093f105d45fd6ebf09adc8ac20b8d7f3
 r = H(00 || a)  = db9f60c054ef86eb1d514eb6473957d1955cfbace59eff745f9c6fcf8359ae0c
-d = H(E4 || <scope> || s || b || 00 || a || 00)          -- unconditional Check claim (101 B @ 1B fmt)
+d = H(E4 || 04 03 || s || beta || 00 || a || 00)             [101-byte Check claim]
 Bundle (167 B):  E4 [r:32] 01 [a:32] 00 | 00 | 01 [a:32] 1C [const:28]
                  | 00 | 01 [H(00):32] 00 | 00 | 00
 ```
 
-The matching unconditional `CheckEnv` claim replaces `E4` with `E5` and `a` with `r`; the membership claim is `E7 || <scope:structural> || r || a` (67 B). Renaming `propId`, `P`, or `h` (e.g., to `propIdRenamed`, `Q`, `q`) modifies only optional §4–5 metadata, leaving `a`, `r`, and `d` bit-for-bit invariant.
-
-### A.9 Deep Comparison with Export and Content-Addressed Formats
-
-The table below contrasts **IxON (`.ixe` v5)** against Lean 4's native **`.olean`** format, **`lean4export`** (NDJSON 3.1, consumed by `nanoda_lib`, `Comparator`, and `con-leche`), and **`HashMath`** (both **Mode A** full shatter `> 33 B` and **Mode B** DAG-only shatter `> 33 B`). Other proof-assistant binary formats—such as Metamath Zero's **`.mmb`** (stack-machine proof streams over fixed nominal tables) and Dedukti's **`lean2dk`** (text encoding into $\lambda\Pi$-calculus modulo)—likewise lack cryptographic content addressing for full Lean 4 environments with universes, mutual blocks, and literal blobs.
-
-| Dimension | Lean 4 `.olean` | `lean4export` (NDJSON 3.1) | `HashMath` Mode A (Full Shatter) | `HashMath` Mode B (DAG Shatter) | **IxON (`.ixe` v5)** |
-|---|---|---|---|---|---|
-| **Wire / Hash** | Relocated C++ heap region | Newline-delimited JSON text | LEB128 + SHA-256 binary | LEB128 + SHA-256 binary | Bijective `TagN(0/2/4)` + BLAKE3-256 |
-| **Bound variables** | De Bruijn + binder `Name` | De Bruijn + binder `Name` | Nameless de Bruijn | Nameless de Bruijn | Nameless de Bruijn + maximal telescopes |
-| **Universe params** | Nominal `Name` | Nominal `Name` ID (`in`) | Nameless de Bruijn | Nameless de Bruijn | Nameless de Bruijn via sorted `univs` |
-| **Constant refs** | Nominal `Name` + 64-bit ptr | File-local integer ID (`in`) | Inline 32 B SHA-256 digest | Inline 32 B SHA-256 digest | 1–2 B `TagN(0)` index into per-const `refs` |
-| **Mutual blocks** | Nominal per-decl records | Nominal `inductive` JSON | Source-order block + `iref` | Source-order block + `iref` | Verbatim block (`0xC`) + `Rec`/projections |
-| **Subterm sharing** | Heap pointer graph | Exporter-order `ie` table | DHT shatter all nodes $>33$ B (`href`) | DHT shatter shared DAG $>33$ B (`href`) | Certified 3-phase local `Share` (down to 2 B) |
-| **$\alpha$-invariant / Merkle** | No / No | No / No | Yes (inductive fragment) | Yes (inductive fragment) | **Yes** (full $\alpha$-quotient + canonical Merkle) |
-| **Whole-Mathlib fidelity** | Yes (native) | Requires patches$^a$ | Fails unmodified$^b$ | Fails unmodified$^b$ | **Yes** (100% safe decls; 5 compiler-trust roles fenced) |
-| **Literals & modes** | Native `Expr.lit` | `natVal`/`strVal` JSON | None (unary `Nat.succ` only) | None (unary `Nat.succ` only) | Content-addressed `blobs` + `BinderBlock`/`PropWhen` |
-| **Nominal metadata** | Mingled in kernel `Expr` | Mingled in `ie` (lossy$^a$) | Permanently discarded | Permanently discarded | Decoupled in §§4–6 + unhashed §7 `CircuitMeta` |
-| **Init+Std raw (`v0.5` pin / ref)** | `[TBD: v0.5 pin]` *(per-mod)* | `[TBD: v0.5 pin]` *(ref: 622.4 MB)* | `[TBD: v0.5 pin]` *(ref: 958.7 MB anon / 615.4 body$^c$)* | `[TBD: v0.5 pin]` *(ref: 451.4 MB DAG$^c$)* | `[TBD: v0.5 pin]` *(ref: **122.7 MB** anon)* |
-| **Init+Std `zstd -3` / `-19` (ref)** | `[TBD]` *(ref: — / 139.6 MB)* | `[TBD]` *(ref: 106.9 / 69.5 MB)* | `[TBD]` *(ref: 904.3 / 832.7 MB anon$^c$)* | `[TBD]` *(ref: 212.7 / 161.1 MB DAG$^c$)* | `[TBD]` *(ref: **54.4 / 38.1 MB** anon)* |
-| **Mathlib raw (`v0.5` pin / ref)** | `[TBD: v0.5 pin]` *(per-mod)* | `[TBD: v0.5 pin]` *(ref: 6,342.7 MB)* | `[TBD: v0.5 pin]` *(ref: 9,280.1 MB anon / 5,910.1 body$^c$)* | `[TBD: v0.5 pin]` *(ref: 4,262.7 MB DAG$^c$)* | `[TBD: v0.5 pin]` *(ref: **1,195.5 MB** anon / 882.2 body)* |
-| **Mathlib `zstd -3` / `-19` (ref)** | `[TBD]` *(ref: 1,038.6 / 929.8 MB)* | `[TBD]` *(ref: 1,043.8 / 675.0 MB)* | `[TBD]` *(ref: 9,073.4 MB anon; 5,637.6/5,263.7 body$^c$)* | `[TBD]` *(ref: 2,413.8 / 1,999.1 MB DAG$^c$)* | `[TBD]` *(ref: **621.4 / 443.7 MB** anon; **194.2 MB** body)* |
-| **Verified codec / sharing / kernel** | No / No / No | Parser / No / `con-leche` | No / No / No | No / No / No | **Yes** (`TagN` / `IxSharingVerify` / `IxCK`) |
-
-*Notes:* $^a$Stock `lean4export` drops `isInternal` roots by default (omitting 13,630 `Init+Std` and 64,538 `Mathlib` constants in the reference measurement) and keys its `ie` table on `Expr.eqv`, overwriting binder names and implicitness across $\alpha$-equivalent subterms; NDJSON parsing alone took $1.85 \times 10^{12}$ instructions ($18.1\%$ of `con-leche`'s runtime). $^b$Unmodified `HashMath` covers only $64.9\%$ of `Init+Std` and $67.8\%$ of `Mathlib` (omitting literals, opacity/reducibility hints, mutual defs, quotients, and recursors), and a bug in HashMath's `Subterm.lean` explodes unshattered trees to $4.09\,\text{TB}$ (`Init+Std`) / $46.58\,\text{PB}$ (`Mathlib`). $^c$Patched `HashMath` reference measurements: Mode A shatters every subterm $> 33$ B ($10.26\text{M}$ / $101.11\text{M}$ entries on `Init+Std` / `Mathlib`); Mode B shatters only shared DAG subterms $> 33$ B ($1.11\text{M}$ / $11.03\text{M}$ entries).
-
-#### Three Key Design Tradeoffs
-
-1. **Certified 3-Phase Sharing vs. Heuristic Sharing (`IxSharingVerify`):** Inline 32-byte digests (as in `HashMath`) prevent sharing any subterm $\le 33$ B and inject high-entropy hashes across every expression spine, defeating downstream LZ/zstd compression ($9{,}073.4\,\text{MB}$ vs. $443.7\,\text{MB}$ on Mathlib). IxON isolates 32-byte digests into per-constant `refs` tables and runs the machine-checked 3-phase `canonicalSharingTiered` pass (`optimizeUniform_minimum` + `allocate_optimal` in `IxSharingVerify`, 276 audited roots): Phase 1 computes an exact byte-minimum DAG partition over the fixed uniform-cost family; Phase 2 orders entries topologically to assign high-frequency subterms to 1-byte `TagN(4)` `Share` indices (`0..7`) before 2-byte rungs (`8..1,031`); Phase 3 verifies layout length, re-expansion equivalence, and wire bounds fail-closed, compressing Mathlib's unshared $2.14 \times 10^{14}$ B down to $882.2\,\text{MB}$ raw constant bodies ($194.2\,\text{MB}$ `zstd -19`).
-2. **$\alpha$-Alias Collapse & Decoupled Metadata:** Stripping nominal names and binder styles into §§4–5 lets syntactically identical declarations across libraries collapse to one canonical Section-2 address (`783,115` Mathlib decls $\to$ `672,938` unique constants in the reference run), while preserving full lossless round-trip decompilation via post-order binder arenas and minimum-merged Section-3 unfold hints.
-3. **BLAKE3-256 vs. Arithmetic Sponges (Poseidon2 / Hash-Consing):** Arithmetization-oriented sponges (Poseidon2 over Goldilocks) are attractive for pure in-circuit hash-consing, but incur slower off-circuit hashing across multi-gigabyte libraries, carry shorter algebraic cryptanalysis histories, and tie content addresses to a single proof-system field. IxON therefore commits all mathematical identities with standard **BLAKE3-256** (achieving `~127.7b` classical ROM / `84.0b` concrete QROM BHT (`83.0b` CMS19) collision resistance, multi-GB/s CPU ingestion, and field-independent content addresses), while `IxVM` and `CertiFRI` amortize BLAKE3's in-circuit cost via lookup-accelerated `UInt8`/`UInt32` tables (`Aiur.Library.Blake3`, certified by `Blake3KeyedSpec`) and multi-chip horizontal vectorization.
-
----
-
-## Appendix B: IxCC — IR Ladder, Dual Lowering, Compiled Verifier, and Full Compiler Benchmarks
-
-### B.1 Shared Produce-and-Recheck Front-Half IR Ladder (`IxON → Src → SrcG → Lam → Anf → Fir`)
-
-`IxCC` uses a uniform **produce-and-recheck** architecture (`Recheck.produce` / `Recheck.run`, Style P/V): an untrusted producer searches for lowering plans, inlining/specialization schedules, ownership annotations, and SSA optimizations, emitting an explicit certificate checked by a small, pure-Lean, Mathlib-free rechecker whose acceptance implies semantic refinement under clocked traced semantics (`IxCC.Sem.Lang` $\to$ `TLang` / `TSim` / `TRefines`, `IxCC/IxCC/Anf/Proof/Convert/Correct.lean`).
-
-1. **`IxON → Src` & Semantic Grounding (`IxCCGrounding` + `IxCCArgument`):** `IxCC.Argument.readAligned` ingests authenticated IxON v5 bytes (`readAligned_closed`), extracts `IxCC.Src` definitions, and links them to `IxCK`'s ZFC set-theoretic model (`Ix.Kernel.Model V env`) via `IxCC.Grounding` (`rootSound`, `rootSound_noCanon`, `rootSound_678`) and Bridge V3 (`KeptExactX` + `aligned_bridge_of_keptExact_readAligned`). `SrcShape` (`SrcShape.certOk`, `SrcShape.rootOk`) certifies escape-free value shapes and progress (`plain_exe_sound_of_neverWrong`).
-2. **`Src → SrcG` (Tier-2 Non-Deterministic Advice):** Rewrites `@[circuit_guess]` / `checked def` declarations (`guess f c θ [θc]`, validated by `IxCC.Src.Table.Guess.checkGuess`) into checked non-deterministic hint sites for ZK lowering while preserving pure functional semantics for native compilation.
-3. **`SrcG → Lam` (Level-Exact Erasure):** Erases `Prop` terms and universe polymorphism using IxON v5's verified `PropWhen` binder data (`IxCC.Src.Relevance.Proof.ModeEq`).
-4. **`Lam → Anf` (Defunctionalization & 0-CFA):** Performs A-normalization, partial-application tracking (`Anf.Specialize.Def.pap`), bounded inlining/shrinking (`IxCC/IxCC/Anf/Pipeline.lean`), and 0-CFA defunctionalization, eliminating all indirect function calls before backend lowering.
-5. **`Anf → Fir` (Typed First-Order IR):** Produces typed first-order functions with explicit constructor layouts and value shapes (`IxCC.Fir.Program`, certified by `IxCC.Recheck.runFir`), serving as the exact shared handoff point to both backends.
-
-### B.2 Native x86-64 Target (`Fir → Own → Cfg → Lir/Opt → Xv → X86 ELF64`)
-
-1. **`Fir → Own` (Ownership, Inline RC, `@borrowed`, FBIP, and `SmallInline`):** Computes borrow signatures, inserts Perceus-style reference-count increments/decrements and Functional-But-In-Place (FBIP) reset/reuse pairs, runs Kosaraju-guarded `SmallInline` with exact-clock dead-callee stubbing (`pruneUnreachable` + fail-closed `DefAsserts`), and hoists loop-invariant `@unique` proofs (`PreLoopAlias`).
-2. **`Own → Cfg` (Control-Flow, Unboxed Scalar Arrays, and `IxMP`/`BigNat`):** Lowers algebraic types, closures, and monomorphic unboxed scalar arrays (`.w8`, `.w16`, `.w32`, `.w64`, `.boxed` lanes in `Cfg/Rc/{Raw,ArrayNative,ArrayInline,ArrayUniq}`) with 0-RC-check packed `arrSetUniq`/`ensureUnique`, unified 12/12 RC array replay (`RcReplay.runUnified` / `soundUnified`, `arr_object_call_sound`), and certified pure-Lean arbitrary-precision arithmetic (`IxMP`/`BigNat` via `BigNatReplay` and `verifyExeBytes_bignat_sound`, format `"ixcc/bignat-cert/1"`, retired `--uncertified`).
-3. **`Cfg → Lir/Opt` (Validated SSA Optimizations):** Runs certificate-checked SSA GVN, LICM, `.w32`/`.w8` store-to-load forwarding, preheader `limit ≤ len` & diamond bounds-check elimination (BCE), `peelArrayLoops`, `ArrLitFuse`, `UnboxProd`, and `IfConv` `cmov` conversion (`Lir/Opt/{Gvn,Licm,Check,IfConv,Driver}` + `Recheck.OptReplay`).
-4. **`Lir → Xv → X86 ELF64` (14-GPR IRC, Ring-0 SIP, and `.ix.cert` Mode `0x02`):** Allocates registers via 14-GPR iterated register coalescing (`Xv/Alloc/{GraphColor,Interference}`) with cold-block call clobber isolation, emits standalone zero-libc static Linux x86-64 ELF64 binaries (`plain_exe_sound`), supports Ring-0 software-isolated processes (`admittedRing0Sip_multi_sip_frame`), and optionally appends an authenticated `.ix.cert` mode `0x02` trailer verified by `ixcc verify-exe` (`verifySoundShippedMode02_sound`).
-
-### B.3 Formal Aiur Target (`Fir → TypedLower → Optimizers → Aiur AIR`)
-
-The Formal Aiur backend (`IxCCAiur/`, targeting Goldilocks $p = 2^{64} - 2^{32} + 1$, BN254 $F_r$, and BLS12-381 $F_r$) reverses proof direction to **backward soundness** (any accepting AIR trace implies a valid `IxCC.Src` / `IxCK` evaluation), supplemented by end-to-end Squares 1–7 forward completeness:
-
-- **Zero-TCB `Ix.Circuit` Frontend & §7 Sidecars:** `open scoped Ix.Circuit` attaches operational scheduling directives (`@[circuit_inline/noinline]`, `@[circuit_group]`, `@[circuit_unroll]`, `@[circuit_lanes]`, `@[circuit_split_fastpath]`, `@[circuit_intrinsic]`, `@[circuit_budget]`, `@[circuit_guess]`) strictly to an out-of-band environment extension serialized in unhashed IxON §7 (`CircuitMeta`), guaranteeing bit-for-bit invariant content addresses.
-- **Shape-Directed Lowering, Pointer Boxing, and Fuel Erasure:** `TypedLower` + `Peephole` + `TypedWorld` unbox `Nat`/`UInt8`/`UInt32`/`UInt64`, flat records, and enums, fuse BLAKE3 bit rotations, and lower recursive heap types via `&D<d>` pointer boxing with $O(1)$ `ptrEq` (whose exact completeness without `ptrEqFree` is closed in Square 6: `Aiur/Aiur/Optimized/ExactCompleteness.lean` and `IxCCAiur/IxCCAiur/Sq6Bridge.lean`). `FuelErase` removes redundant recursion fuel columns once bounded call-graph depth (`Depth` acyclicity) is certified.
-- **Certified Optimizers & Multi-STARK Lowering:** `GuessLower`, `InlineFuse`, `PartialEval` (dereferencing immutable heap DAGs such as fixed VKs), `FieldLower`, `CompressionIntrinsics` (`Blake3KeyedSpec`, `WitnessIO` existential NP streams `StarkIO`/`KzgIO`/`IxVMIO`), `Aiur.Optimized.Split` (`SplitFastpath`), `Vectorize` ($K$-lane horizontal vectorization capped at $K \le 16$, `S7-01`/`S7-02`), `DegreeBudget` (degree-3 AIRs), `MultiStarkBridge` (`lowerFullSystem`, `lowerFullSystemWithPolicy`), and `CompiledCert` (`Cert`/`TypedCert`/`AliasedTypedCert`).
-
-### B.4 Certified Compiled EP1 Balanced STARK Verifier (`Ix.Cert.MultiStark.OuterCompiled`)
-
-Replacing legacy pairing demos as Ix 0.5's headline dogfooding verifier, `Ix/Cert/MultiStark/OuterCompiled.lean` implements a monomorphized, first-order, structurally recursive twin of the transparent Endpoint 1 compact outer verifier (`OuterCompact.outerAccepts false "balanced"`, `(lb=4, q=58, qpow=28, 8-ary, lfp=8)`) designed for certified `IxCC --rc on --opt --embed-cert` x86-64 compilation with **zero new trust** (Path 1A):
-
-1. **`F32` (`2 × UInt32`) Goldilocks Representation:** Every Goldilocks field element in heap structures, arrays, or AST graphs is stored as `(lo hi : UInt32)` (both $< 2^{32} < 2^{63}$), guaranteeing `LowerRaw.toTagged` never triggers `checked64` `natOverflow`. Field operations unpack into raw `UInt64` registers (`add`, `sub`, `neg`, `mul`, `inv` via 128-step Lamé-bounded `invLoop`) and repack to `F32`; `E32` implements Karatsuba/adjugate arithmetic in $\mathbb{F}_{p^3} = \mathbb{F}_p[X]/(X^3 - X - 1)$.
-2. **Defunctionalized Pure-`UInt32` BLAKE3 & Bounded Structural Recursion:** `B3Src` (`bytes | f32Row | e32Row`) removes closure arguments from Merkle/transcript hashing; all `WellFounded.fix`, `Id.run do`, `Range.forIn'`, and `String` paths are replaced by bounded-fuel structural loops and 2D-capped structures (`MatF32`, `MatE32`).
-3. **Single-`ByteArray` Framed ABI & End-to-End Soundness:** Takes `[u32 vkLen][vk][u32 claimsLen][claims][u32 compactLen][compact]`. `verifyEp1BalancedCompiled_eq` proves exact semantic equality against `verifyEp1BalancedSpec` for all inputs under standard axioms only, and `Ix/Cert/MultiStark/OuterCompiledSound.lean` composes this into Route D 124-bit byte-ROM soundness (`verifyEp1BalancedCompiled_sound_bits_124_ep1`).
-
-| Metric (`OuterCompiled` Zero-libc x86-64 ELF64) | Value (`v0.5.0` Pin) | Reference Baseline (Lean / Rust) |
-|---|---|---|
-| Core ELF `.text` size / `.ix.cert` mode `0x02` trailer | `[TBD: v0.5 pin]` | N/A (hosted runtimes) |
-| `ixcc compile --rc on --opt --embed-cert` / `ixcc verify-exe` | `[TBD: v0.5 pin]` | — |
-| Live verification latency on `< 500 kB` `IXSTARK6` v3 proof | `[TBD: v0.5 pin]` | `[TBD: v0.5 pin]` (`< 150 ms` Lean / `< 10 ms` Rust) |
-| Tamper negative controls (VK, claims, proof, trailing bytes) | `[TBD: v0.5 pin]` | 100% rejected |
-
-### B.5 Full 34-Fixture × 10-Compiler K1–K5 / `IxMP` Benchmark Suite
-
-#### Protocol & Attribution Rules (`IxCC/docs/benchmark-plan.md`)
-
-- **Timing Boundaries:** `Entry` measures the pure in-process function call with guards and result handoff (zero OS startup bias; K1 scalar fixtures); `Process` / `Lifecycle` measures full process or fresh-input construction, operation, order-sensitive consumption, and normal memory teardown (K2–K5); `Startup` includes process/runtime initialization. Ratios **never** mix profiles.
-- **Correctness Before Performance:** Every compiled `IxCC` binary must pass `ixcc verify-exe` (standalone ELF) or `ixcc check-cert` (`.o`-harnessed) **and** match an independent output oracle before timing. Build-graph audit (directional Wave 5 / K4 checkpoint): `1,278` production modules, `8,357` proof + `609` grounding + `289` target axiom assertions, 0 `sorry`, 0 custom axioms, 0 trusted native Blake3 externs (`check-build-graph` & `check-trusted-externs` PASS).
-- **Compiler Versions & Portable x86-64 Baseline (zero AVX2/AVX-512/AES-NI):** `IxCC` (`--rc on --opt --embed-cert`; K5 bignums `--rc off --bignat --opt`), `Lean 4` (`4.34.1`, `leanc -O3 -DNDEBUG`), `CompCert` (`3.16`, `ccomp -O -fstruct-passing`, intrusive-RC C99 twins on K2–K3), `CakeML` (`v3479`, `--gc=simple`), `OCaml` (`5.4.0+flambda`, `ocamlopt -O3`, Zarith 1.14), `Koka` (`3.2.2`, `koka -O2`, Perceus RC + FBIP), `OxCaml` (`5.4.0+ox`, mode-annotated K2–K3 where applicable), `Rust` (`1.98.1`, `-C opt-level=3`, safe `Rc::get_mut`/`make_mut` on K2–K3, portable `Vec` on K4, `-lgmp` on K5), `Clang` (`21.1.2 -O3`), `GCC` (`14.3.0 -O3`).
-- **Stratification:** On K5 bignums, **IxCC** and **CakeML** execute **100% verified pure-functional bignum arithmetic** (`IxMP`/`BigNat`, zero C/assembly), whereas Lean 4, CompCert, OCaml, Rust, Clang, and GCC link hand-tuned x86-64 **`libgmp`** assembly; we therefore stratify **Pure vs. Pure (CakeML)** separately from **Pure vs. GMP Assembly**.
-- **Provenance Separation:** The `v0.5.0` clean-room column (`[TBD: v0.5 pin]`) will be populated on the dedicated `r8i.16xlarge` benchmark host at release freeze via `data/v05_manifest.json`. Directional paired medians below come from Sam's Wave 5 (`29dc8d8cf`, 351/351 built, 702/702 oracle+cert PASS, 0 failures) and K4 Pillars 1–3 checkpoint on AMD Ryzen 9 7900 pinned to CPU 2 (`docs/ixcc-bench-results.md`).
-
-#### Executive Summary: Paired Geometric Means (`peer / IxCC`; `> 1.00×` = IxCC Faster)
-
-| Workload Rung (Profile) | Fixtures | `v0.5` Pin | Ref vs. Lean 4 | Ref vs. CompCert | Ref vs. CakeML | Ref vs. OCaml | Ref vs. Koka | Ref vs. Rust `-O3` | Ref vs. Clang `-O3` | Ref vs. GCC `-O3` |
-|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| **K1: Scalars & Loops** (`entry`) | 9 | `[TBD: v0.5 pin]` | **2.49×** | **1.36×** | **2.96×** | **1.41×** | — | 0.83× | 0.84× | 0.75× |
-| **K2: Lists & FBIP Reuse** (`process`) | 5 | `[TBD: v0.5 pin]` | **2.24×** | **1.25×** | **2.95×** | **4.02×** | **1.19×** | **1.21×** | **1.14×** | **1.04×** |
-| **K3: Trees & Rewriting** (`process`) | 8 | `[TBD: v0.5 pin]` | **1.26×** | **1.52×** | **1.64×** | **1.06×** | **1.01×** | **1.50×** | **1.05×** | 0.88× |
-| **K4: Arrays, Crypto, Verifier** (`process`, W5 / +Pillars 1–3) | 6 | `[TBD: v0.5 pin]` | 0.63× *(→ ~1.07×)* | 0.27× *(→ ~0.46×)* | **1.88×** *(→ ~3.21×)* | 0.38× *(→ ~0.65×)* | — | 0.13× | 0.13× | 0.14× |
-| **All Certified RC Combined** (`process`, W5) | **28** | `[TBD: v0.5 pin]` | **1.62×** | **1.03×** | **2.30×** | **1.29×** *(→ ~1.44×)* | **1.15×** | 0.79× | 0.69× | 0.62× |
-| **K5: Bignums — Pure vs. Pure** (`process`) | 6 | `[TBD: v0.5 pin]` | *(GMP)* | *(GMP)* | **57.2×** | *(GMP)* | — | *(GMP)* | *(GMP)* | *(GMP)* |
-| **K5: Bignums — Pure vs. GMP** (`process`) | 6 | `[TBD: v0.5 pin]` | 0.22× | 0.16× | *(pure above)* | 0.19× | — | 0.15× | 0.15× | 0.15× |
-
-#### Full Per-Fixture Suite: K1 Scalars (9 Fixtures, `entry` Profile)
-
-| Fixture (`input`) | `v0.5` Pin (`ms / .text / cert`) | Ref IxCC (RSS) | Lean 4 | CompCert | CakeML | OCaml | Rust `-O3` | Clang `-O3` | GCC `-O3` |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `fib` (`40`) | `[TBD: v0.5 pin]` | 236.3 ms (384 KiB) | 404.1 ms | 423.5 ms | 553.3 ms | 373.0 ms | 183.4 ms | 173.6 ms | 84.22 ms |
-| `sum-loop` (`100000000`) | `[TBD: v0.5 pin]` | 20.81 ms (384 KiB) | 93.35 ms | 21.36 ms | 132.7 ms | 41.90 ms | 1.0 ns$^*$ | 1.3 ns$^*$ | 20.80 ms |
-| `ackermann` (`3 10`) | `[TBD: v0.5 pin]` | 28.95 ms (400 KiB) | 36.01 ms | 41.64 ms | 52.98 ms | 32.21 ms | 24.43 ms | 28.46 ms | 13.38 ms |
-| `tak` (`24 24 16 8`) | `[TBD: v0.5 pin]` | 3.12 ms (396 KiB) | 4.52 ms | 4.37 ms | 5.74 ms | 3.16 ms | 2.81 ms | 2.76 ms | 1.70 ms |
-| `gcd` (`4.66e18, 2.88e18`) | `[TBD: v0.5 pin]` | 230.0 ns (400 KiB) | 226.0 ns | 158.0 ns | 267.4 ns | 212.0 ns | 163.3 ns | 166.6 ns | 160.4 ns |
-| `collatz` (`1000000`) | `[TBD: v0.5 pin]` | 100.3 ms (400 KiB) | 260.1 ms | 144.1 ms | 564.7 ms | 228.2 ms | 82.04 ms | 83.24 ms | 112.1 ms |
-| `prime-count` (`2000000`) | `[TBD: v0.5 pin]` | 234.5 ms (424 KiB) | 375.4 ms | 258.2 ms | 622.0 ms | 254.0 ms | 224.0 ms | 219.6 ms | 259.4 ms |
-| `even-odd` (`200000`) | `[TBD: v0.5 pin]` | **40.38 µs** (420 KiB) | 951.6 µs | 60.76 µs | 147.9 µs | 80.56 µs | 41.42 µs | 40.97 µs | 80.29 µs |
-| `sfib` (`100000000`) | `[TBD: v0.5 pin]` | 43.63 ms (384 KiB) | 130.3 ms | 119.9 ms | 265.3 ms | 59.98 ms | 30.23 ms | 29.32 ms | 30.66 ms |
-
-*$^*$LLVM (`rustc`/Clang) collapses `sum-loop` into closed-form $n(n+1)/2$ (excluded from C/Rust geomeans). Whole-process Koka reference: `fib` 450.3 ms vs. IxCC 248.1 ms (`1.81×` faster); `sfib` 42.46 ms vs. IxCC 44.74 ms.*
-
-#### Full Per-Fixture Suite: K2 Lists & FBIP Reuse (5 Fixtures, `process` Profile)
-
-| Fixture (`input`) | `v0.5` Pin (`ms / .text / cert`) | Ref IxCC (RSS) | Lean 4 | CompCert | CakeML | OCaml | Koka | Rust `-O3` | Clang `-O3` | GCC `-O3` |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `nqueens` (`13`) | `[TBD: v0.5 pin]` | **505.8 ms** (93 MiB) | 956.0 ms | 762.5 ms | 1,316 ms | 746.4 ms | 507.9 ms | 694.7 ms | 702.1 ms | 718.7 ms |
-| `queue` (`5000000`) | `[TBD: v0.5 pin]` | **113.1 ms** (114 MiB) | 202.1 ms | 196.6 ms | 486.1 ms | 435.5 ms | 271.3 ms | 276.7 ms | 167.2 ms | 167.4 ms |
-| `reverse` (`50000`) | `[TBD: v0.5 pin]` | 2,143 ms (3.6 MiB) | 2,358 ms | 1,931 ms | 2,675 ms | 26,722 ms | 1,152 ms | 1,335 ms | 1,684 ms | 1,576 ms |
-| `foldl` (`40000`) | `[TBD: v0.5 pin]` | 1,471 ms (1.9 MiB) | 6,451 ms | 1,914 ms | 4,409 ms | 1,380 ms | 2,837 ms | 1,592 ms | 1,576 ms | 1,454 ms |
-| `list-qsort` (`10000`) | `[TBD: v0.5 pin]` | 170.4 ms (2.6 MiB) | 900.3 ms | 160.0 ms | 930.8 ms | 2,660 ms | *(build fail)* | 183.3 ms | 159.7 ms | 142.4 ms |
-
-#### Full Per-Fixture Suite: K3 Trees, Maps & Symbolic Rewriting (8 Fixtures, `process` Profile)
-
-| Fixture (`input`) | `v0.5` Pin (`ms / .text / cert`) | Ref IxCC (RSS) | Lean 4 | CompCert | CakeML | OCaml | Koka | Rust `-O3` | Clang `-O3` | GCC `-O3` |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `rbmap` (`2000000`) | `[TBD: v0.5 pin]` | 516.2 ms (91.5 MiB) | 515.3 ms | 585.3 ms | 922.6 ms | 329.0 ms | *(build fail)* | 680.3 ms | 326.4 ms | 278.2 ms |
-| `rbmap_fbip` (`2000000`) | `[TBD: v0.5 pin]` | 301.4 ms (91.5 MiB) | 494.9 ms | 609.9 ms | 1,024 ms | 288.0 ms | — | 767.8 ms | 354.4 ms | 296.0 ms |
-| `rbmap_checkpoint` (`2000000 1`) | `[TBD: v0.5 pin]` | 4,744 ms (3.42 GiB) | 5,104 ms | *(C++ only)* | 2,377 ms | 3,531 ms | *(build fail)* | 3,543 ms | 4,216 ms | 4,093 ms |
-| `const_fold` (`23`) | `[TBD: v0.5 pin]` | **1,129 ms** (578 MiB) | 2,435 ms | 2,638 ms | 2,271 ms | 6,809 ms | 1,405 ms | 3,286 ms | 2,667 ms | 2,374 ms |
-| `binarytrees` (`21`) | `[TBD: v0.5 pin]` | 3,957 ms (194 MiB) | 4,237 ms | *(C++ only)* | 7,029 ms | 4,223 ms | 4,687 ms | 9,898 ms | 2,601 ms | 1,354 ms |
-| `deriv` (`9`) | `[TBD: v0.5 pin]` | 27.14 ms (13.0 MiB) | 22.01 ms | 59.31 ms | 36.46 ms | 26.86 ms | 15.96 ms | 55.22 ms | 45.75 ms | 43.33 ms |
-| `knuth-bendix` (`1500`) | `[TBD: v0.5 pin]` | 474.5 ms (392 KiB) | 582.7 ms | 343.2 ms | 745.1 ms | 279.9 ms | — | 346.6 ms | 335.4 ms | 277.8 ms |
-| `boyer` (`300`) | `[TBD: v0.5 pin]` | 452.1 ms (1.3 MiB) | 509.4 ms | 557.0 ms | 900.2 ms | 375.6 ms | — | 442.0 ms | 551.1 ms | 488.0 ms |
-
-*(Note: OxCaml mode-annotated K2–K3 columns are included as dedicated clean-room slots in `data/v05_manifest.json`.)*
-
-#### Full Per-Fixture Suite: K4 Unboxed Arrays, Crypto & Protocol Verifier (6 Fixtures, `process` Profile)
-
-| Fixture (`input`) | `v0.5` Pin (`ms / .text / cert`) | Ref W5 IxCC (RSS) | Ref K4 Pillars 1–3 | Lean 4 | CompCert | CakeML | OCaml | Rust `-O3` | Clang `-O3` | GCC `-O3` |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `fannkuch` (`10`) | `[TBD: v0.5 pin]` | 950.5 ms (424 KiB) | **442–461 ms** | 1,159 ms | 146.7 ms | 497.7 ms | 159.3 ms | 164.3 ms | 156.0 ms | 160.7 ms |
-| `nsieve` (`10`) | `[TBD: v0.5 pin]` | 119.0 ms (25.7 MiB) | **90–93 ms** | 142.3 ms | 40.88 ms | 137.1 ms | 62.84 ms | 35.39 ms | 38.00 ms | 35.62 ms |
-| `array-qsort` (`1000000`) | `[TBD: v0.5 pin]` | 139.2 ms (7.7 MiB) | **93 ms** | 116.1 ms | 57.81 ms | 139.4 ms | 89.99 ms | 55.82 ms | 55.31 ms | 55.93 ms |
-| `aes` (`200000`) | `[TBD: v0.5 pin]` | 1,684 ms (400 KiB) | **575 ms** | 390.6 ms | 569.0 ms | 3,660 ms | 1,066 ms | 65.53 ms | 61.29 ms | 78.44 ms |
-| `blake3` (`4194304`) | `[TBD: v0.5 pin]` | 107.0 ms (13.7 MiB) | **51–59 ms** | 49.40 ms | 21.61 ms | 756.8 ms | 31.85 ms | 11.41 ms | 9.85 ms | 11.29 ms |
-| `stark-key-validate` (`4000`) | `[TBD: v0.5 pin]` | 558.3 ms (384 KiB) | **295 ms** | 332.8 ms | 175.1 ms | 2,649 ms | 184.6 ms | 38.14 ms | 45.30 ms | 55.36 ms |
-
-#### K4 Pillars 1–3 Ablation Table (Wave 5 $\to$ Lean Wave 6 $\to$ K4 Pillars 1–3, Portable Scalar x86-64)
-
-| Fixture | W5 Med | Lean W6 Med (`−12,115` LOC) | K4 Pillars 1–3 Med | Speedup (W5 / K4) | `.text` W5 $\to$ K4 | Cert + Oracle | Key Pass Drivers |
-|---|---:|---:|---:|---:|---:|---|---|
-| `aes` (`200000`) | 1,577 ms | 1,575 ms (`1.002×`) | **575 ms** | **2.74×** | `112.7 → 65.9 KiB` (`−42%`) | `verify-exe` PASS | `IfConv` (`63 cmov`), `.w8`/`.w32` lanes, `SmallInline` |
-| `stark-key-validate` (`4000`) | 534.3 ms | 481.3 ms (`1.110×`) | **295 ms** | **1.81×** | `249.5 → 176.7 KiB` (`−29%`) | `verify-exe` PASS | `SmallInline`, `.w32` lanes, `4 rorl` |
-| `blake3` (`4194304`) | 98.71 ms | 91.48 ms (`1.079×`) | **51–59 ms** | **1.67–1.93×** | `51.0 → 22.8 KiB` (`−55%`) | `check-cert` PASS | `ArrLitFuse` (`arrOfList: 11→0`), `36 rorl`, BCE |
-| `fannkuch` (`10`) | 774.3 ms | 703.8 ms (`1.100×`) | **442–461 ms** | **1.68–1.75×** | `21.6 → 13.7 KiB` (`−37%`) | `verify-exe` PASS | `UnboxProd`, hoisted `ensureUnique`, `.w32` lanes |
-| `array-qsort` (`1000000`) | 131.0 ms | 125.0 ms (`1.048×`) | **93 ms** | **1.41×** | `20.1 → 8.8 KiB` (`−56%`) | `verify-exe` PASS | `arrSetUniq` 0-RC-check, preheader BCE |
-| `nsieve` (`10`) | 119.0 ms | 118.5 ms (`0.982×`) | **90–93 ms** | **1.28–1.32×** | `8.7 → 4.9 KiB` (`−44%`) | `verify-exe` PASS | `.w8` raw byte-array lanes, diamond BCE |
-| **Geomean (6/6)** | — | **`1.052×`** | — | **`1.71×`** | **`−43%`** | **6/6 PASS** | Beats CakeML on 33/34, Lean 4 on 23/28 non-GMP |
-
-*(Structural boundaries: `aes` in Clang/GCC/Rust emits 213–323 baseline SSE2 `%xmm` ops in `InvMixColumns`, whereas IxCC emits portable scalar x86-64 with certified bounds, RC uniqueness, and tagged overflow guards.)*
-
-#### Full Per-Fixture Suite: K5 Arbitrary-Precision Bignums (`IxMP`/`BigNat`, 6 Fixtures, `process` Profile)
-
-| Fixture (`input`) | `v0.5` Pin (`ms / .text / cert`) | Ref IxCC Pure (RSS) | CakeML (Pure) | Lean 4 (GMP) | CompCert (GMP) | OCaml (GMP) | Rust (GMP) | Clang (GMP) | GCC (GMP) |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `big-fib` (`5000000`) | `[TBD: v0.5 pin]` | 325.7 ms (8.4 MiB) | 70,204 ms (**216×**) | 27.79 ms | 21.25 ms | 21.49 ms | 20.19 ms | 19.62 ms | 19.50 ms |
-| `factorial` (`300000`) | `[TBD: v0.5 pin]` | 465.2 ms (19.7 MiB) | 166,463 ms (**358×**) | 68.14 ms | 52.36 ms | 49.35 ms | 47.79 ms | 46.96 ms | 49.65 ms |
-| `pi-digits` (`5000`) | `[TBD: v0.5 pin]` | **232.6 ms** (1.3 MiB) | 2,973 ms (**12.8×**) | 292.1 ms (**1.26×**) | 105.1 ms | 253.5 ms (**1.09×**) | 97.45 ms | 93.65 ms | 100.5 ms |
-| `big-mul` (`2048 300`) | `[TBD: v0.5 pin]` | 486.1 ms (2.3 MiB) | 30,630 ms (**63.0×**) | 68.31 ms | 60.28 ms | 64.89 ms | 62.27 ms | 62.21 ms | 60.24 ms |
-| `big-div` (`1024 200`) | `[TBD: v0.5 pin]` | 580.7 ms (1.7 MiB) | 3,715 ms (**6.40×**) | 73.00 ms | 73.69 ms | 93.40 ms | 69.99 ms | 69.05 ms | 73.14 ms |
-| `big-gcd` (`512 100`) | `[TBD: v0.5 pin]` | 106.3 ms (8.3 MiB) | 10,504 ms (**98.8×**) | 37.32 ms | 38.58 ms | 36.83 ms | 34.79 ms | 34.88 ms | 33.53 ms |
-
-*Wave 4 $\to$ Wave 5 `IxMP` improvements cut peak RSS up to `1,440×` (`pi-digits`: `1.83 GiB → 1.3 MiB`), doubled pure-vs-pure speedup over CakeML (`27.6× → 57.2×`), halved the gap to hand-tuned BMI2/ADX `libgmp` assembly (`4.65×–6.65×`), and beat both Lean 4 + GMP (`1.26×`) and OCaml + GMP (`1.09×`) on `pi-digits 5000`.*
-
-### B.6 Compiled `IxVM-C` vs. Hand-Written `IxVM-HW` FFT & Proof-LOC Ablations
-
-| Dimension / Workload Stage | `IxVM-HW` (Retired Hand-Written Baseline) | `IxVM-C` (Single-Source `IxCK → IxCC → Aiur`) | Relative Delta |
-|---|---:|---:|---|
-| Circuit source / per-circuit refinement proofs | `29.8k` LOC Aiur + **`486,727` LOC** across `810` modules | **`759` LOC** composition (over `294.2k` LOC shared `Aiur`/`IxCC` base) | **`> 640×` per-circuit proof reduction** |
-| `Claim Reveal` / `Claim Contains` Exact FFT ratio | `1.00×` | `1.08×` / `1.09×` *(pre-pointer-box cost model)* | Near-parity before `&D<d>` |
-| `Init+Std` unoptimized lowering $\to$ + hot grouping | `1.00×` | `31.47×` $\to$ `14.67×` *(Exact FFT cost model)* | `-53%` from grouping alone |
-| `Init+Std` + unbox, `&D<d>` ptr-box, `FuelErase`, `SplitFastpath` | `[TBD: v0.5 ref]` *(hist. 1×Blackwell: `7m 50.7s`)* | `[TBD: v0.5 pin]` *(live GPU wall + top-15 circuit FFT)* | `[TBD: v0.5 pin]` |
-| `Mathlib` whole-library GPU prove (1× / 4× Blackwell) | `[TBD: v0.5 ref]` *(hist. 1×Blackwell: `55m 49.8s`, 992 shards)* | `[TBD: v0.5 pin]` *(live `[CERTIFIED]` `22.5 MB` `.ixa`)* | `[TBD: v0.5 pin]` |
-| Compiled crypto circuits (`Blake3Block`, `MultiStarkV6Pure`, `VectorRom C6`) | 819 cols / 1.82 MB (`Blake3`); $K=1$ ROM | **547 cols / 1.48 MB** (`Blake3`); **1.86× faster**, `-48.4%` cells (`C6 K=4`) | Compiled beats hand-tuned baseline |
-
----
-
-## Appendix C: IxVM Proofs — Mechanized Theorem Inventories, TruthLib Prototype Completeness, Hardware Normalization, and Reproducible 0.5 Build
-
-### C.1 Complete `git grep`-Verified Mechanized Theorem Inventories
-
-Every theorem, definition, and audit predicate inventoried below has been verified directly against the Release 0.5 `ix` and `CertiFRI` Lean 4 source trees, depends strictly on the three standard Lean axioms `[propext, Classical.choice, Quot.sound]` with zero `sorry`, zero custom axioms, zero `native_decide`, and zero `bv_decide`, and is enforced in CI by `#guard_msgs #print axioms` fences, `ClosureManifest`s, and `Scripts/KernelReplay.lean`.
-
-#### Table C.1: `IxCK`, `IxSharingVerify`, and `Ix.Cert` (Kernel Soundness, Sharing Optimality, Lean-to-IxON Compilation)
-
-| Theorem / Predicate | Repository Module | Statement Summary |
-|---|---|---|
-| `Ix.Kernel.model_exists`, `Ix.Kernel.model_exists_cfg`, `Ix.Kernel.model_exists_of_no_user_axioms` | `IxCK/Kernel/MainTheorem.lean` | Any certified kernel environment admits a set-theoretic model in every `Ix.Kernel.SetTheory V` (ZFC + $\omega$ Grothendieck universes). |
-| `checkBytes_has_model`, `checkBytes_no_proof_of_False`, `checkBytesTiered_has_model`, `checkBytesTiered_typed`, `checkBytesProjection_has_model` | `IxCK/Kernel/Admission/{Theorems,TierTheorems}.lean`, `Ix/Ixon/Authenticated/Theorems.lean` | Acceptance of raw `.ixe` bytes by `checkBytes` under `Address.blake3Pure` yields `Nonempty (Ix.Kernel.Model V env)` and rules out any proof of the bound `False` role (including tiered safety and projection-model soundness). |
-| `checkBytes_authentic`, `checkBytes_reading`, `checkBytes_binding` | `IxCK/Kernel/Admission/Theorems.lean`, `Ix/Ixon/Authenticated/Theorems.lean` | Byte acceptance implies `Admission.Authentic` (Section-2 Merkle root and BLAKE3 key integrity), `Admission.RecordsRead`, and `Admission.BindingAdmitted` over the 108-role `E8 03` specification. |
-| `optimizeUniform_minimum`, `allocate_optimal` | `IxSharingVerify/{UniformOptimality,TieredGuard}.lean` | Phase-1 fixed-family optimality and tiered index allocation optimality for `canonicalSharingTiered` (276 audited roots). |
-| `Ix.Cert.compileCorrect`, `CompileCorrect.nominalPullback`, `IxonCommutesCovering.nominalPullback` | `Ix/Cert/CompileCorrectProof.lean`, `Ix/Cert/CompileCorrect.lean` | Forward Lean-to-IxON compilation soundness (`IxonAcceptsRef`, injective `RenamesSource`, commuting strong value models) and model pullback. |
-
-#### Table C.2: `IxCC`, `IxCCGrounding`, `IxCCArgument`, and `VerifySoundShipped` (Native Compiler & Grounding)
-
-| Theorem / Predicate | Repository Module | Statement Summary |
-|---|---|---|
-| `IxCC.Grounding.rootSound`, `rootSound_noCanon`, `rootSound_678`, `lawsNoCanon_of_model` | `IxCC/IxCCGrounding/Fence.lean` | Grounds `IxCC.Src` evaluation directly inside `Ix.Kernel.Model V env` without requiring canonicity axioms. |
-| `IxCC.Argument.readAligned`, `readAligned_closed`, `KeptExactX`, `aligned_bridge_of_keptExact_readAligned` | `IxCCArgument/IxCCArgument/{AlignedRead,AlignedFence}.lean` | Unconditional `ReadClosed` closure for aligned IxON readings and Bridge V3 exactness export connecting `IxCK`/`IxVM` to `IxCC.Src`. |
-| `arr_object_call_sound`, `RcReplay.runUnified`, `soundUnified`, `soundUnified_bytes_at` | `IxCC/IxCC/Cfg/Rc/Proof/Array/Sound.lean`, `IxCC/IxCC/Recheck/Rc/{Replay,Proof/UnifiedSound,Proof/ByteSound}.lean` | Certified unified 12/12 RC array lowering and byte-level object replay. |
-| `OptReplayCert.readBack`, `BigNatReplayCert.readBack`, `verifyExeBytes_bignat_sound` | `IxCC/IxCC/Recheck/{OptReplayCore,BigNatReplayCore}.lean`, `IxCC/IxCC/Exe/Cert/Proof.lean` | Validated SSA `--opt` replay and lib-pinned `"ixcc/bignat-cert/1"` replay proving zero `natOverflow`. |
-| `plain_exe_sound`, `plain_exe_soundT`, `plain_exe_sound_of_neverWrong`, `admittedRing0Sip_multi_sip_frame` | `IxCC/IxCC/Exe/Plain/{Exe,Trap}.lean`, `IxCC/IxCC/Shape/Progress.lean`, `IxCC/IxCC/Ring0/Proof.lean` | End-to-end zero-libc standalone x86-64 ELF64 semantic refinement and multi-SIP Ring-0 memory isolation. |
-| `verifySoundShipped_sound`, `verifySoundShippedMode02_sound`, `verifySoundShippedMode02Ext_sound` | `IxCC/IxCCCorrect/VerifySoundShipped.lean` | Acceptance of a self-contained `.ix.cert` mode `0x02` trailered ELF64 implies compilation soundness, digest integrity, and machine-code refinement. |
-
-#### Table C.3: `Aiur`, `IxCCAiur`, and Squares 1–8 (`CompiledDriverBridge` & `CompiledIxVM128`)
-
-| Theorem / Predicate | Repository Module | Statement Summary |
-|---|---|---|
-| `Aiur.Generic.Specialized.evalCall_iff`, `Specialized.native_evalCall_iff`, `compiler_heap_sound` | `Aiur/Aiur/Generic/{Correctness,NativeSoundness}.lean`, `Aiur/Aiur/MemoryCorrectness.lean` | End-to-end surface-to-compiled soundness and completeness for Formal Aiur. |
-| `Generic.Compiled.checkMemo_acyclic_sound`, `Optimized.ModulesArtifact.checkMemo_acyclic_sound`, `Optimized.Physical.Prepared.grouped_native_heap_sound` | `Aiur/Aiur/Generic/NativeCircuit.lean`, `Aiur/Aiur/Optimized/{NativeCorrectness,Grouping/Plan}.lean` | `Depth` call-graph acyclicity, prefix-sum selector exclusion, and grouped degree-3 AIR soundness. |
-| `lowerFullSystem`, `lowerFullSystemWithPolicy`, `lowerFullSystem_satisfied_implies_checkMemo`, `lowerFullSystem_forward_of_checkMemo` | `Aiur/Aiur/{MultiStarkSpec,MultiStarkBridge,MultiStarkBridgeForward}.lean` | Bidirectional Multi-STARK AIR lowering bridge (degree-3 constraints, Stage-2 LogUp, `MEMSEG` ROM, `friAware`/`isZk` policy). |
-| `typed_circuit_sound_goldilocks`, `AliasedTypedCert.evalFn_alias_of_checkMemo`, `ValidDomainFlags`, `validDomainFlags_keyed` | `IxCCAiur/IxCCAiur/{TypedBackward,CompressionIntrinsics,Blake3KeyedSpec}.lean` | Multi-field `IxCC → Aiur` backward soundness, `--entry-name` / `--assert-ok` ABI certification, and 11-domain BLAKE3 specs. |
-| `Sq4Bridge.typed_circuit_sound_big_firChain_inlineFuse_of_check_goldilocks`, `Sq5BoundHookBelow.ixvmC_sound_of_certifiedBindings23`, `Sq5Forward.ix_to_aiur_forward_sq1_to_sq5` | `IxCCAiur/IxCCAiur/Audit.lean` (`Sq4Bridge`, `Sq5BoundHookBelow`, `Sq5Forward`) | Squares 4–5: certified `BigNat` + `InlineFuse` + 23 certified bindings + end-to-end forward completeness from `IxCC` to Aiur. |
-| `sq6_ptrEq_physical_complete_nonvacuous`, `Sq6Bridge.ix_to_aiur_forward_sq1_to_sq6_ptrEq`, `sq7_ptrEq_depth_grouped_multistark_nonvacuous`, `Sq7Bridge.ix_to_aiur_forward_sq1_to_sq7_multistark_VSet`, `Sq7Bridge.ixvmC_sound_of_stage2_segmented_goldilocks` | `Aiur/Aiur/Optimized/ExactCompleteness.lean`, `Aiur/Aiur/MultiStarkBridgeForward.lean`, `IxCCAiur/IxCCAiur/Audit.lean` (`Sq6Bridge`, `Sq7Bridge`) | Squares 6–7: exact `ptrEq` forward completeness without `ptrEqFree`, non-vacuous Goldilocks round-trip witnesses, and segmented Stage-2 Multi-STARK soundness + `S7-01`/`S7-02` $K$-lane ($K \le 16$) row weighting. |
-| `CertifiedBuild.RowCapPin.admitsLogicalRows_discharges_groupedClockBound`, `CompiledCert.AliasedTypedCert.artifactBytes_eq_package` | `IxCCAiur/IxCCAiur/Audit.lean` (`CertifiedBuild`, `CompiledCert`) | Square 8: `rowCap` pinning (`S8-04`), schedule-binding allowlist, and `.ixa` package byte binding (`PinPolicy::CertifiedIxvm` in `crates/ixvm/src/pin.rs`). |
-| `linkTypedWithEnv_prepared_entries_eq`, `compiled_ixvm_driver_single_run_soundness_strict`, `compiled_ixvm_driver_two_run_soundness_strict`, `compiled_ixvm_driver_single_run_no_False_prob_strict`, `compiled_ixvm_driver_two_run_no_False_prob_strict`, `shipped_ixvm_driver_rowCap_2p30_hfuel_2p55_ok` | `IxCCAiur/IxCCAiur/IxVM/CompiledDriverBridge.lean` | Closes the driver-to-CertiFRI seam on the 8-scalar-field `--params-entry` ABI with zero open `hGate`/`hLow`/`hDesc`/`hDepth`/`hbud` hypotheses (given translator execution `hRunTrans`). |
-| `compiled_ixvm_certified_single_run_bits_124`, `compiled_ixvm_certified_two_run_bits_123`, `compiled_ixvm_driver_certified_check_no_False_VSet_bits_124`, `compiled_ixvm_driver_certified_two_run_no_False_VSet_bits_123`, `verify_check_no_False_runHashed_anyAdvice` | `IxCCAiur/Compression/Refine/H3/CompiledIxVM128.lean`, `IxCCAiur/IxCCAiur/Audit.lean` | Concrete **124-bit** single-run and **123-bit** two-run classical byte-ROM `VSet.{u}` `no-False` security corollaries for compiled `IxVM-C` (`≤ 1/2^64` at $T \le 2^{60}$). |
-
-#### Table C.4: `CertiFRI` & `Ix.Cert.Release05.SecurityAudit` (Classical ROM, Standard-QRO, HVZK, Negative Controls, Protocol `v7`)
-
-| Theorem / Predicate | Repository Module | Statement Summary |
-|---|---|---|
-| `curveListCA_fp3`, `batchedLineListCA_of_curveListCA`, `rbrSound_pcsTensor_johnson` | `Proofs/CertiFriProofs/{Exec/SoundnessSponge,Theory/ProximityGap/TensorMCA,P3/GoldilocksExt3Soundness}.lean` | Unconditional Johnson list decoding over $\mathbb{F}_{p^3} = \mathbb{F}_p[X]/(X^3 - X - 1)$, Tier-2 batched line list CA, and tensor PCS RBR soundness. |
-| `rbrSound_sdoomedPinned_v6_553_133`, `rbrSound_sdoomedPinnedMulti_ep1_289_133`, `verifyBytesPinned_soundness_v6_553_keyed_133`, `verifyBytesPinned_soundness_ep1Balanced_keyed_133_bounded`, `innerV6_keyOk_classical_rom_569` | `Proofs/CertiFriProofs/{Audit05Qrom64,P3/VerifyBytesPinnedMultiKeyed}.lean`, `Ix/Cert/Release05/SecurityAudit.lean` | Tightened 133-bit Johnson RBR ($\theta=553/1024$ inner `v6`, $\theta=289/1024$ EP1 balanced) and keyed byte-level classical ROM verifier soundness (`127.71b` BLAKE3 ideal-sponge ceiling). |
-| `stdQro_eq_compressedOracle_advProb_co`, `stdQro_verifier_eq_compressedOracle`, `forgePinned_implies_flip_or_collision`, `compressed_oracle_sponge_bad_bound` | `Proofs/CertiFriProofs/{Qrom/StdEquiv,Audit05Qrom64}.lean` | Zhandry Lemma 5 standard-QRO $\leftrightarrow$ compressed-oracle equivalence and concrete finite ideal-sponge QROM lifting. |
-| `stdQro64_verifyBatchTensorPinned_v6_concrete_uncond_checked`, `stdQro64_verifyBatchTensorMultiArityPinned_ep1_concrete_uncond_checked`, `stdQroFull_verifyBatchTensorPinned_v6_fixedKeygenBase_uncond_checked`, `stdQro61_5_verifyBatchTensorPinned_v6_fixedKeygenBase_keyChecksPinnedImported` | `Proofs/CertiFriProofs/Audit05Qrom64.lean`, `Ix/Cert/Release05/SecurityAudit.lean` | Unconditional **~61.7b / 61.5b** full-cap and **64.0b** ($\le 2^{23}$) concrete-bridge standard-QRO bounds (including pre-adversary honest classical keygen binding `BatchStatementHoldsBase` and `innerV6_keyOk_stdQroFull` / `ep1Balanced_checked_stdQroFull`). |
-| `stdQroFull_verifyCompactSingle_imported_checked`, `stdQro64_verifySingleMulti_compact400KBBalanced_fixedKeygen_uncond`, `stdQroFull_verifyCompactZk_imported_checked`, `stdQro64_verifySingleMultiZk_compact400KBBalanced_fixedKeygen_uncond` | `Proofs/CertiFriProofs/{P3/GoldilocksExt3QromCompact,Audit05Qrom64}.lean` | Full-cap (`~61.7b`) and tightened `64.0b` standard-QRO bounds for 1-shard outer compact verifiers (transparent `--stark` and hiding `--stark-zk` across `balanced`, `fast`, `ultraZk`). |
-| `goldilocksExt3_v6Zk_hvzk`, `goldilocksExt3_v6Zk_hvzk_salt32` | `Proofs/CertiFriProofs/Exec/Zk/V6ZkHvzk.lean` | Formal 1-circuit `v6-zk` interactive honest-verifier zero-knowledge (HVZK) in the Lean model. |
-| `negControl_blake3_256_below_128_classical`, `negControl_blake3_256_below_128_qrom`, `negControl_fp3_below_100_qrom`, `posControl_blake3_256_headroom_at_64` | `Proofs/CertiFriProofs/Audit05Qrom64.lean`, `Ix/Cert/Release05/SecurityAudit.lean` | Constructive negative controls proving exact ceilings of 32-byte BLAKE3-256 (`< 128.0b` classical, `< 85b` QROM) and $\mathbb{F}_{p^3}$ (`< 100b` QROM), plus `+19b` QROM headroom at 64b. |
-| `blake2bDomain_initState_injective`, `v7_absorb_squeeze_domains_disjoint`, `v7_absorbMsg_injective`, `v7_squeezeMsg_injective`, `v7_squeeze_single_compress`, `rbrSound_pcsTensor_johnson_v7_inner_full` | `Proofs/CertiFriProofs/P3/{V7TranscriptSound,GoldilocksExt5JohnsonPinned}.lean` | Early Ix 1.0 Protocol `v7` / `v7-zk` (`BLAKE2b-512` 15-domain RFC 7693 separation + quintic $\mathbb{F}_{p^5}$ 40-byte canonical encoding + Johnson RBR) foundations. |
-
-#### Table C.5: `ix_aggr`, `VerifierRefinement`, `MonolithicRom`, `Blake3BindingOn`, `H-2` & Acyclicity, `EvalAbi`, 4-Hop `OuterTiling2Sound`, and `OuterCompiled`
-
-| Theorem / Predicate | Repository Module | Statement Summary |
-|---|---|---|
-| `shard_shapeOk`, `shard_verifyClaimsFromTensor`, `verifyBatchTensorCapped_refines_verifyBatchTensor` | `Ix/Cert/MultiStark/VerifierRefinement/{Shape,Pcs,Batch}.lean` | Zero-residual refinement from Ix's runnable batch verifier to CertiFRI's abstract verifier (closing C1/C6). |
-| `aggregated_root_sound`, `aggregated_root_sound_fixed_ixvm`, `ix_aggregation_consumer_sound_pcd_depth`, `ix_aggregation_consumer_sound_pcd_tight`, `compiled_aggr_pcd_tight_depth_bits_123`, `compiled_recursive_to_pinnedWeak_bits_124` | `Ix/Cert/Aggr/{EndToEnd,FixedIxvmKey,RecursionPcdDepth,RecursionPcdIxTight}.lean`, `IxCCAiur/Compression/Refine/H3/CompiledE2E128.lean` | 19-shape deterministic composition (`0..18`) and depth-$d$ probabilistic PCD composition (`123–124b`, parameterized by `ChildKnowledgeAfter` + $\kappa$). |
-| `monolithic_doomed_of_supports`, `monolithic_multiNode_rom_sound`, `monolithic_aggrTree_rom_sound`, `monolithic_goldilocksExt3_blake3_256_classical_rate_127`, `monolithic_goldilocksExt3_blake2b512_rate_128`, `monolithic_sponge_starkTensor_rom_sound` | `Ix/Cert/Aggr/MonolithicRom.lean` | Single-oracle straight-line multi-node ROM extraction without $-\log_2 M$ union-bound loss (conditional on `hExtract`), comparing BLAKE3-256 (`127b` rate) vs. BLAKE2b-512 (`128b` rate). |
-| `Blake3BindingOn`, `blake3BindingOn_of_bool`, `canonicalAggrDecodersOn_commitments`, `canonicalAggrDecodersOn_wireStmts`, `demoTwoLeafTable_binding` | `IxCCAiur/Compression/Refine/AggrTreePinned.lean` | Witness-local decidable finite-domain BLAKE3 collision-freeness (zero global injectivity axiom), non-vacuously inhabited on real `Address.blake3Pure`. |
-| `wellFounded_logDep_of_not_hasBad`, `prob_not_wellFounded_logDep_digest_le`, `prob_aggrDerivation19_checkEnv_unsound_le`, `closedShardPartition_of_acyclic_shards` | `Ix/Cert/Aggr/HashAcyclicity.lean` | Discharges conditional-shard `WellFounded Dep` and `ClosedShardPartition.dagClosed` acyclicity under a 256-bit ROM with error $\le R Q (Q+1) / 2^{257}$. |
-| `recursionMirrorH2_lenient`, `recursionMirrorH2_of_retainedOkB`, `outerSource_recursionEntry_knownClaims`, `recursionEntryH2_of_strict64` | `IxCCAiur/Compression/Refine/Outer/EntryH2.lean` | Unconditional closure of `H-2` (`RecursionMirrorH2` / `RecursionEntryH2`) connecting outer shrinker entry points to inner recursion mirrors. |
-| `evalAbi_discharges_hLinkSound`, `evalAbi_discharges_hLinkSound_concrete`, `acceptedAggrTree_linked_evalAbi_sound` | `IxCCAiur/Compression/AggregateSpec.lean` | Discharges dynamic-circuit linking (`hLinkSound` for Shapes 17–18, covering `ElabClaim`/`ElabFLT` and `verifySoundShipped`) under fixed VK. |
-| `outerVerify_sound`, `outerVerify_zk_sound`, `outerVerify_zk_sound_bits_123`, `outerVerify_tiling2Mixed_sound_of_outerCompactStrict`, `outerVerify_tiling2Single_sound_of_outerCompact`, `starkShrinkNarrow_compressWrap_evalFn_of_single`, `starkShrinkNarrow_fixedHop_evalFn_of_single` | `Ix/Cert/MultiStark/{OuterSound,OuterZkSound}.lean`, `Ix/Cert/ProgramBridge/OuterTiling2Sound.lean` | End-to-end 4-hop compiled shrinker (`LeanTiling2V1`) soundness for Option B (`MixedCompact`) and Option C (`SingleCircuit`, unconditionally active) under offline `FixedKeygen.fixedRoot`. |
-| `verifyEp1BalancedCompiled_eq`, `verifyEp1BalancedCompiled_frame_accepts`, `verifyEp1BalancedCompiled_sound_tight_ep1`, `verifyEp1BalancedCompiled_sound_bits_124_ep1` | `Ix/Cert/MultiStark/{OuterCompiled,OuterCompiledSound}.lean` | Path 1A semantic equality and Route D 124-bit byte-ROM soundness for the zero-libc x86-64 compiled EP1 balanced STARK verifier ELF. |
-
-### C.2 TruthLib Prototype Ecosystem Completeness Schema (29-Library Paper Cohort & `ix-corpus-v4` Catalog)
-
-To stress-test safe completeness across diverse real-world Lean 4 codebases, Ix maintains the pinned `ix-corpus-v4` prototype `TruthLib` ecosystem catalog (`120` candidate git packages, `4` explicitly excluded, `78` native member fidelity drivers on Lean `v4.34.1`, serving as the empirical prototype for the companion `TruthLib` paper). For the paper evaluation, we report a structured **29-library completeness cohort** comprising `Init+Std`, `Mathlib`, and **27 representative `TruthLib` ecosystem libraries** spanning mathematics, formal verification, physics, and cryptography:
-
-| Cohort Tier | Representative Libraries (29 Total) | Metrics Pinned in `data/v05_manifest.json` (`[TBD: v0.5 pin]`) |
-|---|---|---|
-| **Core Spine (2)** | `Init+Std`, `Mathlib` (`d13f23b7`) | Source decls, unique IxON v5 consts, `.ixe` raw / `zstd -19`, `IxCK` 1-CPU & 32-CPU wall time, `100%` safe coverage (`99.995%` / `99.999%` of non-internal decls, excluding only the 5 compiler-trust sentinels), `IxVM` prove/verify status |
-| **Mathlib Spine & Tactic Infrastructure (7)** | `Batteries`, `Aesop`, `Qq`, `Plausible`, `ImportGraph`, `ProofWidgets`, `Cli` | Same per-library schema (verifying zero blocked safe theorems, role-table binding hash, round-trip decompilation parity) |
-| **Frontier Mathematics (10)** | `FLT` (Imperial), `Carleson`, `PrimeNumberTheoremAnd`, `PrimeGapsLib`, `Toric`, `Apportionmentlib`, `GibbsMeasure`, `Statlib`, `LeanCert`, `LeanMachineLearning` | Same per-library schema (explicitly tagging any upstream `sorry` counts separately from `IxCK` safe-theorem acceptance) |
-| **CS, Verification, Crypto & Standalone (10)** | `LeanSha256`, `Quantum4Lean`, `Pacioli`, `Parser`, `MD4Lean`, `LSpec`, `LeanSearchClient`, plus 3 additional `ix-corpus-v4` native-driver packages pinned at freeze | Same per-library schema (exercising zero-Mathlib packages, C-vendored FFI wrappers, and cross-toolchain compatibility) |
-
-### C.3 AWS EC2 Hardware Tiers and Cost Normalization
-
-All `v0.5.0` proving and host-checking runs in Tables 4–5 are normalized to four standard AWS EC2 instance types (On-Demand US-East hourly pricing pinned in `data/v05_manifest.json` at release freeze):
-
-| Instance Type | Accelerator / VRAM | Host CPU / RAM | Role in Paper Tables | Cost Normalization Formula |
-|---|---|---|---|---|
-| **`g7e.8xlarge`** | 1× NVIDIA RTX PRO 6000 Blackwell (96 GB GDDR7) | 32 vCPU / 256 GiB RAM | Table 4 (`Init+Std`, `Mathlib` 1-GPU) | `wall_hours × rate(g7e.8xlarge)` |
-| **`g7e.24xlarge`** | 4× NVIDIA RTX PRO 6000 Blackwell (384 GB GDDR7) | 96 vCPU / 1 TiB RAM | Table 4 (`Init+Std`, `Mathlib` 4-GPU) & **Table 5 (all 5 Flagships)** | `wall_hours × rate(g7e.24xlarge)` |
-| **`p5en.48xlarge`** *(1×/4×/8× H200 slices)* | 8× NVIDIA H200 (141 GB HBM3e each, 1.13 TB total) | 192 vCPU / 2 TiB RAM | Table 4 (`Init+Std`, `Mathlib` H200 comparison) | `wall_hours × (k / 8) × rate(p5en.48xlarge)` for $k$-GPU slice (clearly labeled) |
-| **`r8i.16xlarge`** | None (CPU-only reference) | 64 vCPU (32 Xeon 6975P-C cores) / 512 GiB RAM | Table 4 CPU reference, `IxCK` checking, `OuterCompiled` verify, and `IxCC` clean-room K1–K5 suite | `wall_hours × rate(r8i.16xlarge)` |
-
-*Prover Memory Controls:* Default GPU proving uses `AIUR_TRACE_SHARD_MAX_CELLS=2000000000` (`~84.4 GiB` peak on 96 GB Blackwell), `AIUR_GPU_TRACE=compiled+generated`, `AIUR_RECORD_MAX_BYTES=128 GiB`, and `--max-ram` matching host RAM less 20% headroom (`docs/hardware.md`).
-
-### C.4 Reproducible 0.5 Artifact Pins, Manifest-to-Paper Pipeline, and Nix Build Workflow
-
-Every numeric cell in the paper is generated deterministically from a single versioned manifest (`data/v05_manifest.json`, validated by `data/v05_manifest.schema.json`) with zero manual LaTeX transcription:
-
-```sh
-# 1. Validate the frozen 0.5 benchmark manifest & schema (stdlib Python 3 only)
-python3 scripts/gen_paper_assets.py --check
-
-# 2. Deterministically emit LaTeX macros (numbers_v05.tex), booktabs tables (tab_*.tex),
-#    and synchronized Markdown tables (tables_v05.md) into generated/
-python3 scripts/gen_paper_assets.py --out-dir generated
-
-# 3. Verify manuscript consistency, git-grep theorem grounding, BibTeX hygiene, and claims ledger
-python3 scripts/check_paper_guards.py --verbose
-
-# 4. Reproducible Nix build of the paper
+In the 28-byte constant, `D0 09 00` encodes a `safe` theorem (`kind = 2`,
+`safety = 1` $\Rightarrow (2 \ll 2) \mathbin{|} 1 = \mathtt{09}$) with `00`
+universe parameters; `92 00 10 11` and `82 00 10 10` are the flattened two-binder
+`All` and `Lam` telescopes; `00`, `00`, and `01 00` encode $S = []$, $R = []$,
+and $U = [0]$; and the trailing 13 bytes encode the two root `BinderBlock`s
+(`00 00 00` for the type and `00 01 00` for the value, each holding two `01`
+bytes packing `PropWhen.zero` with default `AllMode` `0x00`). Renaming `propId`,
+`P`, or `h` modifies only Segments 4–5, leaving $a$, $r$, and $d$ bit-for-bit
+identical.
+
+### A.7 Serialization and Content-Addressing Benchmark Comparison
+
+The table below compares `ixon-v5` across `Init+Std` and `Mathlib` against Lean
+4's native `.olean` region dumps, `lean4export` NDJSON 3.1 (used by
+`nanoda_lib`, `Comparator`, and `con-leche`), and `HashMath` (Schlesinger,
+2026) in both full-shattering (Mode A) and shared-DAG-only (Mode B) regimes.
+Pinned `v0.5` re-measurement slots (including the measured `260.6 MB` role-bound
+`ixon-v5` `Init+Std` `.ixe`, versus `122.7 MB` in anonymous `v4` prior to inline
+`PropWhen`/`AllMode` binder tables and bound role metadata) appear alongside
+prior reference corpus measurements in parentheses[^format-notes]:
+
+| Dimension | `.olean` | `lean4export` | `HashMath` Mode A | `HashMath` Mode B | `IxON` v5 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| Wire format | C++ heap dump | NDJSON 3.1 | Canonical binary | Canonical binary | **Binary `TagN` v5** |
+| $\alpha$-invariant ID | No (nominal) | No (seq. IDs) | Yes (SHA-256) | Yes (SHA-256) | **Yes (BLAKE3)** |
+| Subterm sharing | Heap pointers | Exporter `ie` | Global DHT ($>33$ B) | DAG DHT ($>33$ B) | **Certified 3-phase** |
+| Verified codec | No | No | No | No | **Yes (`IxCK`)** |
+| `Init+Std` raw (MB) | -- | `[TBD]` (622.4) | `[TBD]` (958.7) | `[TBD]` (451.4) | **260.6** (122.7 v4) |
+| `Init+Std` `zstd -3` (MB) | -- | `[TBD]` (106.9) | `[TBD]` (904.3) | `[TBD]` (212.7) | `[TBD]` (**54.4**) |
+| `Init+Std` `zstd -19` (MB) | `[TBD]` (139.6) | `[TBD]` (69.5) | `[TBD]` (832.7) | `[TBD]` (161.1) | `[TBD]` (**38.1**) |
+| `Mathlib` raw (MB) | -- | `[TBD]` (6,342.7) | `[TBD]` (9,280.1) | `[TBD]` (4,262.7) | **2,405.2** (1,195.5 v4) |
+| `Mathlib` `zstd -3` (MB) | `[TBD]` (1,038.6) | `[TBD]` (1,043.8) | `[TBD]` (9,073.4) | `[TBD]` (2,413.8) | `[TBD]` (**621.4**) |
+| `Mathlib` `zstd -19` (MB) | `[TBD]` (929.8) | `[TBD]` (675.0) | `[TBD]` (--) | `[TBD]` (1,999.1) | `[TBD]` (**443.7**) |
+| `Mathlib` bodies raw (MB) | -- | -- | `[TBD]` (5,910.1) | -- | `[TBD]` (**882.2**) |
+| `Mathlib` bodies `zstd -19` (MB) | -- | -- | `[TBD]` (5,263.7) | -- | `[TBD]` (**194.2**) |
+| Round-trip fidelity | Exact (Lean) | Lossy `ie` | Partial | Partial | **Exact (Segments 4–5)** |
+
+[^format-notes]: Stock `lean4export` omits `isInternal` roots (`13,630` declarations in `Init+Std` and `64,538` in `Mathlib`) and keys its `ie` sharing table on `Expr.eqv`, overwriting binder names across $\alpha$-equivalent subterms. Unmodified `HashMath` covers `64.9%`/`67.8%` of `Init+Std`/`Mathlib`, and an unshattered-tree bug in its `Subterm.lean` inflates unpatched output to `4.09 TB` / `46.58 PB`; the table reports patched `HashMath`, where Mode A shatters every node $>33$ B into a global hash table (`10.26M` / `101.11M` entries) and Mode B shatters only shared DAG nodes $>33$ B (`1.11M` / `11.03M` entries).
+
+Three architectural differences drive the compression and verification gaps
+above:
+
+1. **Local three-phase sharing vs. global 32-byte digest shattering.** Inline
+   cryptographic hash pointers (`HashMath`'s 33-byte `href` nodes) cannot
+   profitably share any subterm of 33 bytes or less and inject high-entropy
+   32-byte digests directly into expression spines, defeating downstream LZ/entropy
+   coding (`1,999.1 MB` even after `zstd -19` in Mode B). Isolating 32-byte
+   digests into per-constant `refs` tables while sharing subterms down to 2 bytes
+   via 1–2 byte `TagN(4)` `Share` indices yields a $4.5\times$ smaller
+   `zstd -19` footprint than `HashMath` Mode B and $2.1\times$ smaller than
+   compressed `.olean` files.
+2. **$\alpha$-quotienting without metadata loss or text-parsing overhead.**
+   Collapsing $\alpha$-equivalent proof terms into a single Segment-2 entry
+   deduplicates boilerplate proofs while preserving exact source binder names
+   and syntax in Segments 4–5, whereas NDJSON text parsing alone accounted for
+   $1.85 \times 10^{12}$ instructions ($18.1\%$ of total checking time) in
+   `con-leche`'s profiling of `Mathlib`.
+3. **Field-independent BLAKE3-256 vs. algebraic sponges.** Algebraic hashes such
+   as Poseidon2 reduce raw multiplication counts for in-circuit hashing, but run
+   orders of magnitude slower on CPUs across multi-gigabyte libraries, carry a
+   shorter cryptanalytic track record, and tie every mathematical content
+   address permanently to a single prime field. `IxON` commits all identities
+   with standard BLAKE3-256 (multi-GB/s host throughput, field-independent
+   256-bit addresses, 127.71-bit classical sponge ceiling, and 84/83-bit
+   BHT/CMS19 quantum collision bounds) while `IxVM` and `CertiFRI` amortize
+   in-circuit BLAKE3 verification through lookup-accelerated `UInt8`/`UInt32`
+   chips and horizontal SIMD-lane vectorization.
+
+## Appendix B: IxCC Intermediate Representations and Benchmarks
+
+### B.1 Shared Front-Half IR Ladder and Set-Theoretic Grounding
+
+`IxCC` lowers authenticated `ixon-v5` declarations through a four-stage shared
+front half (`IxON -> Src -> Lam -> Anf -> Fir`, rechecked end-to-end by
+`IxCC.Recheck.runFir`; §6.1) structured around produce-and-recheck translation
+validation (`TLang`, `TSim`, `TRefines`), in which untrusted optimization passes
+emit candidate lowered programs together with compact replay witnesses checked
+by small proved validators:
+
+1. **`IxON -> Src` (+ `SrcG` relational overlay) and set-theoretic grounding.**
+   `IxCC.Argument.readAligned` ingests authenticated `.ixe` bytes
+   (`readAligned_closed`), extracts executable `IxCC.Src` definitions, and
+   grounds their operational evaluation directly inside `IxCK`'s set-theoretic
+   model $\mathcal{M}$ (`Ix.Kernel.Model V env`) via `IxCC.Grounding`
+   (`rootSound`, `rootSound_noCanon`, `rootSound_678`) and the aligned-reading
+   bridge (`KeptExactX`, `aligned_bridge_of_keptExact_readAligned`). `SrcShape`
+   certifies escape-free value shapes and progress
+   (`plain_exe_sound_of_neverWrong`). Over the same `Src.Program` AST, `SrcG`
+   (`IxCC/IxCC/Src/EvalG.lean`) defines a thin relational semantics for
+   `checked def` / `@[circuit_guess]` hints (`guess f c θ` carrying a proof
+   $\theta : \forall xs\,y,\ c\,xs\,y = \mathrm{true} \to y = f\,xs$, validated
+   by `IxCC.Src.Table.Guess.checkGuess`); native compilation retains pure
+   functional semantics while `IxCCAiur`'s `GuessLower` rewrites verified hints
+   into nondeterministic circuit advice plus Boolean checks.
+2. **`Src -> Lam` (level-exact erasure).** Erases proof terms, type indices, and
+   universe parameters using `ixon-v5`'s verified `PropWhen` binder annotations
+   (`IxCC.Src.Relevance.Proof.ModeEq.check_modeEq`), lowering structural
+   recursors and quotient eliminators into flat constructor pattern matches.
+3. **`Lam -> Anf` (A-normalization, specialization, and 0-CFA).** Performs
+   A-normalization, bounded shrinking, dead-code pruning, and size-guarded
+   inlining (`IxCC/IxCC/Anf/Pipeline.lean`), partial-application specialization
+   (`Anf.Specialize.Def.pap`), and whole-program 0-CFA defunctionalization,
+   eliminating all indirect higher-order calls.
+4. **`Anf -> Fir` (typed first-order IR).** Emits typed first-order procedures
+   with explicit constructor layouts and value shapes (`IxCC.Fir.Program`,
+   rechecked by `IxCC.Recheck.runFir`), forming the shared branch point between
+   the native x86-64 backend and the `Aiur` circuit backend.
+
+### B.2 Native x86-64 ELF64 and Formal Aiur Backends
+
+- **Native x86-64 ELF64 backend (`Fir -> Own -> Cfg -> Lir/Opt -> Xv -> X86 ELF64`):**
+  - `Own`: borrow inference, Perceus functional-but-in-place (FBIP) reference
+    counting, Kosaraju-guarded `SmallInline`, and `PreLoopAlias`.
+  - `Cfg`: algebraic data-type layout, closure records, unified 12/12 RC array
+    lowering (`arr_object_call_sound`, byte-level replay `RcReplay.runUnified`),
+    monomorphic `.w8`–`.w64` unboxed scalar arrays, and pure `IxMP`/`BigNat`
+    arbitrary-precision limb arithmetic (Karatsuba multiplication, Knuth
+    Algorithm D / Möller–Granlund division, and Lehmer GCD proved functionally
+    correct in Lean 4 with zero `libgmp` dependency). Under `--bignat`,
+    `BigNatReplay.run_sound` and `verifyExeBytes_bignat_sound` verify
+    `Src -> Fir` refinement, library-pinned (`"ixcc/bignat-cert/1"`)
+    zero-`natOverflow` limb arithmetic, and `Lir -> ELF64` machine-code
+    simulation, while `Fir/Cfg -> Lir` semantic refinement across
+    `Rt.BigNat.lowerRepBig` remains open in Release 0.5
+    (`provenanceCovered = false`, failing closed unless `--rc off --uncertified`
+    is passed).
+  - `Lir/Opt`: SSA global value numbering (GVN), loop-invariant code motion
+    (LICM), store-to-load forwarding, and bounds-check elimination (BCE)
+    validated per build by `Lir.Opt.validateCert` (`OptReplay.runOpt_sound`),
+    paired with directly verified `IfConv` conditional-move lowering
+    (`IxCC.Lir.Proof.Opt.IfConv`).
+  - `Xv -> X86 ELF64`: up to 14-GPR iterated register coalescing (`14` with
+    `allowRbp`, `13` when reserving a frame pointer), Ring-0 software-isolated
+    process (SIP) memory confinement, and zero-`libc` Linux x86-64 ELF64
+    emission over static `PT_LOAD` segments (`LayoutIs`) and five modeled Linux
+    syscalls (`prctl`, `seccomp`, `read`, `write`, `exit`). Default
+    `--embed-cert` appends a mode-`0x01` replay `.ix.cert` trailer checked
+    offline by `ixcc verify-exe` (`correctGroundedShipped_of_verifyExeBytesGroundedBytes`;
+    mode `0x02` reserves the envelope layout for succinct STARK trailers).
+- **Formal `Aiur` zkDSL backend (`IxCCAiur`):**
+  - *Unboxing, pointer boxing, and fuel erasure:* `TypedLower`, `Peephole`, and
+    `TypedWorld` unbox scalars and flat records; `&D<d>` pointer boxing enables
+    $O(1)$ `ptrEq` shortcuts (with exact forward completeness proved in
+    `Aiur/Aiur/Optimized/ExactCompleteness.lean` and
+    `IxCCAiur/IxCCAiur/OptimizedForwardBridge.lean`); and `FuelErase` removes
+    structural recursion fuel columns once `Depth` call-graph acyclicity holds.
+  - *Fail-closed `--certified-build` chip optimizers:* Admits `TypedLower`,
+    `PtrEqReflect`, `FuelErase`, `DeadFieldErase`, `SplitFastpath`,
+    `InlineFuse` + `StreamElim` (under `--params-entry`),
+    `CompressionIntrinsics` (`WitnessIO` streams and 11-domain BLAKE3),
+    `Grouping`, quotient-aware `DegreeBudget` (raising AIR constraint degree up
+    to $2^{\mathrm{log\_blowup}} + 1$ when LogUp columns already pay for that
+    quotient degree; `chosen_max_degree = 4` on pinned `IxVM-C`), and horizontal
+    `Vectorize` ($w_{\mathrm{lane}} \le 16$ with certified multi-lane row
+    weighting). Passes with standalone backward proofs not yet wired into
+    `--certified-build` (`GuessLower`, `PartialEval`, `FieldLower`) fail closed
+    unless `--uncertified` is specified explicitly.
+  - *Multi-STARK lowering:* `lowerFullSystemWithPolicy`
+    (`Aiur/Aiur/MultiStarkSpec.lean`, proved bidirectionally in
+    `MultiStarkBridge` and `MultiStarkBridgeForward`) lowers grouped chips to
+    `CertiFRI` AIR specifications, and `CompiledCert` (`AliasedTypedCert`) binds
+    the serialized `.ixa` package bytes.
+
+### B.3 Certified Key-Pinning Compiled STARK Verifiers (`OuterCompiled`)
+
+To remove the Lean 4 runtime, `libgmp`, and `glibc` from transparent outer proof
+verification (§6.2), `IxCC` compiles four key-pinning verifiers built atop
+`Ix/Cert/MultiStark/OuterCompiled.lean` into standalone zero-`libc` x86-64 ELF64
+executables carrying mode-`0x01` `.ix.cert` trailers (`~32.29 MB` / `30.79 MiB`
+each, trailer included). Every Goldilocks element $x < 2^{64} - 2^{32} + 1$ is
+represented as two unboxed `UInt32` limbs (`2xUInt32`) for exact $\mathbb{F}_p$
+and $\mathbb{F}_{p^3}$ arithmetic without 128-bit widening or heap allocation,
+and transcript hashing runs pure-`UInt32` BLAKE3 (`b3HashTranscriptSingle` /
+`B3Src`) over unboxed `.w32` arrays with zero external cryptographic FFI calls.
+
+Each shipped binary hard-codes its outer verifying-key digest
+(`blake3KeyDigest32`) and enforces `rejectInactivePreprocessed := true`
+(`Scripts/Ep1/elf-digests.txt` on commit `d4e9effa97`):
+
+| Profile | Lowering (`hops`, `lb`, region) | ELF size (B) | Pinned VK BLAKE3 prefix | ELF BLAKE3 prefix | Entry & 124-bit Route D soundness theorem |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `compact` | 1-hop `compiled-trace-v1` (`1`, `lb=4`, `1 GiB`) | `32,293,408` | `e7b0eade7a4b...` | `a3cd903d5c8c...` | `verifyEp1CompactPinned_sound_bits_124_ep1` |
+| `balanced` | 1-hop `compiled-trace-v1` (`1`, `lb=4`, `1 GiB`) | `32,289,880` | `9f47247711ec...` | `91fb7d20fba2...` | `verifyEp1BalancedPinned_sound_bits_124_ep1` |
+| `tiling2-compact` | 4-hop `lean-tiling2-v1` (`4`, `lb=5`, `64 MiB`) | `32,290,152` | `2245346c41dc...` | `6ce3abd93ddb...` | `verifyEp1Tiling2CompactPinned_sound_bits_124_ep1` |
+| `tiling2-balanced` | 4-hop `lean-tiling2-v1` (`4`, `lb=5`, `64 MiB`) | `32,293,720` | `8bf3019fe9db...` | `b90124cfba70...` | `verifyEp1Tiling2BalancedPinned_sound_bits_124_ep1` |
+
+At runtime, each ELF reads three length-prefixed byte slices from `stdin`
+(`[u32 vkLen][vk]`, `[u32 claimsLen][claims]`, `[u32 compactLen][compact]`),
+with public claim digests bound externally by the caller.
+`Scripts/VerifyEp1Elf.sh` audits each binary end-to-end via Route D
+(`IxCC.Correct.Ep1Bridge.verify_sound` in
+`IxCC/IxCCCorrect/Ep1Bridge/Shipped.lean`), composing machine-code refinement
+with 124-bit classical byte-ROM soundness (`ep1-pinned-keys` evaluates 1-hop
+`outerKeyCheck` in CI, while 4-hop fixed-root evaluation remains an explicit
+hypothesis; hiding `--stark-zk` outer proofs are checked by the Lean and Rust
+verifiers at 123.7-bit ROM rather than a compiled ELF in Release 0.5). Compiled
+ELFs verify an outer proof in seconds (`~2.8 s` on 1-hop; `~3.52 s` for dual
+`ix verify`, compared with `3.38–3.70 ms` in the unverified native Rust
+checker).
+
+### B.4 Full 34-Fixture $\times$ 10-Compiler Benchmark Suite and Unboxed-Array Ablation
+
+`IxCC` is evaluated across 34 benchmark fixtures partitioned into five suites
+(`Scalars`: 9, `Lists`: 5, `Trees`: 8, `Arrays`: 6, `Bignums`: 6) against nine
+peer compilers (`IxCC/benchmarks/comparisons/toolchains.json`): Lean 4 (`leanc -O3`),
+CompCert 3.16, CakeML v3479, OCaml 5.4+flambda, Koka 3.2.2, mode-annotated
+OxCaml (joining the clean-room `v0.5` run), Rust (`rustc -C opt-level=3`),
+Clang (`-O2`), and GCC (`-O2`). Scalar loops run under the in-process `Entry`
+timing harness to isolate tight loops from process spawn latency; the four
+heap-allocating suites run under the full-process `Lifecycle` (`Process`)
+harness across 5 warm iterations after 1 warmup (`getrusage` wall time and peak
+RSS). Static audit of `IxCC` on `d4e9effa97` (`IxCC/nix/ci-coverage.json`,
+`IxCC/IxCC/Tools/BuildGraph.lean`) records `1,340` production modules in
+`closure ["IxCC"]`, `2,167` CI-covered modules (`2,045` proof + `72` grounding +
+`50` target), `9,446` proof + `641` grounding + `342` target axiom assertions,
+and `0` trusted native BLAKE3 externs.
+
+In the full 34-fixture matrix below, `[TBD]` marks the clean-room `v0.5` EC2
+`r8i.16xlarge` rerun slot alongside paired directional reference medians; `--`
+denotes excluded or unsupported peer cells (`sum-loop` on Rust/Clang, where LLVM
+folds the closed-form summation to $O(1)$ `0 ns`; Koka on non-list/tree suites;
+CompCert on `rbmap_checkpoint`/`binarytrees` twin harnesses; and `Bignums` run
+under `IxCC --bignat` partial-replay mode):
+
+| Suite | Fixture | `IxCC` v0.5 | `IxCC` Ref. | Lean 4 | CompCert | CakeML | OCaml | Koka | Rust | Clang | GCC |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| Scalars | `fib` | `[TBD]` | 236.3 ms | 404.1 ms | 423.5 ms | 553.3 ms | 373.0 ms | -- | 183.4 ms | 173.6 ms | 84.22 ms |
+| Scalars | `sum-loop` | `[TBD]` | 20.81 ms | 93.35 ms | 21.36 ms | 132.7 ms | 41.90 ms | -- | -- | -- | 20.80 ms |
+| Scalars | `ackermann` | `[TBD]` | 28.95 ms | 36.01 ms | 41.64 ms | 52.98 ms | 32.21 ms | -- | 24.43 ms | 28.46 ms | 13.38 ms |
+| Scalars | `tak` | `[TBD]` | 3.12 ms | 4.52 ms | 4.37 ms | 5.74 ms | 3.16 ms | -- | 2.81 ms | 2.76 ms | 1.70 ms |
+| Scalars | `gcd` | `[TBD]` | 230 ns | 226 ns | 158 ns | 267 ns | 212 ns | -- | 163 ns | 167 ns | 160 ns |
+| Scalars | `collatz` | `[TBD]` | 100.3 ms | 260.1 ms | 144.1 ms | 564.7 ms | 228.2 ms | -- | 82.04 ms | 83.24 ms | 112.1 ms |
+| Scalars | `prime-count` | `[TBD]` | 234.5 ms | 375.4 ms | 258.2 ms | 622.0 ms | 254.0 ms | -- | 224.0 ms | 219.6 ms | 259.4 ms |
+| Scalars | `even-odd` | `[TBD]` | 40.4 $\mu$s | 951.6 $\mu$s | 60.8 $\mu$s | 147.9 $\mu$s | 80.6 $\mu$s | -- | 41.4 $\mu$s | 41.0 $\mu$s | 80.3 $\mu$s |
+| Scalars | `sfib` | `[TBD]` | 43.63 ms | 130.3 ms | 119.9 ms | 265.3 ms | 59.98 ms | -- | 30.23 ms | 29.32 ms | 30.66 ms |
+| Lists | `nqueens` | `[TBD]` | 505.8 ms | 956.0 ms | 762.5 ms | 1,316 ms | 746.4 ms | 507.9 ms | 694.7 ms | 702.1 ms | 718.7 ms |
+| Lists | `queue` | `[TBD]` | 113.1 ms | 202.1 ms | 196.6 ms | 486.1 ms | 435.5 ms | 271.3 ms | 276.7 ms | 167.2 ms | 167.4 ms |
+| Lists | `reverse` | `[TBD]` | 2,143 ms | 2,358 ms | 1,931 ms | 2,675 ms | 26,722 ms | 1,152 ms | 1,335 ms | 1,684 ms | 1,576 ms |
+| Lists | `foldl` | `[TBD]` | 1,471 ms | 6,451 ms | 1,914 ms | 4,409 ms | 1,380 ms | 2,837 ms | 1,592 ms | 1,576 ms | 1,454 ms |
+| Lists | `list-qsort` | `[TBD]` | 170.4 ms | 900.3 ms | 160.0 ms | 930.8 ms | 2,660 ms | -- | 183.3 ms | 159.7 ms | 142.4 ms |
+| Trees | `rbmap` | `[TBD]` | 516.2 ms | 515.3 ms | 585.3 ms | 922.6 ms | 329.0 ms | -- | 680.3 ms | 326.4 ms | 278.2 ms |
+| Trees | `rbmap_fbip` | `[TBD]` | 301.4 ms | 494.9 ms | 609.9 ms | 1,024 ms | 288.0 ms | -- | 767.8 ms | 354.4 ms | 296.0 ms |
+| Trees | `rbmap_checkpoint` | `[TBD]` | 4,744 ms | 5,104 ms | -- | 2,377 ms | 3,531 ms | -- | 3,543 ms | 4,216 ms | 4,093 ms |
+| Trees | `const_fold` | `[TBD]` | 1,129 ms | 2,435 ms | 2,638 ms | 2,271 ms | 6,809 ms | 1,405 ms | 3,286 ms | 2,667 ms | 2,374 ms |
+| Trees | `binarytrees` | `[TBD]` | 3,957 ms | 4,237 ms | -- | 7,029 ms | 4,223 ms | 4,687 ms | 9,898 ms | 2,601 ms | 1,354 ms |
+| Trees | `deriv` | `[TBD]` | 27.14 ms | 22.01 ms | 59.31 ms | 36.46 ms | 26.86 ms | 15.96 ms | 55.22 ms | 45.75 ms | 43.33 ms |
+| Trees | `knuth-bendix` | `[TBD]` | 474.5 ms | 582.7 ms | 343.2 ms | 745.1 ms | 279.9 ms | -- | 346.6 ms | 335.4 ms | 277.8 ms |
+| Trees | `boyer` | `[TBD]` | 452.1 ms | 509.4 ms | 557.0 ms | 900.2 ms | 375.6 ms | -- | 442.0 ms | 551.1 ms | 488.0 ms |
+| Arrays | `fannkuch` | `[TBD]` | 950.5 ms | 1,159 ms | 146.7 ms | 497.7 ms | 159.3 ms | -- | 164.3 ms | 156.0 ms | 160.7 ms |
+| Arrays | `nsieve` | `[TBD]` | 119.0 ms | 142.3 ms | 40.88 ms | 137.1 ms | 62.84 ms | -- | 35.39 ms | 38.00 ms | 35.62 ms |
+| Arrays | `array-qsort` | `[TBD]` | 139.2 ms | 116.1 ms | 57.81 ms | 139.4 ms | 89.99 ms | -- | 55.82 ms | 55.31 ms | 55.93 ms |
+| Arrays | `aes` | `[TBD]` | 1,684 ms | 390.6 ms | 569.0 ms | 3,660 ms | 1,066 ms | -- | 65.53 ms | 61.29 ms | 78.44 ms |
+| Arrays | `blake3` | `[TBD]` | 107.0 ms | 49.40 ms | 21.61 ms | 756.8 ms | 31.85 ms | -- | 11.41 ms | 9.85 ms | 11.29 ms |
+| Arrays | `stark-key-validate` | `[TBD]` | 558.3 ms | 332.8 ms | 175.1 ms | 2,649 ms | 184.6 ms | -- | 38.14 ms | 45.30 ms | 55.36 ms |
+| Bignums | `big-fib` | `[TBD]` | 325.7 ms | 27.79 ms | 21.25 ms | 70,204 ms | 21.49 ms | -- | 20.19 ms | 19.62 ms | 19.50 ms |
+| Bignums | `factorial` | `[TBD]` | 465.2 ms | 68.14 ms | 52.36 ms | 166,463 ms | 49.35 ms | -- | 47.79 ms | 46.96 ms | 49.65 ms |
+| Bignums | `pi-digits` | `[TBD]` | 232.6 ms | 292.1 ms | 105.1 ms | 2,973 ms | 253.5 ms | -- | 97.45 ms | 93.65 ms | 100.5 ms |
+| Bignums | `big-mul` | `[TBD]` | 486.1 ms | 68.31 ms | 60.28 ms | 30,630 ms | 64.89 ms | -- | 62.27 ms | 62.21 ms | 60.24 ms |
+| Bignums | `big-div` | `[TBD]` | 580.7 ms | 73.00 ms | 73.69 ms | 3,715 ms | 93.40 ms | -- | 69.99 ms | 69.05 ms | 73.14 ms |
+| Bignums | `big-gcd` | `[TBD]` | 106.3 ms | 37.32 ms | 38.58 ms | 10,504 ms | 36.83 ms | -- | 34.79 ms | 34.88 ms | 33.53 ms |
+
+Isolating monomorphic `.w8`–`.w64` unboxed scalar arrays, hoisted uniqueness
+checks, certified LICM/BCE, and bit-operation fusion on the six array and
+cryptographic workloads shrinks `.text` code size by `29%–56%` while yielding
+`1.30–2.74x` speedups over boxed arrays:
+
+| Array / Crypto Fixture (Input) | `v0.5` Pin | Boxed Baseline | Lean Ref. | Unboxed + Opt | Speedup | `.text` Code Size |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `aes` (`200000`) | `[TBD]` | 1,577 ms | 1,575 ms | 575.0 ms | **2.74$\times$** | `112.7 -> 65.9 KiB` (`-42%`) |
+| `stark-key-validate` (`4000`) | `[TBD]` | 534.3 ms | 481.3 ms | 295.0 ms | **1.81$\times$** | `249.5 -> 176.7 KiB` (`-29%`) |
+| `blake3` (`4194304`) | `[TBD]` | 98.71 ms | 91.48 ms | 55.00 ms | **1.79$\times$** | `51.0 -> 22.8 KiB` (`-55%`) |
+| `fannkuch` (`10`) | `[TBD]` | 774.3 ms | 703.8 ms | 451.5 ms | **1.71$\times$** | `21.6 -> 13.7 KiB` (`-37%`) |
+| `array-qsort` (`1000000`) | `[TBD]` | 131.0 ms | 125.0 ms | 93.00 ms | **1.41$\times$** | `20.1 -> 8.8 KiB` (`-56%`) |
+| `nsieve` (`10`) | `[TBD]` | 119.0 ms | 118.5 ms | 91.50 ms | **1.30$\times$** | `8.7 -> 4.9 KiB` (`-44%`) |
+
+### B.5 Hand-Authored `IxVM-A` vs. Compiled `IxVM-C` Ablation
+
+Compiling `IxCK` through `IxCCAiur` into the pinned `20.9 MB` `IxVM-C` `.ixa`
+package (`560` circuits, `31` allowlisted bindings, $2^{39}$ row cap,
+$2^{62} - 1$ fuel-erasure minimum, `chosen_max_degree = 4`, package BLAKE3
+`8892cde1cd22...`) cuts VM-specific refinement proof volume by $4.4\times$ while
+closing the initial $31.47\times$ unoptimized FFT gap to within
+$1.31\times\text{--}1.35\times$ of hand-authored `IxVM-A` on identical
+single-SHA 31-shard schedules on a single NVIDIA RTX PRO 6000 Blackwell (96 GiB
+VRAM):
+
+| Ablation Dimension | Hand-Authored `IxVM-A` (`aggregation-a`) | Compiled `IxVM-C` (`IxCCAiur` + `aggregation-c`) | Delta / Ratio |
+| :--- | :--- | :--- | :--- |
+| VM source & refinement proofs (`eb7dcc1339`) | `IxVM_A` `64,742` LOC (`149` mods) + `IxVM_A_Refinement` **`487,940` LOC** (`810` mods) | `IxCCAiur/IxVM/` **`111,292` LOC** (`25` mods) atop reusable `IxCCAiur` (`1,060,572` LOC, `767` mods) | **$4.4\times$ less** VM-specific proof |
+| `Reveal` / `Contains` Exact FFT *(pre-freeze)* | `1.00`$\times$ | `1.08`$\times$ / `1.09`$\times$ (pre-pointer-boxing) | Near-parity |
+| `Init+Std` unoptimized $\to$ + hot grouping *(pre-freeze)* | `1.00`$\times$ | `31.47`$\times \to$ `14.67`$\times$ (Exact FFT before `ptrEq` + `InlineFuse` + `DegreeBudget`) | `-53%` from grouping alone |
+| `Init+Std` GPU prove (`3` shards, `1x` RTX PRO 6000) | **`6m 26s`** (`386.1 s` leaf+aggr; `11m 22s` TR `404.3 KiB` / `13m 17s` ZK `467.4 KiB`) | `8m 38s` (`517.7 s` leaf+aggr; `13m 08s` TR `407.1 KiB` / `15m 03s` ZK `470.8 KiB`) | `1.34`$\times$ leaf+aggr; `1.13–1.16`$\times$ E2E |
+| `Mathlib` GPU prove (`31` shards, `1x` RTX PRO 6000) | **`40m 48s`** (`2,447.8 s` leaf+aggr; **`45m 54s` TR** `403.7 KiB` / **`47m 52s` ZK** `464.5 KiB`) | `55m 08s` (`3,307.7 s` leaf+aggr; `60m 49s` TR `404.3 KiB` / `62m 42s` ZK `467.7 KiB`) | `1.35`$\times$ leaf+aggr; `1.31–1.32`$\times$ E2E |
+| Standalone `Blake3` chip *(pre-freeze ablation)* | `819` cols / `1.82 MB`; 1-lane ROM | **`547` cols / `1.48 MB`**; **`1.86`$\times$ faster**, `-48.4%` cells (4-lane ROM) | Smaller & faster |
+
+## Appendix C: Mechanized Proofs, Assurance Ledger, and Reproducibility
+
+### C.1 Axiom Hygiene, Kernel Replay, and Definitional Closure Manifests
+
+Every theorem, definition, and audit predicate listed in this appendix is
+checked directly against the Release 0.5 `ix` (`eb7dcc133900e82ede5d69290f8c577083afb987`)
+and `CertiFRI` (`784c2b8995cd581e7088e8332d74845db6c76fbf`) Lean 4
+source trees. Continuous integration enforces three orthogonal checks across all
+mechanized proofs:
+
+1. **Proof-body axiom fences.** Every endpoint theorem carries
+   `#guard_msgs (whitespace := lax) in #print axioms` and `#guard_module_axioms`
+   assertions fencing transitive proof bodies strictly inside Lean's three
+   standard axioms (`[propext, Classical.choice, Quot.sound]`), with zero
+   `sorry`, zero `Lean.ofReduceBool` or `Lean.trustCompiler`, and zero custom
+   postulates.
+2. **Independent kernel replay.** `Scripts/KernelReplay.lean` replays imported
+   `.olean` environments from scratch through Lean 4's `replayFromImports`
+   checker so elaborator or serialization bugs cannot bypass kernel checking.
+3. **SHA-256 definitional closure manifests.** Ten committed manifests in
+   `Tests/Fixtures/*-closure-manifest.txt` hash the transitive type closures of
+   `1,465` root declarations (`CompiledIxVMClosureManifest` pins `466` roots and
+   `60,012` transitive constants under SHA-256 prefix `9a55226bbd5c`), failing
+   CI if any upstream statement or specification definition drifts by a bit.
+
+Throughout the tables below, $\kappa$ denotes the 65-byte (or 97-byte with user
+axioms) `ClaimContext`, $\varepsilon_{\mathrm{hop}}$ the per-hop recursive
+knowledge-extraction error budget, $Q$ adversary oracle queries, $T$ and $T_2$
+single-run and two-run classical byte-ROM hashing work
+($(N_T + Q) + (N_T + N) + W$), $M = Q + N_v + 2N_T$ total standard-QRO queries,
+$\mathcal{M}$ a set-theoretic model in `Ix.Kernel.SetTheory V`, and $K(\beta)$
+the 13-role literal compatibility class of toolchain role binding $\beta$.
+
+### C.2 Mechanized Theorem Inventories
+
+#### Kernel, Sharing, and Lean-to-IxON Export (`IxCK`, `IxSharingVerify`, `Ix.Cert`)
+
+| Verified Theorems & Predicates | Repository Modules | Statement Summary |
+| :--- | :--- | :--- |
+| `Ix.Kernel.model_exists`, `model_exists_cfg`, `model_exists_of_no_user_axioms`, `carneiro_implies_setTheory`, `carneiro_implies_vset_omegaUniverses` | `IxCK/Kernel/MainTheorem.lean`, `Models/SetTheory/IxSetTheoryModel/Carneiro.lean` | Every certified kernel environment admits a set-theoretic model $\mathcal{M}$ in any `Ix.Kernel.SetTheory V` (instantiated by Aczel's `VSet` under `VSet.OmegaUniverses`, derived one-way from Carneiro's `OmegaInaccessibles`). |
+| `checkBytes_has_model`, `checkBytes_no_proof_of_False`, `checkBytesTiered_has_model`, `checkBytesTiered_typed`, `checkBytesProjection_has_model` | `IxCK/Kernel/Admission/{Theorems,TierTheorems}.lean`, `Ix/Ixon/Authenticated/Theorems.lean` | Acceptance of authenticated constant/blob bytes and 108-role binding by `checkBytes` under `Address.blake3Pure` yields `Nonempty (Ix.Kernel.Model V env)` and rules out any inhabitant of the bound `False` role. |
+| `checkBytes_authentic`, `checkBytes_reading`, `checkBytes_binding` | `IxCK/Kernel/Admission/Theorems.lean`, `Ix/Ixon/Authenticated/Theorems.lean` | Byte-level acceptance implies `Admission.Authentic`, `Admission.RecordsRead`, and `Admission.BindingAdmitted` over the `E8 03` 108-role specification. |
+| `canonicalSharingTiered_family_least`, `optimizeUniform_minimum`, `allocate_optimal` | `IxSharingVerify/{CanonicalProduction,UniformOptimality,TieredGuard}.lean` | Phase-1 family minimality (`sharing-k16-greedy-v1`), exact branch-and-bound reference optimality, and tiered `TagN(4)` slot-allocation optimality across 276 audited roots. |
+| `Ix.Cert.ReaderStreamsTrace.compileCorrect`, `CompileCorrect.nominalPullback`, `IxonCommutesCovering.nominalPullback` | `Ix/Cert/CompileCorrectProof.lean`, `Ix/Cert/CompileCorrect.lean` | Forward Lean-to-`IxON` export soundness (`IxonAcceptsRef`, injective `RenamesSource`, strengthened 14-law value models) and set-model pullback. |
+
+#### Native Compiler, Grounding, and Self-Certifying ELFs (`IxCC`)
+
+| Verified Theorems & Predicates | Repository Modules | Statement Summary |
+| :--- | :--- | :--- |
+| `IxCC.Grounding.rootSound`, `rootSound_noCanon`, `rootSound_678`, `lawsNoCanon_of_model` | `IxCC/IxCCGrounding/{Root,Adapt678,Fence}.lean` | Grounds `IxCC.Src` big-step operational evaluation inside `Ix.Kernel.Model V env` without canonicity axioms. |
+| `IxCC.Argument.readAligned`, `readAligned_closed`, `KeptExactX`, `aligned_bridge_of_keptExact_readAligned` | `IxCCArgument/IxCCArgument/{AlignedRead,AlignedFence}.lean` | Proves unconditional `ReadClosed` closure for aligned `IxON` readings and bridges `IxCK`/`IxVM` environments to `IxCC.Src`. |
+| `arr_object_call_sound`, `RcReplay.runUnified`, `soundUnified`, `soundUnified_bytes_at` | `IxCC/IxCC/Cfg/Rc/Proof/Array/Sound.lean`, `IxCC/IxCC/Recheck/Rc/{Replay,Proof/UnifiedSound,Proof/ByteSound}.lean` | Certified unified 12/12 Perceus reference-counted array lowering and byte-level object replay. |
+| `Lir.Opt.validateCert`, `OptReplay.runOpt_sound`, `BigNatReplay.run_sound`, `verifyExeBytes_bignat_sound` | `IxCC/IxCC/Lir/Opt/Driver.lean`, `IxCC/IxCC/Recheck/{OptReplay,BigNatReplay}.lean`, `IxCC/IxCC/Exe/Cert/Proof.lean` | Validated SSA `--opt` replay (`runOpt_sound`) and `"ixcc/bignat-cert/1"` replay proving zero `natOverflow` (`Rt.BigNat.lowerRepBig` refinement open in 0.5). |
+| `plain_exe_sound`, `plain_exe_soundT`, `plain_exe_sound_of_neverWrong`, `admittedRing0Sip_multi_sip_frame` | `IxCC/IxCC/Exe/Plain/{Exe,Trap}.lean`, `IxCC/IxCC/Shape/Progress.lean`, `IxCC/IxCC/Ring0/Proof.lean` | End-to-end zero-`libc` x86-64 ELF64 machine-code refinement (static `PT_LOAD` + 5 modeled Linux syscalls) and multi-process Ring-0 SIP memory isolation. |
+| `verifySoundShipped_sound`, `verifySoundShippedMode02_sound`, `correctGroundedShipped_of_verifyExeBytesGroundedBytes`, `IxCC.Correct.Ep1Bridge.verify_sound` | `IxCC/IxCCCorrect/VerifySoundShipped.lean`, `IxCC/IxCCCorrect/Ep1Bridge/Shipped.lean` | Acceptance of a trailered ELF64 by `ixcc verify-exe` (mode `0x01` or replay-backed mode `0x02`) or Route D (`Ep1Bridge.verify_sound`) implies digest integrity and grounded machine-code refinement. |
+
+#### Circuit Language and Virtual Machines (`Aiur`, `IxCCAiur`, `IxVM-C`, `IxVM-A`)
+
+| Verified Theorems & Predicates | Repository Modules | Statement Summary |
+| :--- | :--- | :--- |
+| `Aiur.Generic.Specialized.evalCall_iff`, `Specialized.native_evalCall_iff`, `compiler_heap_sound` | `Aiur/Aiur/Generic/{Correctness,NativeSoundness}.lean`, `Aiur/Aiur/MemoryCorrectness.lean` | Bidirectional surface-to-compiled soundness and completeness for `Aiur` chips and hash-free `ROM` heap pointers. |
+| `Generic.Compiled.checkMemo_acyclic_sound`, `Optimized.ModulesArtifact.checkMemo_acyclic_sound`, `Optimized.Physical.Prepared.grouped_native_heap_sound` | `Aiur/Aiur/Generic/NativeCircuit.lean`, `Aiur/Aiur/Optimized/{NativeCorrectness,Grouping/Plan}.lean` | 24-bit `Depth` call-graph acyclicity (ruling out self-justifying LogUp cycles), prefix-sum selector exclusion, and grouped chip soundness. |
+| `lowerFullSystemWithPolicy`, `lowerFullSystem_satisfied_implies_checkMemo`, `lowerFullSystem_forward_of_checkMemo` | `Aiur/Aiur/{MultiStarkSpec,MultiStarkBridge,MultiStarkBridgeForward}.lean` | Bidirectional Multi-STARK AIR lowering bridge covering quotient-aware degree budgets, Stage-2 LogUp lookups, `MEMSEG` ROM, and `friAware`/`isZk` policies. |
+| `typed_circuit_sound_goldilocks`, `AliasedTypedCert.evalFn_alias_of_checkMemo`, `ValidDomainFlags`, `validDomainFlags_keyed` | `IxCCAiur/IxCCAiur/{TypedBackward,CompressionIntrinsics,Blake3KeyedSpec}.lean` | `IxCC -> Aiur` backward soundness over Goldilocks, entry ABI certification, and 11-domain `derive_key` BLAKE3 specifications. |
+| `CertifiedBuildBridges.typed_circuit_sound_big_firChain_inlineFuse_of_check_goldilocks`, `BoundHookBelow.ixvmC_sound_of_certifiedBindings23`, `SourceForward.ix_to_aiur_forward_sq1_to_sq5` | `IxCCAiur/IxCCAiur/{CertifiedBuildBridges,BoundHookBelow,SourceForward,Audit}.lean` | Certified `BigNat` circuit lowering, `InlineFuse` + `StreamElim`, allowlisted binding hooks, and forward completeness from `IxCC` to `Aiur`. |
+| `sq6_ptrEq_physical_complete_nonvacuous`, `MultiStarkForwardBridge.ix_to_aiur_forward_sq1_to_sq7_multistark_VSet`, `ixvmC_sound_of_stage2_segmented_goldilocks` | `Aiur/Aiur/Optimized/ExactCompleteness.lean`, `IxCCAiur/IxCCAiur/{OptimizedForwardBridge,MultiStarkForwardBridge}.lean` | Exact `ptrEq` forward completeness, non-vacuous Goldilocks witnesses, and segmented Stage-2 Multi-STARK soundness with $w_{\mathrm{lane}} \le 16$ lane weighting. |
+| `CertifiedBuild.RowCapPin.admitsLogicalRows_discharges_groupedClockBound`, `CompiledCert.AliasedTypedCert.artifactBytes_eq_package` | `IxCCAiur/IxCCAiur/{CertifiedBuild,CompiledCert,Audit}.lean` | Pins `IxVM-C` row capacity ($2^{39}$ rows, $2^{62} - 1$ fuel, 31 bindings, 20.9 MB `.ixa`) to `PinPolicy::CertifiedIxvm` (`crates/ixvm/src/pin.rs`). |
+| `compiled_ixvm_driver_single_run_soundness_strict`, `compiled_ixvm_driver_two_run_no_False_prob_strict`, `shipped_ixvm_driver_rowCap_2p39_hfuel_2p61_ok`, `shipped_ixvm_c_driver_fused_ok` | `IxCCAiur/IxCCAiur/IxVM/CompiledDriverBridge.lean` | Closes the 8-field `--params-entry` driver-to-`CertiFRI` seam with zero open `hGate`/`hLow`/`hDesc`/`hDepth`/`hbud` hypotheses given frontend/translator checks `hRunTrans`. |
+| `compiled_ixvm_certified_single_run_bits_124`, `compiled_ixvm_certified_two_run_bits_123`, `compiled_ixvm_driver_certified_check_no_False_VSet_bits_124`, `shipped_link_gate_single_run`, `cli_direct_accept_headline_event`, `IxVM.Refinement.Endpoint.circuitComposed` | `IxCCAiur/IxCCAiur/Compression/Refine/EndToEnd/{CompiledIxVM128,ShippedLinkGateSound,CliAcceptanceEvent}.lean`, `IxVM_A_Refinement/Endpoint/ComposedResidual.lean` | Concrete 124-bit single-run ($T / 2^{124}$) and 123-bit two-run ($T_2 / 2^{123}$) classical byte-ROM `VSet.{u}` `no-False` theorems (singletons and mutual definition projections `< 128`), CLI/link-gate bridges, and compiler-disjoint `IxVM-A` endpoint soundness. |
+
+#### Multi-STARK Protocol, QROM, HVZK, Negative Controls, and Protocol `v7` Foundations (`CertiFRI`)
+
+| Verified Theorems & Predicates | Repository Modules | Statement Summary |
+| :--- | :--- | :--- |
+| `curveListCA_fp3`, `batchedLineListCA_of_curveListCA`, `rbrSound_pcsTensor_johnson` | `Proofs/CertiFriProofs/{Exec/SoundnessSponge,Theory/ProximityGap/TensorMCA,P3/GoldilocksExt3Soundness}.lean` | Unconditional Johnson list decoding over $\mathbb{F}_{p^3} = \mathbb{F}_p[X]/(X^3 - X - 1)$, batched line correlated agreement, and tensor PCS round-by-round (RBR) soundness. |
+| `innerV6_keyOk_classical_rom_569`, `rbrSound_sdoomedPinned_v6_553_133`, `verifyBytesPinned_soundness_v6_553_keyed_133`, `compiledIxVM_guarded_withCap_133`, `verifyCompactSingleBytes_soundness_lb5_imported_plain_field_baseWith` | `Proofs/CertiFriProofs/P3/{GoldilocksExt3JohnsonPinned133,VerifyBytesPinnedMultiKeyed,CompactSingleLb5}.lean`, `Ix/Cert/Security/{SecurityAudit,GuardedField}.lean` | Full-cap 128-bit Johnson RBR ($\frac{3}{4} \cdot 2^{-128}$ across inner `v6` $\theta = 569/1024$ and all six `lb=4`/`lb=5` outer presets) and height-guarded 133-bit RBR ($\le 2^{23}$ inner and capped `lb=4` outer), lifted to 124-bit byte-ROM soundness. |
+| `stdQro_eq_compressedOracle_advProb_co`, `stdQro_verifier_eq_compressedOracle`, `forgePinned_implies_flip_or_collision`, `compressed_oracle_sponge_bad_bound` | `Proofs/CertiFriProofs/Qrom/{StdEquiv,StarkPinnedQrom}.lean`, `Proofs/CertiFriProofs/Audit05Qrom64.lean` | Zhandry Lemma 5 equivalence between standard quantum random oracles and compressed oracles, plus finite ideal-sponge QROM lifting. |
+| `innerV6_keyOk_stdQro61_5`, `ixVmC2p23_4096sh_logDeg23_keyedFieldPlainBase_stdQro64_uncond`, `stdQroFull_verifyCompactSingle_lb5_imported_checked`, `stdQro64_verifySingleMultiZk_compact400KBBalanced_fixedKeygen_uncond` | `Proofs/CertiFriProofs/P3/{GoldilocksExt3QromFull,GoldilocksExt3QromCompact}.lean`, `Proofs/CertiFriProofs/Audit05Qrom64.lean`, `Ix/Cert/MultiStark/BatchLogDeg23.lean` | Unconditional 61.5-bit full-cap standard-QRO ($\frac{7}{8} M^2 / 2^{123}$) across inner and all `lb=4`/`lb=5` outer (`--stark` and `--stark-zk`) verifiers, plus 64.0-bit QRO on direct `IxVM-C` ($\le 2^{23}$ rows, $\le 4096$ shards via `ix verify --qrom64`) and height-capped `lb=4` outer presets. |
+| `goldilocksExt3_v6Zk_hvzk`, `goldilocksExt3_v6Zk_hvzk_salt32` | `Proofs/CertiFriProofs/Exec/Zk/V6ZkHvzk.lean` | Single-circuit `v6-zk` interactive HVZK with 32-byte leaf salts ($\le N_{\mathrm{RO}} \cdot L_{\mathrm{unopened}} / 2^{256}$) and multi-height adaptive programmable-ROM privacy for `CertiFRI`'s Lean model. |
+| `negControl_blake3_256_below_128_classical`, `negControl_blake3_256_below_128_qrom`, `negControl_fp3_below_100_qrom`, `posControl_blake3_256_headroom_at_64` | `Proofs/CertiFriProofs/Audit05Qrom64.lean`, `Ix/Cert/Security/SecurityAudit.lean` | Constructive negative controls proving exact ceilings for 32-byte BLAKE3-256 ($< 128.0$ b classical, 84 b BHT / 83 b CMS19 QROM) and $\mathbb{F}_{p^3}$ ($< 100$ b QROM), plus 19 b CMS19 headroom at 64 b. |
+| `blake2bDomain_initState_injective`, `v7_absorb_squeeze_domains_disjoint`, `rbrSound_pcsTensor_johnson_v7_inner_full`, `ep1V7Hop4_qrom_128_of_model` | `Proofs/CertiFriProofs/P3/{V7TranscriptSound,GoldilocksExt5JohnsonPinned}.lean`, `Ix/Cert/Security/Security128PqAudit.lean` | Mechanized Ix 1.0 Protocol `v7` / `v7-zk` foundations: 15-domain RFC 7693 BLAKE2b-512 separation, quintic $\mathbb{F}_{p^5} = \mathbb{F}_p[X]/(X^5 - 3)$ Johnson RBR, and model-level 128-bit QROM audits (paired on the 1.0 roadmap with transparent Module-SIS lattice PCS compression). |
+
+#### Recursive Aggregation, Dynamic Linking, Shrinker, and Compiled Verifiers
+
+| Verified Theorems & Predicates | Repository Modules | Statement Summary |
+| :--- | :--- | :--- |
+| `shard_shapeOk`, `shard_verifyClaimsFromTensor`, `verifyBatchTensorCapped_refines_verifyBatchTensor` | `Ix/Cert/MultiStark/VerifierRefinement/{Shape,Pcs,Batch}.lean` | Zero-residual refinement from Ix's executable batch verifier to `CertiFRI`'s abstract Multi-STARK verifier. |
+| `aggregated_root_sound_fixed_ixvm`, `ix_aggregation_consumer_sound_pcd_tight`, `deployed_entry_parametric_pcd_depth_bits_123`, `compiled_recursive_to_pinnedWeak_bits_124`, `fixed_aggr_vset_of_treeClosed_of_checkLinked_rooted` | `Ix/Cert/Aggr/{FixedIxvmKey,RecursionPcdDepth,RecursionPcdIxTight,EntryGatedPcd}.lean`, `IxCCAiur/IxCCAiur/Compression/Refine/EndToEnd/{CompiledE2E128,StreamDriverFixedRootedE2E}.lean` | 19-shape deterministic claim composition (`Shapes 0–18`), non-vacuous rooted tree closure, and depth-$d$ probabilistic PCD composition at 123–124 bits parameterized by `ChildKnowledgeAfter` and $\varepsilon_{\mathrm{hop}}$. |
+| `monolithic_multiNode_rom_sound`, `monolithic_goldilocksExt3_blake3_256_classical_rate_127`, `monolithic_goldilocksExt3_blake2b512_rate_128`, `not_inCircuitHashesAreOracleQueries` | `Ix/Cert/Aggr/{MonolithicRom,Recursion}.lean` | Single-oracle multi-node ROM schema conditional on `hExtract` (127.27 b crossover for BLAKE3-256, 128 b for BLAKE2b-512), paired with a constructive proof that `hExtract` fails for keyed in-circuit BLAKE3 so deployed trees use `RecursionPcdDepth` at 123 bits. |
+| `Blake3BindingOn`, `blake3BindingOn_of_bool`, `canonicalAggrDecodersOn_commitments`, `demoTwoLeafTable_binding` | `IxCCAiur/IxCCAiur/Compression/Refine/AggrTreePinned.lean` | Witness-local decidable finite-domain BLAKE3 collision-freeness (requiring zero global hash-injectivity axiom), non-vacuously inhabited on `Address.blake3Pure`. |
+| `wellFounded_logDep_of_not_hasBad`, `prob_aggrDerivation19_checkEnv_unsound_le`, `closedShardPartition_of_acyclic_shards` | `Ix/Cert/Aggr/HashAcyclicity.lean` | Discharges conditional-shard `WellFounded Dep` and `ClosedShardPartition.dagClosed` acyclicity under a 256-bit ROM with error $\le R Q(Q + 1) / 2^{257}$. |
+| `recursionMirrorH2_lenient`, `recursionMirrorH2_of_retainedOkB`, `outerSource_recursionEntry_strict64_knownClaims` | `IxCCAiur/IxCCAiur/Compression/Refine/Outer/EntryH2.lean` | Unconditionally closes outer-to-inner recursion-mirror consistency (`RecursionMirrorH2` / `RecursionEntryH2`) between shrinker entry points and inner recursion mirrors. |
+| `evalAbi_discharges_hLinkSound_concrete`, `acceptedAggrTree_linked_evalAbi_sound`, `fibDlc_evalSound`, `fibCheckMemoAccepted_iff_bidirectional` | `IxCCAiur/IxCCAiur/Compression/AggregateSpec.lean`, `IxCCAiur/IxCCAiur/Compression/Refine/EndToEnd/CompiledIxVMDlcWitness.lean`, `IxCCAiur/IxCCAiur/Frontend/CompiledEndToEnd.lean` | Discharges dynamic-circuit linking (`hLinkSound` on Shapes 17–18) under a fixed VK, inhabited end-to-end by `FibCert` and paired with pure statement elaboration in `Ix.Frontend`. |
+| `outerVerify_sound`, `outerVerify_zk_sound_bits_123_7`, `outerVerify_tiling2Mixed_sound_of_outerCompactStrict`, `starkShrinkNarrow_fixedHop_evalFn_of_single` | `Ix/Cert/MultiStark/{OuterSound,OuterZkSound}.lean`, `Ix/Cert/ProgramBridge/OuterTiling2Sound.lean` | Terminal outer STARK soundness (124 b TR / 123.7 b ZK ROM, 61.5 b QRO across `lb=4`/`lb=5`) and conditional 4-hop `LeanTiling2V1` shrinker soundness (segmented wide Hop-1 `OuterTiling2MixedLink` and Hop-4 `FixedKeygen.fixedRoot` evaluation remain open hypotheses). |
+| `verifyEp1CompactPinned_eq`, `verifyEp1CompactPinned_sound_bits_124_ep1`, `verifyEp1BalancedPinned_sound_bits_124_ep1`, `verifyEp1Tiling2CompactPinned_sound_bits_124_ep1`, `verifyEp1Tiling2BalancedPinned_sound_bits_124_ep1`, `verifyEp1Tiling2ZkCompactPinnedSpec_sound_bits_123_7_ep1` | `Ix/Cert/MultiStark/{OuterCompiled,OuterCompiledPinned,OuterCompiledPinnedSound,OuterTiling2CompiledPinned,OuterTiling2CompiledPinnedSound}.lean` | Two-limb `2xUInt32` Goldilocks equivalence and 124-bit Route D byte-ROM soundness for all four shipped zero-`libc` key-pinning transparent ELFs, plus the 123.7-bit Lean reference specification for hiding `--stark-zk`. |
+
+### C.3 Seven-Layer Assurance Ledger and Multi-Toolchain Role Bindings
+
+The ledger below summarizes the foundational assumptions, mechanized Lean 4
+theorems, and remaining TCB boundaries across all seven layers of the Ix stack
+(**Layers 0–6**):
+
+| Stack Layer | Foundational & Model Assumptions | Mechanized in Lean 4 | Explicit Remaining TCB & Open Boundaries |
+| :--- | :--- | :--- | :--- |
+| **Layer 0: Set Foundations** (`VSet.OmegaUniverses`) | Lean's 3 standard axioms; Aczel set theory with $\omega$ Grothendieck universes ($\mathsf{ZFC} + \omega$ inaccessibles). | `Ix.Kernel.SetTheory V`, `VSet.setTheoryOfOmegaUniverses`, and one-way `carneiro_implies_setTheory` (`Models/SetTheory`). | Lean 4 meta-kernel when checking proof developments (mitigated by `replayFromImports` and self-replay in `ixck`). |
+| **Layer 1: Kernel & Wire** (`IxON` v5, `IxCK`, `BLAKE3`) | 7-round 32-byte BLAKE3 (127.71 b ROM; 84 b BHT / 83 b CMS19 QROM); declared $\kappa.\mathrm{axioms}$. | `TagN(0/2/4)` bijection; 3-phase sharing phase-wise minimality; `checkBytes` authenticity, 108-role binding, set model $\mathcal{M}$ & `no-False`; export pullback; pure-Lean BLAKE3; `IxCK.Resource.checkSound`. | Host Lean runtime, `libgmp`, and `glibc` during host checking; intentional conversion extensions over stock Lean 4.34.1 (closed equality reflection, proof irrelevance); unauthenticated Segments 4–5 display names; Rust codec mirror. |
+| **Layer 2: Compiler & `IxVM`** (`IxCC`, `Aiur`, `IxCCAiur`) | Finite-domain BLAKE3 binding at circuit I/O boundary; driver/translator checks (`hRunTrans`, `checkLinked`). | Set grounding; `Aiur` acyclicity, grouping & Multi-STARK lowering; `CompiledDriverBridge`, `CompiledIxVM128` (123–124 b `VSet` `no-False` on singletons + mutual def members `< 128`); compiler-disjoint `IxVM-A` `circuitComposed`. | Host `ixcc` runtime; standalone `ix verify` omits offline compiler replay; mutual inductive projections deferred; Rust/CUDA prover affects completeness only; out-of-circuit `ixvm_vk` derivation (§8.3). |
+| **Layer 3: STARK Protocol** (`CertiFRI` PR #10) | Classical byte-ROM / finite ideal-sponge + Merkle QRO; $\mathbb{F}_{p^3} = \mathbb{F}_p[X]/(X^3 - X - 1)$; honest pre-adversary keygen. | Unconditional Johnson CA; 128 b full-cap (incl. `lb=5`) & 133 b guarded RBR; 61.5 b full-cap & 64.0 b direct `IxVM-C` (`--qrom64`, $\le 2^{23}$) QRO; Lean-model 32-B-salt HVZK; constructive negative controls; early `v7` foundations. | Ideal-sponge QRO (multi-block byte-level BLAKE3 QROM deferred); 64.0 b QRO applies to direct `IxVM-C` / capped `lb=4` (zero `stdQro64` at `lb=5`); Rust prover salt-CTR and outer height-bitmap hiding unproved. |
+| **Layer 4: Aggregation & Linking** (`ix_aggr`, `EvalAbi`) | `ChildKnowledgeAfter` + per-hop $\varepsilon_{\mathrm{hop}}$; consumer VK allowlist. | 19-shape composition, `MonolithicRom` (127 b schema + constructive `hExtract` refutation for keyed BLAKE3), `Blake3BindingOn`, 256 b ROM `HashAcyclicity`, `RecursionPcdDepth`, `EntryGatedPcd`, `EvalAbi` (`FibCert`, `Ix.Frontend`). | `ChildKnowledgeAfter` + $\varepsilon_{\mathrm{hop}}$ on recursive hops; stage-isolated tree witnesses; full driver bridge for `Ix.Frontend` statement elaboration landing on `jcb/rel05-frontend-cert`. |
+| **Layer 5: Shrinker & Margin** (`LeanTiling2V1`, `Ix.Margin`) | Out-of-circuit `ixvm_vk` & `FixedKeygen.fixedRoot`; `ChildKnowledgeAfter` + $\varepsilon_{\mathrm{hop}}$; `OuterTiling2MixedLink`. | Terminal outer soundness (124 b TR / 123.7 b ZK ROM, 61.5 b QRO across `lb=4`/`lb=5`); conditional `OuterTiling2Sound`; `AssumptionTree` canonical Merkle root. | Instantiating `OuterTiling2MixedLink` over segmented wide Hop 1 (`MEMSEG`) and evaluating Hop-4 `fixedRoot` in CI; textbook BLAKE3 Merkle inclusion (`257 B` at $d=8$; `1,028–2,056 B` at $d=32..64$ with root consensus/DA in `TruthLib`). |
+| **Layer 6: Compiled Verifier ELF** (`OuterCompiled`, x86-64) | Linux/x86-64 ABI, OS kernel (5 syscalls + static `PT_LOAD`), hardware; caller binds public claims. | Four key-pinning transparent ELFs (`OuterCompiledPinned`, `OuterTiling2CompiledPinned`, 124 b Route D `Ep1Bridge.verify_sound`, mode `0x01`); RC/SSA/IRC replay, Ring-0 SIP, `verifySoundShipped`; `IxMP` zero-`natOverflow`. | Zero C/`libc`/`libgmp` in emitted ELFs (host `verify-exe` retains Lean/`libgmp`/`glibc`); transparent-only (no `--stark-zk` ELF); `--bignat` partial replay (`Rt.BigNat.lowerRepBig` open); 288-row x86-64 model (Sail ISA alignment future work). |
+
+Across Lean releases `v4.29.0` through `v4.36.0`, a single fixed `IxVM-C` and
+`ix_aggr` verifying key checks and composes environments via 108-role `E8 03`
+binding proofs and 13-role literal compatibility classes $K(\beta)$ (§1.3, §5.2):
+
+| Lean Toolchain | Upstream `Init` Changes Affecting Role Closures | Bind Time | Class $K(\beta)$ | Composition in `ix_aggr` |
+| :--- | :--- | :--- | :--- | :--- |
+| `v4.29.0` | Structural `Nat` recursion and `Nat`/`String`/`Char` prelude shifts | `[TBD: v0.5]` | Distinct | Binding discharge (Shape 14); catalog root (Shape 16) |
+| `v4.33.1` (`AnthropicFLT`) | `Bool.and` and decidable-`if` shifts; 13 literal roles pinned (`57.9 s` 1-GPU bind) | `57.9 s` | Shared with `v4.34.1` | Cross-toolchain class join (Shape 15) |
+| `v4.34.0-rc2` (`NavierStokesAndEuler`) | Frontier-corpus `Init` prelude validated via `ix prove-binding` | `[TBD: v0.5]` | `[TBD: v0.5]` | Binding discharge (Shape 14); class join or catalog (Shapes 15–16) |
+| `v4.34.1` (`Init+Std`, `Mathlib`) | Intermediate `Init` prelude prior to `Decidable` structure refactor | `57.9 s` | Shared with `v4.33.1` | Joined directly with `v4.33.1` into class scope (Shape 15) |
+| `v4.35.0` / `v4.36.0` (`grh-lean` / host) | `Decidable` refactored to a structure; `v4.36.0` drops the 5 compiler-trust sentinel roles | `[TBD: v0.5]` | Distinct | Host baseline; binding discharge & catalog (Shapes 14, 16) |
+
+### C.4 `TruthLib` Ecosystem Cohort, Prover Memory Ceilings, and AWS EC2 Hardware Tiers
+
+To evaluate safe kernel and prover completeness across diverse Lean 4 packages
+beyond `Init+Std` and `Mathlib`, Ix maintains the pinned `ix-corpus-v4`
+prototype `TruthLib` catalog (`120` active git packages, `4` excluded, and `78`
+native member fidelity drivers on `leanprover/lean4:v4.34.1`):
+
+| Cohort Tier ($N$) | Pinned Representative Libraries (29 Total) | Manifest Metrics (`IxPaper/Manifest.lean`) |
+| :--- | :--- | :--- |
+| **Core Spine** (`2`) | `Init+Std`, `Mathlib` | `100%` safe coverage (`99.995%` / `99.999%` non-internal, excluding the 5 `ofReduceBool`/`trustCompiler` sentinels); full `IxCK` + `IxVM-C` benchmarks (§7.4). |
+| **Mathlib Spine & Tactic Infrastructure** (`7`) | `Batteries`, `Aesop`, `Qq`, `Plausible`, `ImportGraph`, `ProofWidgets`, `Cli` | Zero blocked safe theorems, 108-role binding parity, lossless Segment 4–5 round-trip fidelity. |
+| **Frontier Mathematics** (`10`) | `FLT`, `Carleson`, `PrimeNumberTheoremAnd`, `PrimeGapsLib`, `Toric`, `Apportionmentlib`, `GibbsMeasure`, `Statlib`, `LeanCert`, `LeanMachineLearning` | Upstream `sorry` postulates tracked explicitly in $\kappa.\mathrm{axioms}$ separately from `IxCK` acceptance. |
+| **CS, Verification, Crypto & Standalone** (`10`) | `LeanSha256`, `Quantum4Lean`, `Pacioli`, `Parser`, `MD4Lean`, `LSpec`, `LeanSearchClient`, `YulSemantics`, `VerilLean`, `SQLite` | Zero-`Mathlib` packages, FFI wrappers, and `ix-corpus-v4` native fidelity drivers. |
+
+Default GPU proving enforces deterministic device and host memory ceilings:
+`AIUR_TRACE_SHARD_MAX_CELLS=1500000000` on $\le 128$ GiB GPUs (`2000000000` on
+$\ge 140$ GiB H200 GPUs), observing `94.1 GiB` peak VRAM and `173.5 GiB` peak
+host RSS during `Mathlib` leaf and aggregation proving (`94.7 GiB` VRAM and
+`186.8 GiB` RSS during 4-hop `lb = 5` `--stark-zk` compression on a 96 GiB
+Blackwell card); `AIUR_GPU_TRACE=compiled-or-cpu`; record ceiling
+`AIUR_RECORD_MAX_BYTES=137438953472` (`128 GiB`); and `--max-ram` capped at 80%
+of the minimum of physical RAM and active `cgroup` limits. Multi-hardware wall
+times and dollar costs normalize across four AWS EC2 `us-east-1` instance tiers
+(`wall_hours * hourly_rate`, scaled by $k / 8$ for $k$-GPU `p5en.48xlarge`
+slices):
+
+| Instance Type | Accelerator / VRAM | vCPU / Host RAM | US-East Rate | Benchmark Role |
+| :--- | :--- | :--- | :--- | :--- |
+| `g7e.8xlarge` | `1x` NVIDIA RTX PRO 6000 Blackwell (`96 GB` GDDR7) | `32` / `256 GiB` | `[TBD: v0.5]` | Single-GPU Blackwell reference prover (`Init+Std` `12m 44s` TR, `Mathlib` `59m 38s` TR) |
+| `g7e.24xlarge` | `4x` NVIDIA RTX PRO 6000 Blackwell (`384 GB` GDDR7) | `96` / `1,024 GiB` | `[TBD: v0.5]` | Four-GPU Blackwell prover (`Init+Std`, `Mathlib`, and multi-toolchain frontier corpora) |
+| `p5en.48xlarge` | `8x` NVIDIA H200 (`141 GB` HBM3e each, `1.13 TB` total) | `192` / `2,048 GiB` | `[TBD: v0.5]` | Data-center HBM3e scaling (`1/8`, `4/8`, and `8/8` GPU slices) |
+| `r8i.16xlarge` | CPU-only (Intel Xeon 6975P-C, `32` physical cores) | `64` / `512 GiB` | `[TBD: v0.5]` | CPU baseline for `ixck`, `OuterCompiled` ELFs, and 34-fixture `IxCC` compiler suite |
+
+### C.5 Reproducible Build and Verification Pipeline
+
+All numeric macros, tables, BLAKE3 test vectors, and Base45 QR codes in the
+paper repository are generated deterministically from a pure Lean 4 manifest
+(`IxPaper/Manifest.lean`, type-checked against `IxPaper/Schema.lean` with zero
+Python or JSON scripts). Dynamic circuit linking enforces a default-deny host
+allowlist (`--allow-dynamic-circuit` / `--allow-linked-circuit` paired with
+`--dynamic-vk` on `ix verify`), and legacy elliptic-curve pairing wrappers are
+isolated behind `ix legacy --allow-legacy`. Manifest checks, paper builds,
+nested Lake builds, static TCB gates, kernel replay, sharded proving, 4-hop
+`lb = 5` compression, Merkle margin proofs, and Route D compiled-verifier checks
+reproduce via the commands below:
+
+```bash
+# 1. Type-check pure Lean 4 paper manifest + invariants and emit generated/ assets
+lake exe gen-paper-assets --check
+lake exe gen-paper-assets --out-dir generated
+lake exe check-paper-guards --repos <path-to-ix> <path-to-certifri> --verbose
 nix build .#paper
 
-# 5. Core Ix 0.5 verification, theorem-audit, margin, and compiled-verifier reproduction (in ix repo)
-lake build IxCK IxCC IxCCAiur ixck ix
-lake exe check-build-graph && lake exe check-trusted-externs
-lake -d IxCCAiur env lean --run Scripts/KernelReplay.lean --jobs 8 \
-  --tree IxCCAiur/IxCCAiur:IxCCAiur --tree IxCCAiur/Compression:IxCCAiur.Compression
-ixck check <env.ixe>                                    # standalone CPU kernel check
-ix prove --aggregate --out-ixes <proven.ixes> <env.ixe> # sharded GPU proving + 19-shape aggr
-ix compress --stark <root.ixp> -o <outer.ixs>           # 4-hop shrinker (< 500 kB zkSTARK)
-ix verify <outer.ixs>                                   # native Lean/Rust STARK verification
-ix margin prove <table.json> <theorem> -o <proof.bin>   # 257-byte compact Merkle margin proof
-ix margin verify <table.json> <theorem> <proof.bin>     # <= 8 BLAKE3 compressions
-ixcc compile --rc on --opt --exe --embed-cert --cert-mode 02 OuterCompiled.lean -o ep1-verify
-ixcc verify-exe ep1-verify && ./ep1-verify <framed_proof.bin>
+# 2. Build Ix 0.5 packages, run static TCB / key-pinning gates, and replay via Lean kernel
+lake -d IxCK build --wfail && lake -d IxCC build ixcc && lake -d IxCCAiur build && lake build ixck ix
+lake -d IxCC exe check-build-graph && lake -d IxCC exe check-trusted-externs
+lake run check-ci-filters && lake exe ep1-pinned-keys
+lake -d IxCCAiur exe check-ixvm-child-keys && lake -d IxCCAiur exe check-tiling2-links
+lake exe check-tiling2-sem && lake exe tiling2-fixed-root-check
+lake -d IxCCAiur env lean --run Scripts/KernelReplay.lean --jobs 8 --tree IxCCAiur/IxCCAiur:IxCCAiur
+
+# 3. Kernel check, sharded proving, 4-hop lb=5 shrink, dual verify, margin proof, and Route D ELF
+ixck check <env.ixe>                                               # standalone CPU kernel check
+ix shard <env.ixe> --out <shards.ixes>                             # budget-sized shard manifest
+ix prove --aggregate --ixe <env.ixe> --ixes <shards.ixes>          # prints aggregate <root-addr>
+ix compress --stark --multihop --tiling2-bundle <dir> <root-addr>  # 4-hop lb=5 (--stark-zk: hiding)
+ix verify --aggregate <outer-addr>                                 # dual Lean/Rust verify (--qrom64: direct)
+ix margin export --ixe <env.ixe> --proof <root-addr> --out <table.json>
+ix margin prove --table <table.json> --out <proof.bin> <theorem>
+ix margin verify --table <table.json> --const <theorem> <proof.bin>
+Scripts/VerifyEp1Elf.sh --profile tiling2-compact --check-digest   # Route D mode-0x01 ELF check
+lake -d IxCC exe ixcc verify-exe .lake/ep1/ep1-tiling2-compact.elf
+.lake/ep1/ep1-tiling2-compact.elf < <framed_proof.bin>             # zero-libc verifier on stdin
 ```
+
 

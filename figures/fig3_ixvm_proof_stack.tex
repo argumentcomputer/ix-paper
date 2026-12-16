@@ -26,82 +26,89 @@
   >=Stealth,
   layer/.style={
     rectangle, rounded corners=2.5pt, draw=#1, line width=0.65pt,
-    text width=10.95cm, align=left, inner xsep=6pt, inner ysep=4.5pt,
+    text width=11.35cm, align=left, inner xsep=6pt, inner ysep=4.2pt,
     execute at begin node=\raggedright
   },
   trust/.style={
     rectangle, rounded corners=2.5pt, draw=ixWarnEdge, fill=ixWarnFill,
-    line width=0.6pt, text width=4.45cm, align=left, inner xsep=5.5pt, inner ysep=4pt,
+    line width=0.6pt, text width=5.35cm, align=left, inner xsep=5.5pt, inner ysep=3.8pt,
     font=\scriptsize\raggedright
   },
-  arr/.style={->, draw=linkblue, line width=0.8pt},
+  arr/.style={->, draw=linkblue, line width=0.82pt},
+  carr/.style={->, draw=draftblue, line width=0.82pt, dashed},
   tarr/.style={->, draw=ixWarnEdge, line width=0.65pt, dashed},
+  clbl/.style={font=\tiny\itshape, text=draftblue, fill=ixGroupBg, inner sep=1.2pt},
   grphdr/.style={font=\scriptsize\bfseries, text=#1, inner sep=1pt}
 ]
   % ---- Bottom-to-Top 7-Layer Proof Stack (Layers 0-6) ----
   \node[layer=ixBlueEdge, fill=ixBlueFill] (L0) at (0, 0) {%
     \textbf{Layer 0: Foundational Axioms \& Set Model}\\
-    {\scriptsize Standard Lean axioms \texttt{[propext, Classical.choice, Quot.sound]} + \texttt{VSet.OmegaUniverses} ($\mathsf{ZFC}+\omega$ inacc.)}
+    {\scriptsize Standard Lean axioms \texttt{[propext, Classical.choice, Quot.sound]} + \texttt{VSet.OmegaUniverses} (one-way bridge from \texttt{OmegaInaccessibles} in \texttt{Models/SetTheory})}
   };
 
-  \node[layer=ixBlueEdge, fill=ixBlueFill, above=0.44cm of L0] (L1) {%
-    \textbf{Layer 1: Certified Kernel \& Export (\texttt{IxCK} on Lean Terms \& \texttt{IxON})}\\
-    {\scriptsize Direct terms / $\mathrm{checkBytes}(E)\implies \exists\,\mathcal{M}\models E \;\land\; E\nvdash\bot$\; (\texttt{checkBytes\_no\_proof\_of\_False}, \texttt{CompileCorrect})}
+  \node[layer=ixBlueEdge, fill=ixBlueFill, above=0.48cm of L0] (L1) {%
+    \textbf{Layer 1: Certified Kernel \& Export (\texttt{IxCK} on Lean Source \& \texttt{IxON})}\\
+    {\scriptsize \texttt{checkSource} / $\mathrm{checkBytes}(E)\implies \exists\,\mathcal{M}\models E \;\land\; E\nvdash\bot$\; (\texttt{checkBytes\_no\_proof\_of\_False}, \texttt{ReaderStreamsTrace.compileCorrect})}
   };
 
-  \node[layer=ixTealEdge, fill=ixTealFill, above=0.44cm of L1] (L2) {%
-    \textbf{Layer 2: Eight-Stage Compiler-to-AIR Refinement (\texttt{IxCK} $\to$ \texttt{IxCC} $\to$ \texttt{Aiur})}\\
-    {\scriptsize $\mathrm{AIR}_{\mathrm{IxVM}}\text{ sat}\implies \mathrm{Fir}\text{ eval}\implies E\nvdash\bot$\quad (\texttt{CompiledDriverBridge}, \texttt{CompiledIxVM128}, \VZeroFiveCompiledIxvmTwoRunBits{}--\VZeroFiveCompiledIxvmSingleBits{}\,b)}
+  \node[layer=ixTealEdge, fill=ixTealFill, above=0.48cm of L1] (L2) {%
+    \textbf{Layer 2: Compiler-to-AIR Refinement (\texttt{IxCK} $\to$ \texttt{IxCC} $\to$ \texttt{IxCCAiur} $\to$ \texttt{IxVM-C})}\\
+    {\scriptsize $\mathrm{AIR}_{\mathrm{IxVM}}\text{ sat}\implies \mathrm{Fir}\text{ eval}\implies E\nvdash\bot$\; (\texttt{CompiledDriverBridge}, \texttt{CompiledIxVM128}: \VZeroFiveCompiledIxvmSingleBits{}\,b 1-run / \VZeroFiveCompiledIxvmTwoRunBits{}\,b 2-run work)}
   };
 
-  \node[layer=ixTealEdge, fill=ixTealFill, above=0.44cm of L2] (L3) {%
+  \node[layer=ixTealEdge, fill=ixTealFill, above=0.50cm of L2] (L3) {%
     \textbf{Layer 3: \texttt{CertiFRI} Protocol Soundness on $\mathbb{F}_{p^3}=\mathbb{F}_p[X]/(X^3-X-1)$}\\
-    {\scriptsize $\mathrm{verify}(\pi)\implies\mathrm{AIR}\text{ sat}$:\; \VZeroFiveRomCeilingBits{}\,b ROM (\VZeroFiveCertiFriRbrBits{}\,b RBR) + \VZeroFiveQromConcreteBits{}\,b / \VZeroFiveQromFullCapBits{}\,b QRO + \texttt{v6-zk} HVZK}
+    {\scriptsize $\mathrm{verify}(\pi)\implies\mathrm{AIR}\text{ sat}$:\; \VZeroFiveCertiFriRbrBits{}\,b full-cap RBR (\VZeroFiveCertiFriGuardedRbrBits{}\,b guarded $\le 2^{23}/\texttt{lb}{=}4$); \VZeroFiveQromFullCapBits{}\,b full-cap QRO (\VZeroFiveQromConcreteBits{}\,b direct \texttt{IxVM-C} $\le 2^{23}$); \texttt{v6-zk} Lean-model HVZK (32\,B salts)}
   };
 
-  \node[layer=ixTealEdge, fill=ixTealFill, above=0.44cm of L3] (L4) {%
-    \textbf{Layer 4: \VZeroFiveAggrShapes{}-Shape Recursive Aggregation \& Dynamic Linking (\texttt{ix\_aggr})}\\
-    {\scriptsize $\mathrm{DAG}\text{ sound}\land\mathrm{acyclic}\land\mathrm{ABI}\text{ valid}$\; (\texttt{MonolithicRom}, \texttt{Blake3BindingOn}, \texttt{RecursionMirrorH2}, \texttt{HashAcyclicity}, \texttt{EvalAbi})}
+  \node[layer=ixTealEdge, fill=ixTealFill, above=0.62cm of L3] (L4) {%
+    \textbf{Layer 4: \VZeroFiveAggrShapes{}-Shape Recursive Aggregation \& Dynamic Linking (\texttt{ix\_aggr}, hand-authored \texttt{Aiur})}\\
+    {\scriptsize $\mathrm{DAG}\text{ sound}\land\text{shard-DAG acyclic}\land\texttt{EvalAbi}\text{ valid}$\; (\texttt{RecursionPcdDepth} \VZeroFiveCompiledIxvmTwoRunBits{}\,b under \texttt{ChildKnowledgeAfter}, \texttt{HashAcyclicity}, \texttt{FibCert} + 4 \texttt{frontend-*} VKs)}
   };
 
-  \node[layer=ixGreenEdge, fill=ixGreenFill, above=0.44cm of L4] (L5) {%
-    \textbf{Layer 5: \VZeroFiveShrinkerHops{}-Hop Outer Shrinker \& Merkle Inclusion (\texttt{Ix.Margin})}\\
-    {\scriptsize $\text{outer STARK }(<500\,\text{kB})\implies\text{root }R$ (\texttt{OuterTiling2Sound}, \texttt{OuterZkSound});\; +\,1--2\,kB (\VZeroFiveMarginProofBytes{}\,B demo) Merkle path}
+  \node[layer=ixGreenEdge, fill=ixGreenFill, above=0.62cm of L4] (L5) {%
+    \textbf{Layer 5: \VZeroFiveShrinkerHops{}-Hop Outer Shrinker (\texttt{lean-tiling2-v1}, $\texttt{lb}{=}5$) \& Merkle Inclusion (\texttt{Ix.Margin})}\\
+    {\scriptsize Terminal outer STARK ($<500$\,KiB) mechanized: \VZeroFiveCompiledIxvmSingleBits{}\,b TR / \VZeroFiveOuterZkRomBits{}\,b ZK ROM; \VZeroFiveQromFullCapBits{}\,b QRO (\texttt{OuterSound}, \texttt{OuterZkSound});\; multi-hop \texttt{OuterTiling2MixedLink} \& hop-4 \texttt{fixedRoot} open;\; +\,1--2\,KiB (\VZeroFiveMarginProofBytes{}\,B demo) path}
   };
 
-  \node[layer=ixAmberEdge, fill=ixAmberFill, above=0.44cm of L5] (L6) {%
-    \textbf{Layer 6: Self-Compiled Verifier Executable (\texttt{OuterCompiled})}\\
-    {\scriptsize $\text{ELF64 exit }0 \iff \mathrm{verifyCompact}=\mathsf{true}$\quad (\texttt{verifyEp1BalancedCompiled\_eq}, \texttt{plain\_exe\_sound})}
+  \node[layer=ixAmberEdge, fill=ixAmberFill, above=0.56cm of L5] (L6) {%
+    \textbf{Layer 6: Self-Compiled Key-Pinning Verifier ELFs (\texttt{OuterCompiledPinned})}\\
+    {\scriptsize Transparent-only ELF64 exit $0 \iff$ pinned spec accepts (\texttt{OuterCompiledPinned}, \texttt{OuterTiling2CompiledPinned}, \texttt{Ep1Bridge.verify\_sound})}
   };
 
-  \node[grphdr=linkblue, above=0.14cm of L6.north west, anchor=south west] (hdrStack) {%
-    Mechanized No-\texttt{False} Stack (Layers 0--6, Bottom-Up Composition)
+  % ---- Right Rail: Key Trust Boundaries & Open Hypotheses ----
+  \node[trust, right=0.82cm of L0] (BF) {%
+    \textbf{Metatheory \& Conversion Scope}\\
+    $\mathsf{ZFC}{+}\omega$ inaccessibles; \texttt{IxCK} includes closed ($d{=}0$) eq.\ reflection; \texttt{Check} target provenance covers singletons \& \texttt{D7} ${<}128$
   };
-
-  % ---- Right Rail: Key Cryptographic & Execution Boundaries ----
   \node[trust, right=0.82cm of L2] (B0) {%
-    \textbf{Out-of-Circuit VK Derivation}\\
-    Deterministic $\mathrm{vk}_{\mathrm{IxVM}}$ (\texttt{ixvm\_vk}) re-derivation (non-circular G\"odel boundary)
+    \textbf{Out-of-Circuit VK \& Offline Gates}\\
+    Deterministic $\mathrm{vk}_{\mathrm{IxVM}}$ re-derivation (G\"odel boundary); \texttt{ix verify} checks STARK while CI replays compiler/pin closure gates
   };
   \node[trust, right=0.82cm of L3] (B3) {%
-    \textbf{Idealized Hash Models}\\
-    Classical byte-ROM \& standard-QRO for BLAKE3 (ideal-sponge QRO; byte-level BLAKE3 post-0.5)
+    \textbf{Idealized Hash \& Hiding Models}\\
+    Byte-ROM (total work) \& ideal-sponge QRO for BLAKE3; HVZK covers Lean \texttt{v6-zk} model only (not Rust prover)
   };
   \node[trust, right=0.82cm of L4] (B2) {%
-    \textbf{Arbitrary-Depth PCD}\\
-    Recursive-composition knowledge assumption (\texttt{ChildKnowledgeAfter} + $\varepsilon_{\mathrm{hop}}$)
+    \textbf{Recursive PCD \& Frontend Linkage}\\
+    \texttt{ChildKnowledgeAfter} + fixed-key child dispatch extraction; \texttt{ElabClaim} (\texttt{0xF8 0x02}) paired via \texttt{--elab-proof} (\texttt{outputAddr} match)
   };
   \node[trust, right=0.82cm of L5] (B1) {%
-    \textbf{Pinned Root \& Margin Path}\\
-    Out-of-circuit \texttt{FixedKeygen} (\texttt{hRoot}); textbook \texttt{Ix.Margin} path (DA via \texttt{TruthLib})
+    \textbf{4-Hop Link \& Margin Binding}\\
+    Uninstantiated \texttt{OuterTiling2MixedLink} \& un-evaluated hop-4 \texttt{FixedKeygen} root; textbook Merkle CR (\texttt{TruthLib} DA)
   };
   \node[trust, right=0.82cm of L6] (B4) {%
-    \textbf{Execution \& Prover Boundaries}\\
-    x86-64 Sail ISA agreement; host Lean/Rust/CUDA prover parity
+    \textbf{Execution \& Transparent-Only ELFs}\\
+    288-instr x86-64 model silicon-tested (80{,}408 checks, not Sail-proved); transparent \texttt{--stark} ELFs only; external stdin claim binding
   };
 
-  \node[grphdr=ixWarnEdge, anchor=south west] (hdrTrust) at (B4.west |- hdrStack.south) {%
-    Key Trust Boundaries
+  % Place BOTH top headers aligned above the higher of L6.north and B4.north
+  \coordinate (topLine) at ($(B4.north)+(0,0.16)$);
+  \node[grphdr=linkblue, anchor=south west] (hdrStack) at (L6.west |- topLine) {%
+    Mechanized No-\texttt{False} Stack (Layers 0--6, Bottom-Up Composition)
+  };
+  \node[grphdr=ixWarnEdge, anchor=south west] (hdrTrust) at (B4.west |- topLine) {%
+    Trust Boundaries \& Open Hypotheses
   };
 
   % ---- Background Containers ----
@@ -111,18 +118,29 @@
           fit=(hdrStack)(L0)(L1)(L2)(L3)(L4)(L5)(L6)] (grpStack) {};
     \node[rectangle, rounded corners=3.5pt, draw=ixWarnEdge!65, dashed, line width=0.55pt,
           fill=ixWarnFill!35, inner xsep=6pt, inner ysep=6pt,
-          fit=(hdrTrust)(B0)(B3)(B2)(B1)(B4)] (grpTrust) {};
+          fit=(hdrTrust)(BF)(B0)(B3)(B2)(B1)(B4)] (grpTrust) {};
   \end{scope}
+
+  % ---- Compact Legend Strip cleanly centered across full diagram width ----
+  \coordinate (botMid) at ($(grpStack.south west)!0.5!(grpTrust.south east)$);
+  \node[rectangle, rounded corners=2pt, draw=boxborder, fill=boxbg, line width=0.5pt,
+        inner xsep=10pt, inner ysep=3.5pt, font=\scriptsize, anchor=north] (legend)
+        at ([yshift=-0.24cm]botMid) {%
+    \tikz[baseline=-0.5ex]\draw[arr] (0,0)--(0.60,0); Mechanized unconditional link \qquad\quad
+    \tikz[baseline=-0.5ex]\draw[carr] (0,0)--(0.60,0); Mechanized conditional on explicit / open hypothesis \qquad\quad
+    \tikz[baseline=-0.5ex]\draw[tarr] (0,0)--(0.60,0); Trust boundary / scope assumption
+  };
 
   % ---- Bottom-up Spine Arrows ----
   \draw[arr] (L0.north) -- (L1.south);
   \draw[arr] (L1.north) -- (L2.south);
   \draw[arr] (L2.north) -- (L3.south);
-  \draw[arr] (L3.north) -- (L4.south);
-  \draw[arr] (L4.north) -- (L5.south);
-  \draw[arr] (L5.north) -- (L6.south);
+  \draw[carr] (L3.north) -- node[clbl, right=3pt] {cond.\ on \texttt{ChildKnowledgeAfter} \& child dispatches} (L4.south);
+  \draw[carr] (L4.north) -- node[clbl, right=3pt] {cond.\ on \texttt{OuterTiling2MixedLink} \& hop-4 \texttt{fixedRoot} (open)} (L5.south);
+  \draw[arr] (L5.north) -- node[clbl, right=3pt, text=linkblue] {transparent \texttt{--stark} ELFs} (L6.south);
 
   % ---- Boundary Connectors ----
+  \draw[tarr] (BF.west) -- (L0.east);
   \draw[tarr] (B0.west) -- (L2.east);
   \draw[tarr] (B3.west) -- (L3.east);
   \draw[tarr] (B2.west) -- (L4.east);

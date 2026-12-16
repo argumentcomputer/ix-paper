@@ -1,7 +1,7 @@
 # Ix 0.5 Paper Figures
 
-Editable vector TikZ/PGF sources for the five architectural and proof-stack
-figures of the Release 0.5 manuscript (`outline.md` / `paper.tex`).
+Editable vector TikZ/PGF sources for the seven architectural, proof-stack, and
+evaluation figures of the Release 0.5 manuscript (`paper.tex`).
 Each file is a self-contained `\input`-able LaTeX fragment sized to the
 manuscript's 6-inch single-column text block (`11pt`, `mathpazo` body font,
 `beramono` monospace, muted color palette aligned with `linkblue`, `boxbg`,
@@ -15,14 +15,13 @@ artifacts out of `figures/`.
 
 | File | Figure | Section | Summary |
 |---|---|---|---|
-| `fig1_architecture.tex` | Figure 1 | §1 | Unified Ix 0.5 & Argument-Carrying Code architecture (`Lean 4 -> IxCK` direct terms / `lean4export` and `Lean 4 -> IxON v5 -> IxCK / IxCC`, branching left to the backward-sound Formal Aiur ZK backend + `IxVM` / `CertiFRI` / 4-hop shrinker / `1--2 kB` practical Merkle path (`257 B` demo) and right to the forward-refined zero-libc x86-64 backend + `OuterCompiled` STARK verifier, with log-scale compression ladder). |
-| `fig2_ixcc_ir_ladder.tex` | Figure 2 | §3 | `IxCC` multi-target produce-and-recheck IR ladder (`IxON v5 -> Src/SrcShape -> SrcG -> Lam -> Anf -> Fir`), prominent `IxCK` denotational grounding (`Ix.Kernel.Model` / `IxCCGrounding` / `KeptExactX`), Formal Aiur ZK backend (left), and Native x86-64 backend (right). |
-| `fig5_dynlink_elab.tex` | Figure 3 | §5.2 | Dynamic circuit linking inside 19-shape `ix_aggr` (Shapes 17–18, `IxCCAiur.EvalAbi`) with symmetric peer circuits (`ElabClaim` and `verifySoundShipped`) verified under a single fixed `IxVM` + `ix_aggr` verifying key and default-deny consumer allowlisting. |
-| `fig4_shrinker_margin.tex` | Figure 4 | §5.4 | 4-hop compiled shrinker (`LeanTiling2V1`, pinned VK chain) emitting a single `<500 kB` transparent post-quantum zkSTARK over a library or 256-theorem root, canonical 8-level BLAKE3 Merkle tree and `Ix.Margin` depth-8 demonstration (`257 B <= 262 B` Fermat margin), and practical deployment scaling (`1--2 kB` path at depth `32--64` over $2^{32}\text{--}2^{64}$ declarations with consensus & DA via `TruthLib`). |
-| `fig3_ixvm_proof_stack.tex` | Figure 5 | §6 | End-to-end 7-layer `IxVM` consistency (`No-False`) proof stack (Layers 0–6) from Layer 0 axioms (`VSet.OmegaUniverses`) through `IxCK` (on Lean terms & `IxON`), 8-stage compiler-to-AIR refinement (`CompiledDriverBridge` / `CompiledIxVM128`), `CertiFRI` ROM/QRO (`127.71 b` / `64.0 b` / `61.7 b`), 19-shape `ix_aggr`, 4-hop shrinker + Merkle inclusion (`OuterTiling2Sound`/`OuterZkSound`, `1--2 kB` / `257 B` demo), and `OuterCompiled`, paired with explicit trust boundaries (including out-of-circuit `ixvm_vk` and `FixedKeygen` derivation). |
-
-Each TikZ figure corresponds to its matching architectural diagram in
-`outline.md`.
+| `fig1_architecture.tex` | Figure 1 | Intro | Unified Ix 0.5 & Argument-Carrying Code architecture: Lean 4 source ingress (`Ix.LeanIngress.checkSource`) and `IxON v5` (`.ixe`, including `lean4export -> .ixe`) checked by `IxCK` and lowered by `IxCC` to the backward-sound Formal Aiur ZK backend (left: `IxVM-C` & `IxVM-A`, Shape-17/18 `FibCert` dynamic linking, certified 4-circuit `ElabClaim`, `19`-shape `ix_aggr` & `4`-hop `lb=5` `lean-tiling2-v1` shrinker at `124 b` TR / `123.7 b` ZK ROM and `61.5 b` full-cap QRO, and `1--2 KiB` whole-env / `257 B` demo Merkle inclusion) and to the forward-refined zero-libc x86-64 backend (right: `.ix.cert` mode `0x01` and transparent-only key-pinning `OuterCompiled` verifier ELFs), with 5-rung phase-labeled compression scale ladder. |
+| `fig4a_shrinker.tex` | Figure 2 | §5.2 | Pure Formal Aiur `4`-hop `lean-tiling2-v1` shrinker ladder (zero binary-FRI hops: wide `129`-circuit `CompressWrap` Hop 1 and `FixedHop` `W=12` Hops 2–3 at `8`-ary `lb=4, q=55`, and `4`-circuit `FixedHop` `W=20` Hop 4 at blowup-32 `lb=5`, `q=44` compact / `q=45` balanced emitting `404--474 KiB` PQ STARKs verified in `3.4--3.7 ms` in Rust; 1-hop `lb=4` also noted). |
+| `fig2_ixcc_ir_ladder.tex` | Figure 3 | §6.1 | `IxCC` multi-target produce-and-recheck IR ladder (`Recheck.runFir`: `IxON v5 -> Src/SrcShape -> Lam -> Anf -> Fir`, with `SrcG` / `Src.EvalG` relational overlay over `Src`), `IxCK` denotational grounding (`IxCCGrounding`), Formal Aiur ZK backend (left: `--certified-build` Goldilocks passes, shipped `IxVM-C`, `FibCert`, and 4-circuit `ElabClaim` frontend), and Native x86-64 backend (right: grounded `IxMP`, validated SSA `Lir/Opt`, static `PT_LOAD` + 5 syscalls, `.ix.cert` mode `0x01`, and key-pinning verifier ELFs). |
+| `fig6_ixcc_perf.tex` | Figure 4 | §6.2 | Two-panel `IxCC` native x86-64 performance chart on isolated `r8i.16xlarge` (Xeon 6975P-C): (a) single-core paired geometric-mean normalized runtime `IxCC / peer` across all 28/28 non-GMP certified `--rc on --opt` fixtures against 9 `-O3` compilers; (b) 1–24 physical core grounded `ThreadShell` self-speedup curves (`6/6` `--grounded`, `648/648` parity) with 24-thread normalized runtime summary. |
+| `fig5_dynlink_elab.tex` | Figure 5 | §7.3 | Dynamic circuit linking inside `19`-shape `ix_aggr` (Shapes 17–18, shipped `18`-word `IxCCAiur.EvalAbi` with `FibCert` witness) under the fixed `IxVM-C` + `aggregation-c` verifying key and default-deny consumer allowlist, alongside the 4 certified `VerifyParams`-ABI `Ix.Frontend` statement-elaboration circuits paired via `ix verify --elab-proof` (`ElabClaim` `0xE8 0x0B` / `0xF8 0x02`). |
+| `fig3_ixvm_proof_stack.tex` | Figure 6 | §8.3 | End-to-end 7-layer `IxVM` consistency (`No-False`) proof stack (Layers 0–6) distinguishing unconditional mechanized arrows from dashed conditional/open links across `VSet.OmegaUniverses`, `IxCK`, `IxVM-C`, `CertiFRI`, `ix_aggr`, `4`-hop `lb=5` outer STARKs, and `OuterCompiled` verifier ELFs, paired with right-rail trust boundaries. |
+| `fig4b_margin.tex` | Figure 8 | §9.1 | Logarithmic BLAKE3 Merkle inclusion (`Ix.Margin`) into a certified outer STARK root $R$, contrasting the `257 B <= 262 B` depth-8 curated 256-theorem Fermat margin layout against `1--2 KiB` depth-32..64 universal paths over up to $2^{64}$ theorems (following Figure 7's scannable `2,056 B` universal QR code). |
 
 ## Including Figures in `paper.tex`
 
@@ -44,13 +43,13 @@ duplicating color definitions (each fragment scopes its local palette inside
 \begin{figure}[tbp]
   \centering
   \input{figures/fig1_architecture.tex}
-  \caption{Unified Ix 0.5 and Argument-Carrying Code architecture.}
+  \caption{Unified architecture of Ix 0.5.}
   \label{fig:architecture}
 \end{figure}
 ```
 
-`flake.nix` includes `pgf` and `python3` in `packages.paper` and
-`devShells.default`, so `nix build` renders all five vector
+`flake.nix` includes `pgf` and the Lean `ix-paper-tools` package in
+`packages.paper` and `devShells.default`, so `nix build` renders all vector
 diagrams reproducibly.
 
 ## Compiling Standalone PDF Previews
@@ -62,7 +61,7 @@ using a TeX Live environment with `pgf`, `mathpazo`, `beramono`, and
 
 ```bash
 mkdir -p /tmp/ix-fig-preview
-for f in fig1_architecture fig2_ixcc_ir_ladder fig5_dynlink_elab fig4_shrinker_margin fig3_ixvm_proof_stack; do
+for f in fig1_architecture fig4a_shrinker fig2_ixcc_ir_ladder fig6_ixcc_perf fig5_dynlink_elab fig3_ixvm_proof_stack fig4b_margin; do
   cat > "/tmp/ix-fig-preview/${f}.tex" <<EOF
 \documentclass[11pt,letterpaper]{article}
 \usepackage[T1]{fontenc}
@@ -87,9 +86,7 @@ done
 For cropped single-figure PDFs, substitute `\documentclass[border=4pt]{standalone}`
 (adding `standalone` to TeX Live) or crop with `pdfcrop`.
 
-## Evaluation Charts
+## Evaluation Charts & Assets
 
-Any future quantitative charts generated from pinned Release 0.5 benchmark runs
-must be derived deterministically from `data/v05_manifest.json` via
-`scripts/gen_paper_assets.py` (with generation commands recorded here and any
-added tools pinned in `flake.nix`).
+All numeric macros, tables, and QR PDFs are derived deterministically from the
+pure Lean 4 manifest `IxPaper/Manifest.lean` via `lake exe gen-paper-assets`.

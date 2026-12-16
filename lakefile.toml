@@ -1,0 +1,16 @@
+name = "ix-paper"
+version = "0.5.0"
+defaultTargets = ["IxPaper", "gen-paper-assets", "check-paper-guards"]
+
+[[lean_lib]]
+name = "IxPaper"
+
+[[lean_exe]]
+name = "gen-paper-assets"
+srcDir = "scripts"
+root = "GenPaperAssets"
+
+[[lean_exe]]
+name = "check-paper-guards"
+srcDir = "scripts"
+root = "CheckPaperGuards"

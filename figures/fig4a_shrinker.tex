@@ -1,0 +1,84 @@
+% Figure 2 (in §5.2): 4-Hop Pure Formal Aiur Shrinker Ladder (lean-tiling2-v1, lb=5)
+% Modular TikZ/PGF fragment for \input{figures/fig4a_shrinker.tex}.
+{%
+\definecolor{linkblue}{RGB}{28,66,120}%
+\definecolor{draftblue}{RGB}{55,80,105}%
+\definecolor{ixBlueFill}{RGB}{237,243,252}%
+\definecolor{ixBlueEdge}{RGB}{45,92,154}%
+\definecolor{ixTealFill}{RGB}{234,246,245}%
+\definecolor{ixTealEdge}{RGB}{28,112,110}%
+\definecolor{ixGreenFill}{RGB}{236,247,238}%
+\definecolor{ixGreenEdge}{RGB}{42,118,66}%
+\definecolor{ixGroupBg}{RGB}{249,250,252}%
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[
+  font=\footnotesize,
+  >=Stealth,
+  pbox/.style={
+    rectangle, rounded corners=2.5pt, draw=#1, line width=0.65pt,
+    align=center, inner xsep=4pt, inner ysep=4.2pt
+  },
+  arr/.style={->, draw=linkblue, line width=0.78pt, rounded corners=2pt},
+  grphdr/.style={font=\scriptsize\bfseries, text=#1, inner sep=1pt}
+]
+  \node[pbox=ixBlueEdge, fill=ixBlueFill, minimum width=2.15cm] (leaves) at (0.00, 0) {%
+    \textbf{\texttt{IxVM} Leaves}\\
+    {\scriptsize Sharded \texttt{.ixa}}\\
+    {\scriptsize $\texttt{lb}{=}2$ ($\rho{=}1/4$)}\\
+    {\scriptsize $q{=}128,\;\text{qpow}{=}20$}
+  };
+  \node[pbox=ixBlueEdge, fill=ixBlueFill, minimum width=2.55cm, right=0.28cm of leaves] (aggr) {%
+    \textbf{\VZeroFiveAggrShapes{}-Shape \texttt{ix\_aggr}}\\
+    {\scriptsize Hand-authored \texttt{Aiur}}\\
+    {\scriptsize \texttt{CheckEnv} / \texttt{Catalog}}\\
+    {\scriptsize Root $R$ + claim digest}
+  };
+  \node[pbox=ixTealEdge, fill=ixTealFill, minimum width=2.15cm, right=0.38cm of aggr] (h1) {%
+    \textbf{Hop 1}\\
+    {\scriptsize Wide \texttt{CompressWrap}}\\
+    {\scriptsize $129$ circuits (seg.)}\\
+    {\scriptsize 8-ary $\texttt{lb}{=}4,\; q{=}55$}
+  };
+  \node[pbox=ixTealEdge, fill=ixTealFill, minimum width=2.05cm, right=0.20cm of h1] (h2) {%
+    \textbf{Hop 2}\\
+    {\scriptsize \texttt{FixedHop} $W{=}12$}\\
+    {\scriptsize $63$ circuits}\\
+    {\scriptsize 8-ary $\texttt{lb}{=}4,\; q{=}55$}
+  };
+  \node[pbox=ixTealEdge, fill=ixTealFill, minimum width=2.05cm, right=0.20cm of h2] (h3) {%
+    \textbf{Hop 3}\\
+    {\scriptsize \texttt{FixedHop} $W{=}12$}\\
+    {\scriptsize $14$ circuits}\\
+    {\scriptsize 8-ary $\texttt{lb}{=}4,\; q{=}55$}
+  };
+  \node[pbox=ixTealEdge, fill=ixTealFill, line width=0.95pt, minimum width=2.45cm, right=0.20cm of h3] (h4) {%
+    \textbf{Hop 4 (Outer, $\texttt{lb}{=}5$)}\\
+    {\scriptsize \texttt{FixedHop} $W{=}20$, $4$ circ.}\\
+    {\scriptsize Blowup-32 ($\rho{=}1/32$), 8-ary}\\
+    {\scriptsize $q{=}44$ comp.\ / $q{=}45$ bal.}
+  };
+  \node[pbox=ixGreenEdge, fill=ixGreenFill, minimum width=2.50cm, right=0.40cm of h4] (stark) {%
+    \textbf{Outer STARK}\\
+    {\scriptsize $403.7\text{--}474.1$\,KiB PQ}\\
+    {\scriptsize $3.4\text{--}3.8$\,ms Rust ver.}\\
+    {\scriptsize $50\text{--}180$\,ms Lean TR}
+  };
+  \node[grphdr=ixTealEdge, above=0.14cm of h1.north west, anchor=south west] (hdrHops) {%
+    \VZeroFiveShrinkerHops{}-Hop Pure Formal \texttt{Aiur} Ladder (\texttt{lean-tiling2-v1}; zero binary-FRI hops; \VZeroFiveCompiledIxvmSingleBits{}\,b TR / \VZeroFiveOuterZkRomBits{}\,b ZK ROM, \VZeroFiveQromFullCapBits{}\,b QRO)
+  };
+
+  \begin{scope}[on background layer]
+    \node[rectangle, rounded corners=3.5pt, draw=ixTealEdge!65, dashed, line width=0.55pt,
+          fill=ixGroupBg, inner xsep=5pt, inner ysep=5pt,
+          fit=(hdrHops)(h1)(h2)(h3)(h4)] (grpHops) {};
+  \end{scope}
+
+  \draw[arr] (leaves.east) -- (aggr.west);
+  \draw[arr] (aggr.east) -- (h1.west);
+  \draw[arr] (h1.east) -- (h2.west);
+  \draw[arr] (h2.east) -- (h3.west);
+  \draw[arr] (h3.east) -- (h4.west);
+  \draw[arr] (h4.east) -- (stark.west);
+\end{tikzpicture}%
+}%
+}%

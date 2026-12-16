@@ -1,15 +1,30 @@
 {
-  description = "Ix research paper, built reproducibly with Nix";
+  description = "Ix research paper, built reproducibly with Lean 4 and Nix";
 
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+  nixConfig = {
+    extra-substituters = [
+      "https://argumentcomputer.cachix.org"
+    ];
+    extra-trusted-public-keys = [
+      "argumentcomputer.cachix.org-1:ovhbTx1V56BYDerOWInQvXKXl68LlhNwEA+n7EWk1m4="
+    ];
+  };
 
-  outputs = { self, nixpkgs }:
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    lean4-nix.url = "github:argumentcomputer/lean4-nix";
+  };
+
+  outputs = { self, nixpkgs, lean4-nix }:
     let
       systems = [ "x86_64-linux" "aarch64-linux" "x86_64-darwin" "aarch64-darwin" ];
       forEachSystem = f: nixpkgs.lib.genAttrs systems (system:
-        f nixpkgs.legacyPackages.${system});
+        f {
+          inherit system;
+          pkgs = nixpkgs.legacyPackages.${system};
+        });
 
-      # flake.lock retains the existing nixpkgs pin.
+      # flake.lock retains the existing nixpkgs pin for TeX Live caching.
       texliveFor = pkgs: pkgs.texliveSmall.withPackages (ps: with ps; [
         tufte-latex
         biblatex biber xargs url bookmark
@@ -22,8 +37,40 @@
       ]);
     in
     {
-      packages = forEachSystem (pkgs:
+      packages = forEachSystem ({ system, pkgs }:
         let
+          lean = lean4-nix.lib.${system}.fromToolchainFile ./lean-toolchain;
+
+          tools = pkgs.stdenv.mkDerivation {
+            pname = "ix-paper-tools";
+            version = "0.5.0";
+            src = nixpkgs.lib.fileset.toSource {
+              root = ./.;
+              fileset = nixpkgs.lib.fileset.unions [
+                ./lean-toolchain
+                ./lakefile.toml
+                ./IxPaper.lean
+                ./IxPaper
+                ./scripts
+              ];
+            };
+            nativeBuildInputs = [ lean ];
+
+            buildPhase = ''
+              runHook preBuild
+              export HOME="$TMPDIR"
+              lake build gen-paper-assets check-paper-guards
+              runHook postBuild
+            '';
+
+            installPhase = ''
+              runHook preInstall
+              install -Dm755 .lake/build/bin/gen-paper-assets "$out/bin/gen-paper-assets"
+              install -Dm755 .lake/build/bin/check-paper-guards "$out/bin/check-paper-guards"
+              runHook postInstall
+            '';
+          };
+
           paper = pkgs.stdenvNoCC.mkDerivation {
             pname = "ix-paper";
             version = "0.5.0-draft";
@@ -33,11 +80,9 @@
                 ./paper.tex
                 ./references.bib
                 ./figures
-                ./data
-                ./scripts/gen_paper_assets.py
               ];
             };
-            nativeBuildInputs = [ (texliveFor pkgs) pkgs.python3 ];
+            nativeBuildInputs = [ (texliveFor pkgs) tools ];
             FORCE_SOURCE_DATE = "1";
 
             buildPhase = ''
@@ -46,8 +91,8 @@
               export TEXMFCONFIG="$TMPDIR/texmf-config"
               export TEXMFCACHE="$TMPDIR/texmf-cache"
               mkdir -p "$TEXMFVAR" "$TEXMFCONFIG" "$TEXMFCACHE"
-              python3 scripts/gen_paper_assets.py --check
-              python3 scripts/gen_paper_assets.py --out-dir generated
+              gen-paper-assets --check
+              gen-paper-assets --out-dir generated
               latexmk -pdf -interaction=nonstopmode -halt-on-error paper.tex
               runHook postBuild
             '';
@@ -59,18 +104,21 @@
             '';
           };
         in {
-          inherit paper;
+          inherit paper tools;
           default = paper;
         });
 
-      checks = forEachSystem (pkgs: {
-        inherit (self.packages.${pkgs.stdenv.hostPlatform.system}) paper;
+      checks = forEachSystem ({ system, ... }: {
+        inherit (self.packages.${system}) paper tools;
       });
 
-      devShells = forEachSystem (pkgs: {
-        default = pkgs.mkShell {
-          packages = [ (texliveFor pkgs) pkgs.python3 pkgs.jujutsu pkgs.poppler-utils ];
-        };
-      });
+      devShells = forEachSystem ({ system, pkgs }:
+        let
+          lean = lean4-nix.lib.${system}.fromToolchainFile ./lean-toolchain;
+        in {
+          default = pkgs.mkShell {
+            packages = [ (texliveFor pkgs) lean pkgs.stdenv.cc pkgs.jujutsu pkgs.poppler-utils ];
+          };
+        });
     };
 }

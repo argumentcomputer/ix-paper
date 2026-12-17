@@ -267,12 +267,13 @@ both soundness and claim composition. Sections~\ref{sec:ixon} and~\ref{sec:ixck}
 introduce the \texttt{IxON} content-addressed wire representation and the
 set-theoretically grounded \texttt{IxCK} kernel. Sections~\ref{sec:aiur}
 through~\ref{sec:ixvm-a} build the \texttt{Aiur} circuit language, the
-\texttt{CertiFRI} post-quantum Multi-STARK verifier, and the direct
-\texttt{IxVM-A} circuit kernel with recursive aggregation and four-hop outer
-compression. Sections~\ref{sec:ixcc} and~\ref{sec:ixvm-c} introduce the
-dual-target \texttt{IxCC} compiler (emitting zero-\texttt{libc} x86-64 binaries
-and \texttt{Aiur} circuits) and compile \texttt{IxCK} itself into
-\texttt{IxVM-C} with dynamically linked circuits. Finally,
+\texttt{CertiFRI} post-quantum Multi-STARK verifier, and the hand-authored
+\texttt{IxVM-A} circuit kernel. Sections~\ref{sec:ixcc} and~\ref{sec:ixvm-c}
+introduce the dual-target \texttt{IxCC} compiler (emitting zero-\texttt{libc}
+x86-64 binaries and \texttt{Aiur} circuits) and compile \texttt{IxCK} itself
+into \texttt{IxVM-C}. Section~\ref{sec:aggr} scales both virtual machines across
+whole libraries via sharded recursion, dynamically linked circuits, certified
+statement elaboration, and four-hop outer compression. Finally,
 Sections~\ref{sec:acc} and~\ref{sec:margin} synthesize argument-carrying code
 and return to Fermat's 262-byte margin.
 
@@ -427,7 +428,7 @@ kernel heartbeat costs $97{,}000\text{--}162{,}300$ RISC-V cycles: elementary
 \texttt{Nat.add\_comm} takes $14.0\text{--}17.6$\,s, \texttt{List.mergeSort}
 takes $23.5$\,min and $147$\,GiB of host RAM, and
 \texttt{Vector.extract\_append} exhausts $>143$\,GiB and aborts
-(\S\ref{sec:ixvm-c-proving}).} Second, zkVMs
+(\S\ref{sec:aggr-proving}).} Second, zkVMs
 implicitly include compilation in their trust model. So while in principle, one
 could use e.g.\ a RISC-V zkVM to prove the execution of a compiled Lean kernel
 binary, the performance cost for doing so is large, and the results are dubious
@@ -874,7 +875,7 @@ mechanisms:
   slice $r_2$ of Mathlib via $\texttt{CheckEnv}(\kappa, r_2, \alpha)$ assuming
   imports $\alpha$, while earlier shards prove the members of $\alpha$
   unconditionally ($\alpha = \bot$). Recursive aggregation
-  (\S\ref{sec:ixvm-a} and \S\ref{sec:ixvm-c}) uses \texttt{Contains}
+  (\S\ref{sec:aggr-sharding}) uses \texttt{Contains}
   witnesses to discharge $\alpha$ leaf-by-leaf by pure 32-byte digest equality,
   enabling massive horizontal parallelism across a million-constant library
   without re-checking shared imports.
@@ -906,7 +907,7 @@ mechanisms:
   theorem statement whose proof body and auxiliary lemmas remain hidden combines
   public statement checking with hiding \texttt{v6-zk} shard proofs and
   \texttt{ix\_aggr} assumption discharge (\S\ref{sec:certifri-security},
-  \S\ref{sec:ixvm-a-aggr}).
+  \S\ref{sec:aggr-sharding}).
   \item \textbf{End-to-end surface and binary binding (\texttt{ElabClaim},
   \texttt{Compile}).} Finally, \texttt{ElabClaim} bridges human-readable UTF-8
   Lean syntax directly to the nameless \texttt{IxON} address $a$ checked by the
@@ -1124,7 +1125,7 @@ quantification in Theorem~1: for a monolithic \texttt{.ixe} bundle,
 \texttt{checkBytes} enforces key uniqueness (\texttt{UniqueKeys}) across the
 single in-memory table, making the decoded record map functional so that model
 existence holds \emph{for every function $H$}. When verification is instead
-split across independent prover shards (\S\ref{sec:ixvm-a-aggr}), each shard
+split across independent prover shards (\S\ref{sec:aggr-sharding}), each shard
 checks only its local table slice, so recursive \texttt{ix\_aggr} composition
 additionally relies on witness-local BLAKE3 binding and hash acyclicity
 (\texttt{Blake3BindingOn} and \texttt{HashAcyclicity}) to prevent distinct
@@ -1514,7 +1515,7 @@ Quantum hash \& field ceilings & $84\text{ b}$ BHT / $83\text{ b}$ CMS19 / ${<}1
   ($N_T \ll 2^{20}$ honest pre-adversary hashes) yields $T / 2^{124}$ single-run
   soundness for transparent byte verifiers ($123.7$~bits for hiding
   \texttt{v6-zk}, and $T_2 / 2^{123}$ across two-run binding-plus-typing
-  compositions; multi-hop PCD trees are treated in \S\ref{sec:ixvm-a-aggr}),
+  compositions; multi-hop PCD trees are treated in \S\ref{sec:aggr-sharding}),
   within four bits of the proved $127.71$-bit collision ceiling of a 32-byte
   digest.
   \item \textbf{Post-quantum standard-QRO soundness:} \texttt{CertiFRI}
@@ -1641,12 +1642,9 @@ to write an \texttt{IxON} kernel directly in \texttt{Aiur} and prove in Lean~4
 that every execution accepted by the circuit implies \texttt{IxCK}'s
 set-theoretic consistency guarantee. That direct construction is
 \textbf{\texttt{IxVM-A}} (64,742 lines of hand-authored \texttt{Aiur} across 149
-modules), paired with a pure-\texttt{Aiur} recursive aggregation and compression
-stack that scales single-claim checking to million-constant libraries under a
-single fixed verifying key.
-
-\subsection{Direct Kernel Implementation and Refinement (\texttt{circuitComposed})}
-\label{sec:ixvm-a-refinement}
+modules), which pairs with the pure-\texttt{Aiur} recursive aggregation and
+compression stack of \S\ref{sec:aggr} to scale single-claim checking to
+million-constant libraries under a single fixed verifying key.
 
 \texttt{IxVM-A} implements \texttt{IxON} wire decoding, 108-role structural
 specification checking (\texttt{Binding}), universe algebra, weak-head
@@ -1669,120 +1667,22 @@ the claimed environment admits a set-theoretic model
 $\mathcal{M} \in \mathsf{Model}_V(E)$ in any Theorem~1 universe~$V$, ruling out
 any proof of \texttt{False}.
 
-\subsection{Sharded Recursion, Dynamic Linking, and Outer Compression}
-\label{sec:ixvm-a-aggr}
-
-A single \texttt{IxVM} invocation suffices for self-contained declarations, but
-full mathematical libraries exceed the memory of a single prover run. Ix scales
-to arbitrary library sizes through two pure-\texttt{Aiur} recursive layers:
-\begin{enumerate}
-  \item \textbf{Two-axis sharding and 19-shape recursive aggregation
-  (\texttt{ix\_aggr}).} Proving decomposes along two orthogonal axes:
-  \emph{environment sharding} partitions the declaration DAG into $m$
-  \texttt{CheckEnv} shards ($S_1 \sqcup \cdots \sqcup S_m = E$), each assuming
-  its external imports $\alpha_i$, while \emph{trace sharding} splits an
-  individual heavy declaration check into contiguous execution segments linked
-  by telescoping read-only memory (\texttt{MEMSEG}) boundaries and zero-sum
-  $\mathbb{F}_{p^3}$ LogUp residuals. Both fold inside a single
-  pure-\texttt{Aiur} recursive \texttt{CertiFRI} verifier circuit~\cite{chiesa2015cluster},
-  \texttt{ix\_aggr}, dispatching over 19 exhaustive shapes: leaf wrapping
-  (Shapes~0--1), environment joins (Shapes~2--9), trace-segment folding
-  (Shapes~10--12), role-binding discharge and cross-toolchain catalog merges
-  spanning Lean \texttt{v4.29} through \texttt{v4.36} (Shapes~13--16), and
-  dynamic circuit linking (Shapes~17--18). Environment joins enforce a
-  unidirectional left-to-right cut-elimination rule:
-  \[
-    S_{\mathrm{out}} = S_L \cup S_R, \qquad A_{\mathrm{out}} = A_L \cup (A_R \setminus S_L).
-  \]
-  Because left assumptions pass through untouched and only right assumptions are
-  discharged against left subjects, joins enforce a topological shard order and
-  forbid mutual inter-shard cycles by construction. Every \texttt{ix\_aggr} node
-  pins an 80-byte policy committing to the leaf \texttt{IxVM} key and its own
-  recursive key (\texttt{aggregation-a} or \texttt{aggregation-c}), and splits
-  environment joins into flat tree-rebuilding joins (Shapes~2--5) and $O(1)$
-  structural root joins $J(r_L, r_R)$ (Shapes~6--9). That structural split
-  unlocks incremental proof reuse and proof hiding: a downstream library proves
-  only its new declarations and discharges upstream imports against an
-  already-certified Mathlib root in one Shape-9 join (or across compatible Lean
-  releases via Shape~15) without re-proving upstream bodies, while wrapping the
-  discharged root in a Hop-4 \texttt{v6-zk} proof hides private lemma shards and
-  internal shard counts behind the public theorem statement.\footnote{Rather than
-  assuming global BLAKE3 injectivity across an aggregation tree,
-  \texttt{Blake3BindingOn} proves a decidable witness-local dichotomy over the
-  finite table of digests observed in the tree (collision-free or an explicit
-  collision), while \texttt{HashAcyclicity} bounds digest-cycle probability in
-  the 256-bit ROM by $R Q(Q+1)/2^{257}$, where $R$ is the maximum number of
-  32-byte digest references in any committed record preimage. For multi-hop
-  soundness, although an abstract shared-oracle schema (\texttt{MonolithicRom})
-  avoids $\log_2 m$ union-bound loss under straight-line extraction,
-  \texttt{not\_inCircuitHashesAreOracleQueries} constructively proves that
-  straight-line oracle identification fails once keyed BLAKE3 runs as polynomial
-  constraints inside \texttt{ix\_aggr}; deployed tree soundness therefore uses
-  depth-indexed proof-carrying data (\texttt{RecursionPcdDepth}) at 123-bit
-  classical security under per-hop child knowledge extraction
-  (\texttt{ChildKnowledgeAfter}).}
-  \item \textbf{Dynamic circuit linking via closed equality reflection
-  (Shapes~17--18).} Freezing a monolithic kernel circuit ordinarily means any
-  new domain-specific accelerator or syntax checker forces every downstream
-  verifier to rotate its pinned verifying key. Shapes~17--18 avoid key rotation
-  by accepting an external \texttt{CertiFRI} circuit's verifying key \emph{as
-  witness data}, checking in circuit that its FRI parameters clear uniform
-  security floors ($\ge 128$-bit finite-parameter Johnson, $\ge 80$-bit unique
-  decoding on linked $\mathrm{lb} \le 4$ circuits, and $\ge 220$-bit conjectured;
-  terminal Hop-4 $\mathrm{lb} = 5$ outer proofs clear a $\ge 68.9$-bit
-  unique-decoding floor alongside $\ge 128$-bit Johnson), verifying the external
-  proof, and recording the external key's BLAKE3 digest in the public claim so
-  consumers can enforce a default-deny allowlist. Splicing that external result
-  back into kernel typechecking is justified semantically by extending
-  \texttt{IxCK}'s relational rules tier with \emph{closed equality reflection}
-  (\texttt{Red.eqProof} and \texttt{DefEq.eqProof} restricted to the empty local
-  context $d = 0$, proved sound in the set model;
-  Appendix~\ref{app:ixvm-proofs}): restricting reflection to closed terms avoids
-  open-context undecidability, while in zero-knowledge the prover supplies an
-  explicit witness allowing an allowlisted circuit proving closed \texttt{@Eq} to
-  discharge an evaluation step cleanly (re-importing to stock Lean~4 inserts
-  explicit \texttt{Eq.mp} transport casts).
-  \item \textbf{Four-hop outer compression (\texttt{lean-tiling2-v1}).} An
-  aggregated \texttt{ix\_aggr} root is a multi-megabyte $\mathrm{lb} = 2$ batch
-  proof tuned for fast recursive throughput. When a compact standalone
-  certificate is needed, Ix runs the root through a four-hop pure-\texttt{Aiur}
-  shrinker ladder (\texttt{lean-tiling2-v1}, Figure~\ref{fig:shrinker}),
-  stepping active circuit counts down across $129 \to 63 \to 14 \to 4$ tiled
-  chips (wide \texttt{CompressWrap} Hop~1 and \texttt{FixedHop} width $W = 12$
-  Hops~2--3 at 8-ary $\mathrm{lb} = 4$, rotating on Hop~4 to \texttt{FixedHop}
-  $W = 20$ at 8-ary $\mathrm{lb} = 5$ blowup-32 FRI) to compress the entire
-  library proof below
-  500\,KiB as either a transparent STARK or a hiding \texttt{v6-zk} zkSTARK
-  (alongside a fast 1-hop \texttt{compiled-trace-v1} $\mathrm{lb} = 4$ option
-  yielding ${\sim}7.1$\,MiB proofs).
-\end{enumerate}
-
-\begin{figure}[!htbp]
-  \centering
-  \input{figures/fig4a_shrinker.tex}
-  \caption{Four-hop pure-\texttt{Aiur} \texttt{lean-tiling2-v1} shrinker ladder
-  ($129 \to 63 \to 14 \to 4$ tiled circuits, rotating from 8-ary
-  $\mathrm{lb} = 4$ on Hops~1--3 to blowup-32 $\mathrm{lb} = 5$ on Hop~4 to
-  compress multi-megabyte aggregated library roots into $404\text{--}474$\,KiB
-  post-quantum STARKs).}
-  \label{fig:shrinker}
-\end{figure}
-
 % ============================================================================
 \FloatBarrier
 \section{The Ix Certified Compiler (IxCC)}
 \label{sec:ixcc}
 
 By the goal we set out in the Introduction, it might look as though our work is
-already finished. On a single Blackwell GPU, \texttt{IxVM-A} and its pinned
-aggregator (\texttt{aggregation-a}) prove and aggregate all of Mathlib across
-31~shards in 40~minutes 48~seconds ($\VZeroFiveMathlibIxvmALeafAggrS{}$\,s),
-and four-hop outer compression brings the total end-to-end run to
-\textbf{45~minutes 54~seconds} for a $403.7$\,KiB transparent STARK (or
-47~minutes 52~seconds for a $464.5$\,KiB hiding zkSTARK), backed by a
-machine-checked circuit-refinement proof to \texttt{IxCK}'s set-theoretic model.
-If our sole ambition were fitting pure mathematical theorems into Fermat's
-margin, we could stop at \texttt{IxVM-A}.
+already finished. Paired with the recursive shard-aggregation and four-hop outer
+compression stack we detail in \S\ref{sec:aggr}, \texttt{IxVM-A}
+(\texttt{aggregation-a}) proves and aggregates all of Mathlib on a single
+Blackwell GPU across 31~shards in 40~minutes 48~seconds
+($\VZeroFiveMathlibIxvmALeafAggrS{}$\,s), and four-hop outer compression brings
+the total end-to-end run to \textbf{45~minutes 54~seconds} for a $403.7$\,KiB
+transparent STARK (or 47~minutes 52~seconds for a $464.5$\,KiB hiding zkSTARK),
+backed by a machine-checked circuit-refinement proof to \texttt{IxCK}'s
+set-theoretic model. If our sole ambition were fitting pure mathematical
+theorems into Fermat's margin, we could stop at \texttt{IxVM-A}.
 
 Yet recall \S\ref{sec:background}'s Curry--Howard premise: Lean is not only a
 vehicle for abstract theorems, it is a functional programming language whose
@@ -1817,7 +1717,7 @@ software-engineering wall of its own: certifying 64,742 lines of hand-authored
 \texttt{Aiur} circuits against \texttt{IxCK} required \textbf{487,940 lines of
 Lean refinement proofs across 810 modules}, breaking thousands of lines of
 bespoke invariants on every circuit optimization and offering no scalable path
-to certify new dynamically linked circuits (Shapes~17--18) or standalone native
+to certify new dynamically linked circuits (\S\ref{sec:aggr-dynlink}) or standalone native
 STARK verifiers. Because our native compiler already lowered \texttt{IxON} to a
 clean, model-grounded first-order intermediate representation (\texttt{Fir}),
 the two efforts converged on a natural experiment: could a second backend
@@ -2033,7 +1933,7 @@ As an immediate payoff for Ix's own verification TCB, \texttt{IxCC} compiles
 four monomorphized two-limb (\texttt{2xUInt32} Goldilocks, zero-extern BLAKE3)
 key-pinning twins of \texttt{CertiFRI}'s transparent outer verifiers
 (\texttt{OuterCompiled}: two 1-hop $\mathrm{lb} = 4$ and two 4-hop
-$\mathrm{lb} = 5$ tiled profiles, $\VZeroFiveOuterCompiledElfMiB{}$\,MiB /
+$\mathrm{lb} = 5$ tiled profiles, \S\ref{sec:aggr-shrinker}; $\VZeroFiveOuterCompiledElfMiB{}$\,MiB /
 $\VZeroFiveOuterCompiledElfMB{}$\,MB each, of which $>99\%$ is the embedded
 mode-\texttt{0x01} \texttt{.ix.cert} replay trailer surrounding compact
 zero-\texttt{libc} machine code). Each standalone ELF64 pins its outer
@@ -2075,10 +1975,10 @@ requiring zero hand-authored per-program circuit proofs:
   into a pinned \texttt{.ixa} package. Pure-Lean domain accelerators compiled
   behind the 18-word depth-free \texttt{EvalAbi} interface (exercised end to end
   on our \texttt{FibCert} witness) plug directly into \texttt{ix\_aggr}
-  Shapes~17--18 (\S\ref{sec:ixvm-a-aggr}) under a fixed verifying key, while our
+  Shapes~17--18 (\S\ref{sec:aggr-dynlink}) under a fixed verifying key, while our
   pure-Lean \texttt{Ix.Frontend} statement elaborator compiles across four
   certified \texttt{VerifyParams}-ABI circuits to prove \texttt{ElabClaim}s
-  (\S\ref{sec:ixcc-syntax}, \S\ref{sec:ixvm-c-dynlink}).
+  (\S\ref{sec:ixcc-syntax}, \S\ref{sec:aggr-dynlink}).
 \end{enumerate}
 
 \subsection{Source Annotations, Circuit Pragmas, and Certified Elaboration}
@@ -2194,7 +2094,7 @@ map Std.Hash := #fedcba9876543210fedcba9876543210fedcba9876543210fedcba987654321
   Because \texttt{Ix.Frontend} is itself a pure Lean program, \texttt{IxCCAiur}
   compiles it directly into four certified \texttt{VerifyParams}-ABI circuits,
   turning surface statement elaboration into a succinct zero-knowledge claim
-  (\S\ref{sec:ixvm-c-dynlink}).
+  (\S\ref{sec:aggr-dynlink}).
 \end{enumerate}
 
 With \texttt{IxCC}'s surface language, shared front end, and dual native and
@@ -2275,7 +2175,7 @@ Compiling \texttt{IxCK} through \texttt{IxCCAiur} produces the pinned
 \textbf{\texttt{IxVM-C}} package ($\VZeroFiveIxvmCPackageMB{}$\,MB \texttt{.ixa},
 $\VZeroFiveIxvmCCircuits{}$~circuits, $\VZeroFiveIxvmCBindings{}$~allowlisted
 bindings, $\text{maxDegree} = 4$, $2^{62} - 1$ fuel-erasure floor, and $2^{39}$
-lane-weighted row cap), which drops directly into \S\ref{sec:ixvm-a-aggr}'s
+lane-weighted row cap), which drops directly into \S\ref{sec:aggr}'s
 recursive aggregator (via its fixed-key specialization \texttt{aggregation-c},
 symmetric to \texttt{IxVM-A}'s \texttt{aggregation-a}) and four-hop
 \texttt{lean-tiling2-v1} shrinker.
@@ -2329,36 +2229,105 @@ import edge between \texttt{IxVM-A}'s circuit and refinement packages and
 altogether can prove or cross-check whole libraries under an independent circuit
 TCB.
 
-\subsection{Dynamically Linked Circuits and Certified Statement Elaboration}
-\label{sec:ixvm-c-dynlink}
+% ============================================================================
+\FloatBarrier
+\section{Sharded Recursion, Dynamic Linking, and Outer Compression}
+\label{sec:aggr}
+
+A single \texttt{IxVM-A} (\S\ref{sec:ixvm-a}) or \texttt{IxVM-C}
+(\S\ref{sec:ixvm-c}) invocation suffices for self-contained declarations, but
+full mathematical libraries exceed the memory of a single prover run. Both
+virtual machines scale to arbitrary library sizes and extensible domain
+accelerators through a shared pure-\texttt{Aiur} recursive aggregation, dynamic
+linking, and outer compression stack.
+
+\subsection{Two-Axis Sharding and 19-Shape Recursive Aggregation (\texttt{ix\_aggr})}
+\label{sec:aggr-sharding}
+
+Proving decomposes along two orthogonal axes: \emph{environment sharding}
+partitions the declaration DAG into $m$ \texttt{CheckEnv} shards
+($S_1 \sqcup \cdots \sqcup S_m = E$), each assuming its external imports
+$\alpha_i$, while \emph{trace sharding} splits an individual heavy declaration
+check into contiguous execution segments linked by telescoping read-only memory
+(\texttt{MEMSEG}) boundaries and zero-sum $\mathbb{F}_{p^3}$ LogUp residuals.
+Both fold inside a single pure-\texttt{Aiur} recursive \texttt{CertiFRI}
+verifier circuit~\cite{chiesa2015cluster}, \texttt{ix\_aggr}, dispatching over
+19 exhaustive shapes: leaf wrapping (Shapes~0--1), environment joins
+(Shapes~2--9), trace-segment folding (Shapes~10--12), role-binding discharge and
+cross-toolchain catalog merges spanning Lean \texttt{v4.29} through
+\texttt{v4.36} (Shapes~13--16), and dynamic circuit linking (Shapes~17--18).
+
+Environment joins enforce a unidirectional left-to-right cut-elimination rule:
+\[
+  S_{\mathrm{out}} = S_L \cup S_R, \qquad A_{\mathrm{out}} = A_L \cup (A_R \setminus S_L).
+\]
+Because left assumptions pass through untouched and only right assumptions are
+discharged against left subjects, joins enforce a topological shard order and
+forbid mutual inter-shard cycles by construction. Every \texttt{ix\_aggr} node
+pins an 80-byte policy committing to the leaf \texttt{IxVM} key and its own
+recursive key (\texttt{aggregation-a} or \texttt{aggregation-c}), and splits
+environment joins into flat tree-rebuilding joins (Shapes~2--5) and $O(1)$
+structural root joins $J(r_L, r_R)$ (Shapes~6--9). That structural split unlocks
+incremental proof reuse and proof hiding: a downstream library proves only its
+new declarations and discharges upstream imports against an already-certified
+Mathlib root in one Shape-9 join (or across compatible Lean releases via
+Shape~15) without re-proving upstream bodies, while wrapping the discharged root
+in a Hop-4 \texttt{v6-zk} proof hides private lemma shards and internal shard
+counts behind the public theorem statement.\footnote{Rather than assuming global
+BLAKE3 injectivity across an aggregation tree, \texttt{Blake3BindingOn} proves a
+decidable witness-local dichotomy over the finite table of digests observed in
+the tree (collision-free or an explicit collision), while
+\texttt{HashAcyclicity} bounds digest-cycle probability in the 256-bit ROM by
+$R Q(Q+1)/2^{257}$, where $R$ is the maximum number of 32-byte digest references
+in any committed record preimage. For multi-hop soundness, although an abstract
+shared-oracle schema (\texttt{MonolithicRom}) avoids $\log_2 m$ union-bound loss
+under straight-line extraction, \texttt{not\_inCircuitHashesAreOracleQueries}
+constructively proves that straight-line oracle identification fails once keyed
+BLAKE3 runs as polynomial constraints inside \texttt{ix\_aggr}; deployed tree
+soundness therefore uses depth-indexed proof-carrying data
+(\texttt{RecursionPcdDepth}) at 123-bit classical security under per-hop child
+knowledge extraction (\texttt{ChildKnowledgeAfter}).}
+
+\subsection{Dynamic Circuit Linking and Certified Statement Elaboration}
+\label{sec:aggr-dynlink}
 
 In conventional zkVMs, accelerating a bottleneck operation (a hash function,
 signature scheme, or domain parser) means hand-writing a custom ``precompile''
 chip in raw constraints~\cite{sp1Precompiles}, expanding the soundness TCB and
-rotating the system's verifying key. Combining \texttt{IxCCAiur}
-(\S\ref{sec:ixcc-aiur}) with \texttt{ix\_aggr} Shapes~17--18
-(\S\ref{sec:ixvm-a-aggr}) and standalone compiled circuits turns accelerators
-and frontends into ordinary, compiler-certified Lean functions verified under a
-\emph{fixed} aggregator key (Figure~\ref{fig:dynlink}; wire tags and validator
-bytes in Appendix~\ref{app:ixon}):
+forcing every downstream verifier to rotate its pinned verifying key. Combining
+\texttt{ix\_aggr} Shapes~17--18 with \texttt{IxCCAiur} (\S\ref{sec:ixcc-aiur})
+and standalone compiled circuits turns accelerators and frontends into ordinary,
+compiler-certified Lean functions verified under a \emph{fixed} aggregator key
+(Figure~\ref{fig:dynlink}; wire tags and validator bytes in
+Appendix~\ref{app:ixon}). Semantically, splicing an external computation back
+into kernel typechecking is justified by extending \texttt{IxCK}'s relational
+rules tier with \emph{closed equality reflection} (\texttt{Red.eqProof} and
+\texttt{DefEq.eqProof} restricted to the empty local context $d = 0$, proved
+sound in the set model; Appendix~\ref{app:ixvm-proofs}): restricting reflection
+to closed terms avoids open-context undecidability, while in zero-knowledge the
+prover supplies an explicit witness allowing an allowlisted circuit proving
+closed \texttt{@Eq} to discharge an evaluation step cleanly (re-importing to
+stock Lean~4 inserts explicit \texttt{Eq.mp} transport casts):
 \begin{enumerate}
   \item \textbf{In-circuit key verification and bridge binding (Tier~1,
   Shape~17).} Given an external \texttt{CertiFRI} circuit $C$, Shape~17 ingests
   $C$'s verifying key $\mathit{vk}_C$ as witness data, checks in-circuit that
-  its FRI parameters clear uniform security floors, verifies $C$'s proof over
-  public input/output words, and emits a \texttt{DynamicLinkStatement} pinned to
-  $h_C = H(\mathit{vk}_C)$. An optional \texttt{BridgeBinding} attaches an
-  \texttt{IxVM}-verified soundness theorem $T_C$ tying $C$'s word-level relation
-  to a specific \texttt{IxON} constant $f$ under $(\text{spec}, \text{binding},
-  \text{codec})$.
+  its FRI parameters clear uniform security floors ($\ge 128$-bit
+  finite-parameter Johnson, $\ge 80$-bit unique decoding on linked
+  $\mathrm{lb} \le 4$ circuits, and $\ge 220$-bit conjectured), verifies $C$'s
+  proof over public input/output words, and emits a
+  \texttt{DynamicLinkStatement} pinned to $h_C = H(\mathit{vk}_C)$. An optional
+  \texttt{BridgeBinding} attaches an \texttt{IxVM}-verified soundness theorem
+  $T_C$ tying $C$'s word-level relation to a specific \texttt{IxON} constant $f$
+  under $(\text{spec}, \text{binding}, \text{codec})$.
   \item \textbf{Assumed evaluations and domain-separated discharge (Tier~2,
   Shape~18).} Rather than stepping a heavy closed computation $f(x) = y$ inside
-  \texttt{IxVM-C}'s general reducer, \texttt{IxVM-C} records an
+  \texttt{IxVM}'s general reducer, the leaf VM records an
   \texttt{EvalAssumption} leaf under an internal assumed-evaluation validator
-  scope. Shape~18 discharges that obligation via \S\ref{sec:ixvm-a-aggr}'s
-  closed equality reflection, either from a direct closed \texttt{@Eq} kernel
-  proof or from a Tier~1 linked circuit. In the linked case, Shape~18 commits a
-  210-byte \texttt{LinkedCircuitEntry} (recording $h_C$, target constant, bridge
+  scope. Shape~18 discharges that obligation via closed equality reflection,
+  either from a direct closed \texttt{@Eq} kernel proof or from a Tier~1 linked
+  circuit. In the linked case, Shape~18 commits a 210-byte
+  \texttt{LinkedCircuitEntry} (recording $h_C$, target constant, bridge
   certificate, type, and role context) into a canonical \texttt{linkedCircuits}
   Merkle root. Because linked-circuit validator scopes are strictly disjoint from
   pure kernel scopes, an external circuit can never silently masquerade as an
@@ -2396,8 +2365,37 @@ bytes in Appendix~\ref{app:ixon}):
   \label{fig:dynlink}
 \end{figure}
 
+\subsection{Four-Hop Outer Compression (\texttt{lean-tiling2-v1})}
+\label{sec:aggr-shrinker}
+
+An aggregated \texttt{ix\_aggr} root is a multi-megabyte $\mathrm{lb} = 2$ batch
+proof tuned for fast recursive throughput. When a compact standalone certificate
+is needed, Ix runs the root through a four-hop pure-\texttt{Aiur} shrinker
+ladder (\texttt{lean-tiling2-v1}, Figure~\ref{fig:shrinker}), stepping active
+circuit counts down across $129 \to 63 \to 14 \to 4$ tiled chips (wide
+\texttt{CompressWrap} Hop~1 and \texttt{FixedHop} width $W = 12$ Hops~2--3 at
+8-ary $\mathrm{lb} = 4$, rotating on Hop~4 to \texttt{FixedHop} $W = 20$ at
+8-ary $\mathrm{lb} = 5$ blowup-32 FRI, trading Shape~17's 80-bit
+unique-decoding floor for a $\ge 68.9$-bit unique-decoding floor while
+preserving $\ge 128$-bit Johnson and 128-bit round-by-round soundness) to
+compress the entire library proof below 500\,KiB as either a transparent STARK
+or a hiding \texttt{v6-zk} zkSTARK (alongside a fast 1-hop
+\texttt{compiled-trace-v1} $\mathrm{lb} = 4$ option yielding ${\sim}7.1$\,MiB
+proofs).
+
+\begin{figure}[!htbp]
+  \centering
+  \input{figures/fig4a_shrinker.tex}
+  \caption{Four-hop pure-\texttt{Aiur} \texttt{lean-tiling2-v1} shrinker ladder
+  ($129 \to 63 \to 14 \to 4$ tiled circuits, rotating from 8-ary
+  $\mathrm{lb} = 4$ on Hops~1--3 to blowup-32 $\mathrm{lb} = 5$ on Hop~4 to
+  compress multi-megabyte aggregated library roots into $404\text{--}474$\,KiB
+  post-quantum STARKs).}
+  \label{fig:shrinker}
+\end{figure}
+
 \subsection{Whole-Library Proving on a Single Blackwell GPU}
-\label{sec:ixvm-c-proving}
+\label{sec:aggr-proving}
 
 Measured on a single NVIDIA RTX PRO 6000 Blackwell GPU (96\,GiB VRAM,
 \texttt{g7e.8xlarge}-equivalent) on a single pinned repository commit using
@@ -2530,7 +2528,7 @@ The first clause enforces foundational hygiene: $\mathcal{P}_\theta$ typically
 accepts only $\kappa.\mathrm{axioms} = \mathrm{none}$ (restricting the entire
 transitive dependency cone to Lean's three standard axioms), while
 $\mathcal{L}_\theta$ ensures no unapproved external circuit
-(\S\ref{sec:ixvm-c-dynlink}) participated. The second clause binds the
+(\S\ref{sec:aggr-dynlink}) participated. The second clause binds the
 human-audited specification or binary $T$ to its 32-byte \texttt{IxON}
 address~$a$. The third verifies $\pi$ (via the Rust verifier, Lean verifier,
 standalone zero-\texttt{libc} \texttt{OuterCompiled} ELF, or an amortized Merkle
@@ -2609,7 +2607,7 @@ companion systems built atop those primitives:
   (\texttt{Ix.Frontend}: 6,615 transitive constants with zero \texttt{IO},
   \texttt{partial}, or \texttt{unsafe} dependencies) across four certified
   \texttt{VerifyParams}-ABI circuits paired via \texttt{ix verify --elab-proof}
-  (\S\ref{sec:ixvm-c-dynlink}), proving that raw UTF-8 Lean source text
+  (\S\ref{sec:aggr-dynlink}), proving that raw UTF-8 Lean source text
   elaborates to the exact \texttt{IxON} address $a$ certified by
   \texttt{IxVM-C} at a proving cost proportional only to the theorem
   \emph{signature}. Our companion \texttt{IxPL}/\texttt{IxDE} and
@@ -2623,7 +2621,7 @@ companion systems built atop those primitives:
   content-addressed dependency cone to isolate novel definitions for human
   review) with non-vacuity witnesses.
   \item \textbf{Cross-toolchain omnilibs, root consensus, and data availability
-  (\texttt{TruthLib}).} In \S\ref{sec:ixvm-a-aggr}, Shapes~15--16 of
+  (\texttt{TruthLib}).} In \S\ref{sec:aggr-sharding}, Shapes~15--16 of
   \texttt{ix\_aggr} compose libraries compiled across different Lean releases
   (\texttt{v4.29} through \texttt{v4.36}) into a single \texttt{Catalog} root.
   Aggregating formal mathematics (\texttt{Mathlib}, \texttt{AnthropicFLT}, and
@@ -2766,7 +2764,7 @@ million lines across 60,474 modules (49.7\,GB of \texttt{.olean} files and a
 37.8\,GB kernel export), even though its surface Lean statement
 (\texttt{ElabFLT}) is only 252 UTF-8 bytes (elaborating to a 232-byte
 \texttt{IxON} constant).\footnote{Alongside \texttt{Init+Std} and
-\texttt{Mathlib} (\texttt{v4.34.1}, \S\ref{sec:ixvm-c-proving}), our
+\texttt{Mathlib} (\texttt{v4.34.1}, \S\ref{sec:aggr-proving}), our
 multi-toolchain evaluation exercises \texttt{AnthropicFLT} (\texttt{v4.33.1}),
 OpenAI's \texttt{NavierStokesAndEuler} (\texttt{v4.34.0-rc2}, 2,659 files /
 58,510 LOC), and Alp\"oge's \texttt{grh-lean} Riemann formalization
@@ -2781,7 +2779,7 @@ statement auditing.}
 \subsection{Two Kilobytes for All of Mathematics (and 257 Bytes in the Margin)}
 \label{sec:margin-paths}
 
-At 404 to 474\,KiB (\S\ref{sec:ixvm-c-proving}), a standalone outer
+At 404 to 474\,KiB (\S\ref{sec:aggr-proving}), a standalone outer
 \texttt{CertiFRI} STARK already compresses tens of gigabytes of whole-library
 typechecking by five orders of magnitude, requiring no external state beyond
 deterministic source-derived verifying keys. Once that outer STARK certifies a

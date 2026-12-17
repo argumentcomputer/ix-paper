@@ -440,7 +440,8 @@ def False.elim \{C : Sort u\} (h : False) : C := nomatch h
 def absurd \{a b : Prop\} (h\ensuremath{_1} : a) (h\ensuremath{_2} : \ensuremath{\neg}a) : b := False.rec _ (h\ensuremath{_2} h\ensuremath{_1})
 \end{Verbatim}
 The effect is to allow you to bootstrap any soundness bug in your trusted
-codebase into a proof of any theorem. This is why some Lean kernels like
+codebase into a proof of any proposition (\texttt{b} in \texttt{absurd} above).
+This is why some Lean kernels like
 \texttt{con-leche}~\cite{conleche2026} go to elaborate lengths to ground their
 consistency (whether you can produce a \texttt{False} contradiction) in more
 fundamental set theory models.\footnote{If \texttt{con-leche}'s model of

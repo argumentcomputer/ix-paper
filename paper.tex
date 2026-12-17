@@ -1657,7 +1657,18 @@ To rule out \S\ref{sec:background}'s explosion attack without trusting those
 64,742 lines of circuit code, we prove a zero-hypothesis circuit-refinement
 theorem (\texttt{IxVM.\allowbreak Refinement.\allowbreak Endpoint.\allowbreak circuitComposed}, locked to
 \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound} with zero
-\texttt{sorry}; Appendix~\ref{app:ixvm-proofs}). Given an accepted \texttt{Aiur}
+\texttt{sorry}; Appendix~\ref{app:ixvm-proofs}).\footnote{At build time, a
+program elaborator (\texttt{\#ixvm\_program}) emits the resolved circuit AST as
+a Lean kernel constant (\texttt{IxVM\_A.source}) shared identically by
+\texttt{.ixa} compilation and proofs, while elaboration-time derivers
+(\texttt{Aiur.Generic.Derive}) generate functional mirrors and path-inversion
+lemmas that Lean's kernel typechecks directly (with zero derived helpers
+appearing in \texttt{circuitComposed}'s statement). What remains outside the
+kernel theorem on the standalone \texttt{IxVM-A} path are
+surface-DSL-to-\texttt{IxVM\_A.source} macro elaboration (including
+\texttt{ix codegen} role-spec rendering), runtime exporter validation of
+\texttt{CompiledCert} and the verifying-key link (\texttt{IxVMLink}), and
+operational equivalence with \texttt{IxCK}.} Given an accepted \texttt{Aiur}
 derivation of a \texttt{Binding} claim for role table $\beta$ and an accepted
 derivation of an unconditional \texttt{Check} or \texttt{CheckEnv} claim citing
 $\beta$, \texttt{circuitComposed} establishes a constructive dichotomy:
@@ -1682,7 +1693,7 @@ the total end-to-end run to \textbf{45~minutes 54~seconds} for a $403.7$\,KiB
 transparent STARK (or 47~minutes 52~seconds for a $464.5$\,KiB hiding zkSTARK),
 backed by a machine-checked circuit-refinement proof to \texttt{IxCK}'s
 set-theoretic model. If our sole ambition were fitting pure mathematical
-theorems into Fermat's margin, we could stop at \texttt{IxVM-A}.
+theorems into Fermat's margin, we could in principle stop at \texttt{IxVM-A}.
 
 Yet recall \S\ref{sec:background}'s Curry--Howard premise: Lean is not only a
 vehicle for abstract theorems, it is a functional programming language whose
@@ -1712,17 +1723,26 @@ prototype~\cite{yatimaLangAlpha} and modal ownership in
 OxCaml~\cite{lorenzen2024oxidizing}.}) and pairing verified compiler passes with
 Necula-style translation validation~\cite{necula2000translation} to emit
 standalone, zero-\texttt{libc} x86-64 binaries carrying their own checkable
-compilation certificates. Meanwhile, \texttt{IxVM-A} had hit a
-software-engineering wall of its own: certifying 64,742 lines of hand-authored
-\texttt{Aiur} circuits against \texttt{IxCK} required \textbf{487,940 lines of
-Lean refinement proofs across 810 modules}, breaking thousands of lines of
-bespoke invariants on every circuit optimization and offering no scalable path
-to certify new dynamically linked circuits (\S\ref{sec:aggr-dynlink}) or standalone native
-STARK verifiers. Because our native compiler already lowered \texttt{IxON} to a
-clean, model-grounded first-order intermediate representation (\texttt{Fir}),
-the two efforts converged on a natural experiment: could a second backend
-lowering \texttt{Fir} to \texttt{Aiur} match the proving speed of
-\texttt{IxVM-A}, hand-authored in \texttt{Aiur}?
+compilation certificates. Meanwhile, \texttt{IxVM-A} had hit both a
+software-engineering and a trust-boundary wall of its own. Maintaining a second,
+64,742-line kernel re-implementation in \texttt{Aiur} required \textbf{487,940
+lines of Lean refinement proofs across 810 modules} atop metaprogrammed mirror
+and path-lemma generators: although Lean's kernel checks every generated
+refinement lemma against the emitted \texttt{IxVM\_A.source} AST, every circuit
+optimization broke thousands of lines of bespoke invariants, offered no scalable
+path to certify new dynamically linked circuits (\S\ref{sec:aggr-dynlink}) or
+standalone native STARK verifiers, and still left standalone \texttt{Aiur}
+surface-DSL elaboration (\texttt{\#ixvm\_program} / \texttt{aiur\_fn}),
+generated role-specification sources (\texttt{ix codegen}), runtime exporter
+certificate checks (\texttt{CompiledCert} / \texttt{IxVMLink}), and operational
+parity with \texttt{IxCK} outside the kernel theorem (\S\ref{sec:ixvm-a}).
+Because our native compiler already lowered \texttt{IxON} directly from
+\texttt{IxCK}'s pure-Lean definitions into a model-grounded first-order
+intermediate representation (\texttt{Fir}), the two efforts converged on a
+natural experiment: could a second backend lowering \texttt{Fir} to
+\texttt{Aiur} compile \texttt{IxCK} itself from a single source of
+truth---eliminating that standalone circuit-DSL and exporter gap---while
+matching the proving speed of hand-authored \texttt{IxVM-A}?
 
 The result of that convergence is the \textbf{Ix Certified Compiler
 (\texttt{IxCC})}, a formally verified dual-target compiler written in Lean~4
@@ -2221,13 +2241,16 @@ standalone mutual inductive projections is deferred to Ix~1.0
 (Appendix~\ref{app:ixvm-proofs}).}
 \end{ixtheorem}
 
-Even after \texttt{IxVM-C} became Ix's default prover, we kept \texttt{IxVM-A}
-(\S\ref{sec:ixvm-a}) as a non-circular, compiler-independent TCB backstop: CI
-enforces static import-graph disjointness forbidding any direct or transitive
-import edge between \texttt{IxVM-A}'s circuit and refinement packages and
-\texttt{IxCC} or \texttt{IxCCAiur}, so an auditor who distrusts the compiler
-altogether can prove or cross-check whole libraries under an independent circuit
-TCB.
+Even after \texttt{IxVM-C} became Ix's default prover---closing single-source
+parity with \texttt{IxCK}, post-hoc \texttt{Aiur} elaboration checks, and
+pinned-package driver linkage to \texttt{CertiFRI}---we kept \texttt{IxVM-A}
+(\S\ref{sec:ixvm-a}) as a non-circular, compiler-independent TCB backstop:
+because \texttt{IxVM-A}'s exporter and \texttt{circuitComposed} share the same
+kernel-checked \texttt{IxVM\_A.source} definition and CI enforces static
+import-graph disjointness forbidding any direct or transitive import edge
+between \texttt{IxVM-A}'s packages and \texttt{IxCC} or \texttt{IxCCAiur}, an
+auditor who distrusts the compiler altogether can still prove or cross-check
+whole libraries under an independent circuit TCB.
 
 % ============================================================================
 \FloatBarrier
@@ -4040,7 +4063,7 @@ Table~\ref{tab:toolchains} summarizes the 108-role schematic bindings and
 \addlinespace[1.5pt]
 \textbf{Layer~1: Kernel \& Wire}\newline \texttt{IxON v5}, \texttt{IxCK}, \texttt{BLAKE3} & 7-round 32-B BLAKE3 (127.71\,b ROM; 84\,b BHT / 83\,b CMS19 QROM); declared $\kappa.\mathrm{axioms}$. & \texttt{TagN(0/2/4)} bijection; 3-phase sharing phase-wise minimality; \texttt{checkBytes} authenticity, 108-role binding, set model $\mathcal{M}$ \& \texttt{no-False}; export pullback; pure-Lean BLAKE3; \texttt{IxCK.Resource.checkSound}. & Host Lean runtime, \texttt{libgmp}, \texttt{glibc} during host checking; intentional conversion rules (closed equality reflection, proof irrelevance); unauthenticated Segments~4--5 display names; Rust codec mirror. \\
 \addlinespace[1.5pt]
-\textbf{Layer~2: Compiler \& \texttt{IxVM}}\newline \texttt{IxCC}, \texttt{Aiur}, \texttt{IxCCAiur} & Finite-domain BLAKE3 binding at circuit I/O boundary; driver/translator checks (\texttt{hRunTrans}, \texttt{checkLinked}). & Set grounding; \texttt{Aiur} acyclicity, grouping \& Multi-STARK lowering; \texttt{CompiledDriverBridge}, \texttt{CompiledIxVM128} (123--124\,b \texttt{VSet} \texttt{no-False} on singletons + mutual def members ${<}128$); compiler-disjoint \texttt{IxVM-A} \texttt{circuitComposed}. & Host \texttt{ixcc} runtime; standalone \texttt{ix verify} omits offline compiler replay; mutual inductive projections deferred; Rust/CUDA prover affects completeness only; out-of-circuit \texttt{ixvm\_vk} derivation (\S\ref{sec:acc-tcb}). \\
+\textbf{Layer~2: Compiler \& \texttt{IxVM}}\newline \texttt{IxCC}, \texttt{Aiur}, \texttt{IxCCAiur} & Finite-domain BLAKE3 binding at circuit I/O boundary; driver/translator checks (\texttt{hRunTrans}, \texttt{checkLinked}). & Set grounding; \texttt{Aiur} acyclicity, grouping \& Multi-STARK lowering; \texttt{CompiledDriverBridge}, \texttt{CompiledIxVM128} (123--124\,b \texttt{VSet} \texttt{no-False} on singletons + mutual def members ${<}128$); compiler-disjoint \texttt{IxVM-A} \texttt{circuitComposed}. & Host \texttt{ixcc} runtime; standalone \texttt{ix verify} omits offline compiler replay; mutual inductive projections deferred; standalone \texttt{Aiur} DSL elab \& runtime \texttt{CompiledCert} on \texttt{IxVM-A}; Rust/CUDA prover affects completeness only; out-of-circuit \texttt{ixvm\_vk} derivation (\S\ref{sec:acc-tcb}). \\
 \addlinespace[1.5pt]
 \textbf{Layer~3: STARK Protocol}\newline \texttt{CertiFRI} \VZeroFiveCertiFriCommit{} & Classical byte-ROM / finite ideal-sponge + Merkle QRO; $\mathbb{F}_{p^3} = \mathbb{F}_p[X]/(X^3 - X - 1)$; honest pre-adversary keygen. & Unconditional Johnson CA; 128\,b full-cap (incl.\ $\mathrm{lb}=5$) \& 133\,b guarded RBR; 61.5\,b full-cap \& 64.0\,b direct \texttt{IxVM-C} (\texttt{--qrom64}, $\le 2^{23}$) QRO; Lean-model 32-B-salt HVZK; negative controls; early \texttt{v7} foundations. & Ideal-sponge QRO (multi-block byte-level BLAKE3 QROM deferred); 64.0\,b QRO applies to direct \texttt{IxVM-C} / capped $\mathrm{lb}=4$ (zero \texttt{stdQro64} at $\mathrm{lb}=5$); Rust prover salt-CTR and outer height-bitmap hiding unproved. \\
 \addlinespace[1.5pt]

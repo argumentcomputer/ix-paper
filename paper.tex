@@ -627,7 +627,9 @@ kernel and zero-knowledge proving protocol.
 
 However, Ix does not discard name-relevant and other display metadata, but
 serializes it separately within the container, allowing faithful restoration of
-the original Lean environment when importing \texttt{IxON} back into Lean.
+the original Lean environment when importing \texttt{IxON} back into Lean
+(\S\ref{sec:ixon-claims}), without unsoundly equating distinct Lean declarations
+(\S\ref{sec:ixon-collapse}).
 
 \subsection{Compactness: Efficient Serialization}
 \label{sec:ixon-compact}
@@ -914,6 +916,93 @@ mechanisms:
   and machine code together through shared content addresses.
 \end{enumerate}
 
+\subsection{Consequences and Safety of Structural Collapse}
+\label{sec:ixon-collapse}
+
+Collapsing $12.8\%$ of Mathlib by nameless structure invites a natural
+type-theoretic concern: if two distinct Lean declarations \texttt{Foo.bar} and
+\texttt{Boo.far} hash to the same 32-byte \texttt{IxON} address $a$, does Ix
+make $\texttt{Foo.bar} = \texttt{Boo.far}$ trivially provable in Lean, or
+conflate generative types into a contradiction? Neither occurs, for three
+reasons enforced by the format and mechanized in \texttt{Ix.Cert}
+(Appendix~\ref{app:ixvm-proofs}):
+
+\begin{enumerate}
+  \item \textbf{Full payload and transitive-cone hashing.} Two constants share
+  an \texttt{IxON} address (up to BLAKE3 collision resistance) if and only if
+  their canonical five-tuples $C = (I, S, R, U, B)$ are byte-identical. Because
+  $I$ encodes the declaration kind (\texttt{defn}, \texttt{opaque},
+  \texttt{thm}, \texttt{axiom}, \texttt{inductive}, \texttt{recursor}, or
+  \texttt{quot}), safety tier, universe arity, type, \emph{and} complete body or
+  constructor/recursor specification---while $R$ commits transitively to the
+  32-byte addresses of all dependencies---declarations with distinct bodies or
+  kinds never merge: \texttt{opaque Foo.bar : Nat := 1} and
+  \texttt{opaque Boo.far : Nat := 2} receive distinct addresses, a \texttt{def}
+  never collides with an \texttt{opaque}, and a wrapper
+  \texttt{structure Meter where val : Nat} never collapses to \texttt{Nat}. In
+  practice, Mathlib's ${>}100{,}900$ collapsed entries consist overwhelmingly of
+  transparent \texttt{alias}/\texttt{abbrev} re-exports, duplicate auxiliary
+  lemmas, and definitions differing only in variable or universe
+  names---constants that are \emph{already} definitionally equal (or
+  proof-irrelevant in \texttt{Prop}) in Lean.
+
+  \item \textbf{Nominal round-trip isolation vs.\ consistent anonymous
+  identification.} What \emph{does} form a multi-name \emph{alias fiber} at a
+  single address $a$ are declarations whose entire $\alpha$-erased records
+  coincide, including structurally identical generative declarations such as
+  \texttt{opaque Foo.bar : Nat := 1} and \texttt{opaque Boo.far : Nat := 1}, or
+  two isomorphic single-field structures \texttt{Meter} and \texttt{Second}. In
+  Lean itself, nominal distinctness is preserved: Lean's kernel never computes
+  over \texttt{IxON} digests, and importing a \texttt{.ixe} bundle back into
+  Lean (\texttt{import\_ixe}) uses Segments~4--5's nominal declaration entries
+  and per-occurrence call-site reference arenas to replay \texttt{Foo.bar} and
+  \texttt{Boo.far} as separate declarations through Lean's nominal kernel, where
+  \texttt{rfl : Foo.bar = Boo.far} still fails. Inside anonymous \texttt{IxON},
+  by contrast, both lower to the single constant $\operatorname{Ref}(a)$.
+  Crucially, identifying them cannot derive \texttt{False}: Lean's kernel type
+  theory has no nominal-distinctness rule capable of proving
+  $\texttt{Foo.bar} \neq \texttt{Boo.far}$ or
+  $\texttt{Meter} \neq \texttt{Second}$ from unequal names alone, so assigning
+  every member of an alias fiber the same set-theoretic value satisfies all
+  typing and conversion laws.\footnote{The only way to assert disequality across
+  structurally identical declarations is via custom user \texttt{axiom}s: in
+  \texttt{IxON}, nameless \texttt{axiom}s act as structural postulates rather
+  than fresh nominal Skolem constants, so pairing \texttt{axiom a1 : Bool} and
+  \texttt{axiom a2 : Bool} with \texttt{axiom h : a1 $\neq$ a2} lowers
+  \texttt{h} to an inconsistent user postulate permanently exposed in
+  $\kappa.\text{axioms}$. Standard-axiom claims forbid user axioms
+  ($\kappa.\text{axioms} = \bot$), and any axiom $\alpha$-equivalent to
+  \texttt{sorryAx} collapses onto an inert role that installs nothing and
+  declines on use.}
+
+  \item \textbf{Mechanized export and collapse soundness.} Rather than trusting
+  alias fibers, Ix's forward-export certification constructs \emph{Quotient
+  Source}, substituting every alias fiber onto a role-aware representative and
+  decidably verifying that every collapsed declaration or inductive block is
+  structurally equal after substitution
+  (\texttt{prepareSourceCollapsedAt\_trace}), failing closed if two siblings
+  within a single mutual group collide. Over any accepted Quotient Source
+  closure, \texttt{Ix.Cert.ReaderStreamsTrace.compileCorrect} proves
+  unconditionally (using only \texttt{propext}, \texttt{Classical.choice}, and
+  \texttt{Quot.sound}) that every non-\texttt{sorryAx} closure
+  constant---dropped aliases included---maps to a compiled \texttt{IxON}
+  constant (\texttt{ReadingCovers}), that the installed \texttt{IxON}
+  environment is an \emph{injective} renaming preserving exact types, bodies,
+  and inductive rules (\texttt{RenamesSource}, ruling out
+  statement-trivialization bugs), and that every set-theoretic model of the
+  \texttt{IxON} closure transports coherently back to Quotient Source with one
+  shared denotation per alias fiber (\texttt{CommutesStrong.alias}). Conditional
+  pullback corollaries (\texttt{CompileCorrect.nominalBridgeAt},
+  \texttt{CompileCorrect.nominalPullback}) further lift those models to
+  uncollapsed nominal environments satisfying the substitution-pullback
+  relations (\texttt{EnvSubstRel} / \texttt{EnvSubstPullback}, when intra-group
+  keys remain distinct and fiber reducibility hints agree).
+\end{enumerate}
+
+Turning that transport theorem into an end-to-end consistency guarantee requires
+a certified kernel that constructs the underlying $\mathsf{ZFC}$ set-theoretic
+model directly from authenticated \texttt{IxON} bytes.
+
 % ============================================================================
 \FloatBarrier
 \section{The Ix Certified Kernel (IxCK)}
@@ -1023,10 +1112,14 @@ Lean's three standard axioms \texttt{propext}, \texttt{Classical.choice}, and
 role (\texttt{checkBytes\_has\_model}, \texttt{checkBytes\_no\_proof\_of\_False}).
 \end{ixtheorem}
 
-Companion forward-export theorems (\texttt{Ix.Cert.ReaderStreamsTrace.compileCorrect})
-prove that lowering a nominal Lean~4 environment into \texttt{IxON} lands
-faithfully on its $\alpha$-quotient and pulls the set-theoretic model
-$\mathcal{M}$ back to the original named declarations. Notice also a subtle
+Companion forward-export theorems (\S\ref{sec:ixon-collapse};
+\texttt{Ix.Cert.ReaderStreamsTrace.compileCorrect}) prove unconditionally that
+lowering an $\alpha$-quotiented Lean~4 closure into \texttt{IxON} preserves
+exact declaration structure (\texttt{RenamesSource}) and transports
+$\mathcal{M}$ coherently across every alias fiber
+(\texttt{CommutesStrong.alias}), with conditional nominal pullbacks
+(\texttt{CompileCorrect.nominalBridgeAt}, \texttt{CompileCorrect.nominalPullback})
+lifting $\mathcal{M}$ back to uncollapsed named environments. Notice also a subtle
 quantification in Theorem~1: for a monolithic \texttt{.ixe} bundle,
 \texttt{checkBytes} enforces key uniqueness (\texttt{UniqueKeys}) across the
 single in-memory table, making the decoded record map functional so that model
@@ -3804,7 +3897,7 @@ compatibility class of toolchain role binding~$\beta$.
 \midrule
 {\tiny \texttt{canonicalSharingTiered\_family\_least}, \texttt{optimizeUniform\_minimum}, \texttt{allocate\_optimal} \newline\textit{Modules:} \texttt{IxSharingVerify/\{CanonicalProduction,UniformOptimality,TieredGuard\}.lean}} & Phase-1 family minimality (\texttt{sharing-k16-greedy-v1}), exact branch-and-bound reference optimality, and tiered \texttt{TagN(4)} slot-allocation optimality across 276 audited roots. \\
 \midrule
-{\tiny \texttt{Ix.Cert.ReaderStreamsTrace.compileCorrect}, \texttt{CompileCorrect.nominalPullback}, \texttt{IxonCommutesCovering.nominalPullback} \newline\textit{Modules:} \texttt{Ix/Cert/CompileCorrectProof.lean}, \texttt{Ix/Cert/CompileCorrect.lean}} & Forward Lean-to-\texttt{IxON} export soundness (\texttt{IxonAcceptsRef}, injective \texttt{RenamesSource}, strengthened 14-law value models) and set-model pullback. \\
+{\tiny \texttt{Ix.Cert.ReaderStreamsTrace.compileCorrect}, \texttt{CommutesStrong.alias}, \texttt{CompileCorrect.nominalBridgeAt}, \texttt{CompileCorrect.nominalPullback}, \texttt{IxonCommutesCovering.nominalPullback}, \texttt{prepareSourceCollapsedAt\_trace} \newline\textit{Modules:} \texttt{Ix/Cert/\{CompileCorrectProof,CompileCorrect,StrongCommutation\}.lean}, \texttt{Ix/LeanIngress/NominalQuotient.lean}} & Forward Lean-to-\texttt{IxON} export and $\alpha$-collapse soundness (\texttt{IxonAcceptsRef}, \texttt{ReadingCovers}, injective \texttt{RenamesSource}, decidable fiber equality verification, coherent 14-law alias transport) and conditional nominal model pullback. \\
 \bottomrule
 \end{tabular}
 \end{table}

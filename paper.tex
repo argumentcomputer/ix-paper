@@ -446,8 +446,13 @@ consistency (whether you can produce a \texttt{False} contradiction) in more
 fundamental set theory models.\footnote{If \texttt{con-leche}'s model of
 $\mathsf{ZFC} + \omega$ inaccessibles is found inconsistent, then we have a
 \emph{way} bigger crisis on our hands than whether a theorem prover works.}
-Still, when a formal proof is distributed in the clear, it is usually pretty
-easy to detect this kind of \emph{explosion attack}.
+Still, when a purported proof of a theorem is distributed in the clear, this
+kind of \emph{explosion attack} is usually easy to catch: when an AI-generated
+Lean repository claimed a \texttt{sorry}-free disproof of the Collatz
+conjecture in July 2026 by exploiting a kernel nested-inductive bug
+(\texttt{lean4\#14576})~\cite{moura2026postmortem}, reviewers could
+syntactically inspect the published declarations and reduce the anomalous
+intermediate construction to a standalone proof of \texttt{False}.
 
 Not so in zero-knowledge. There a bug in your kernel \emph{or} anywhere else in
 your trusted codebase that enables inhabitation of \texttt{False} is invisible.

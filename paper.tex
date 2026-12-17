@@ -1302,11 +1302,9 @@ row of \texttt{sum}'s chip witnesses one \texttt{(input, output)} evaluation of
   (\texttt{ROM}) table indexed by field elements (packing 8, 4, or 1 lanes per
   row for entry widths $\le 4$, $5\text{--}12$, and $> 12$) and \texttt{*p} is a
   single LogUp lookup on the \texttt{ROM} channel. Any functional \texttt{ROM}
-  table
-  immediately gives $O(1)$ backward soundness for pointer equality
-  (\texttt{ptr\_eq(p, q)}: $p = q \implies {*p} = {*q}$ without extra uniqueness
-  constraints), while the honest prover's canonical heap deduplication ensures
-  forward completeness (${*p} = {*q} \implies p = q$).
+  table immediately gives one-sided $O(1)$ backward soundness for pointer
+  equality (\texttt{ptr\_eq(p, q)}: $p = q \implies {*p} = {*q}$ without extra
+  uniqueness constraints).
 \end{itemize}
 
 \subsection{Preventing Self-Justifying Recursion Cycles}
@@ -1348,10 +1346,10 @@ In nearly all deployed zkDSLs, the compiler lowering high-level programs and
 optimizations down to polynomial constraints sits unverified in the trusted
 computing base~\cite{p3picus}. \texttt{Aiur} instead formalizes its entire
 semantics and lowering pipeline in Lean~4 (Appendix~\ref{app:ixvm-proofs}),
-covering typechecking, functional big-step evaluation, canonical heap
-deduplication, function inlining, chip grouping, call-depth acyclicity, and
-lowering to the concrete Multi-STARK AIR representation (including algebraic
-equivalence of LogUp lookup-group repacking).
+covering typechecking, functional big-step evaluation, \texttt{ROM} heap
+representation, function inlining, chip deduplication and grouping, call-depth
+acyclicity, and lowering to the concrete Multi-STARK AIR representation
+(including algebraic equivalence of LogUp lookup-group repacking).
 
 Both directions are machine-checked (\texttt{propext},
 \texttt{Classical.choice}, and \texttt{Quot.sound} only; zero \texttt{sorry}):
@@ -1365,8 +1363,8 @@ Both directions are machine-checked (\texttt{propext},
   lookups per circuit so total call/lookup demands satisfy
   $< 2^{39} \cdot 2^{24} = 2^{63} < p$, preventing characteristic-$p$ LogUp
   multiplicity wrap-around) produces a satisfying Multi-STARK trace, including
-  exact completeness for $O(1)$ \texttt{ptr\_eq} over canonical heaps (ruling
-  out over-constrained compiler passes that could wedge honest provers).
+  exact-address completeness for $O(1)$ \texttt{ptr\_eq} (ruling out
+  over-constrained compiler passes that could wedge provers).
 \end{enumerate}
 
 An \texttt{Aiur} program thus lowers with machine-checked fidelity to a family
@@ -2055,8 +2053,9 @@ requiring zero hand-authored per-program circuit proofs:
 \begin{enumerate}
   \item \textbf{Unboxing, pointer boxing, and fuel erasure:} Unboxes scalars and
   flat tuples, boxes recursive algebraic data behind \texttt{\&D<d>} heap
-  pointers to unlock \texttt{Aiur}'s $O(1)$ structural \texttt{ptr\_eq}
-  (\S\ref{sec:aiur-chips}), and erases structural recursion fuel columns
+  pointers to unlock one-sided $O(1)$ \texttt{ptr\_eq} short-circuiting on
+  certified reflexive equality checks (\texttt{PtrEqReflect},
+  \S\ref{sec:aiur-chips}), and erases structural recursion fuel columns
   (\texttt{FuelErase}, above a $\ge 2^{55}$ floor) once \texttt{Aiur}'s
   call-depth acyclicity (\S\ref{sec:aiur-acyclicity}) holds. Fuel erasure is
   critical for circuit memoization: without it, two identical calls
@@ -2246,8 +2245,8 @@ that convergence:
   opening binders during typechecking allocates locally-nameless free variables
   (\texttt{.fvar}\;$d$\;$\mathit{ty}$) tagged by the ambient binder depth $d$.
   Left unnormalized, identical subterms checked at different ambient depths
-  carry distinct free-variable levels, defeating both \texttt{ROM} pointer
-  deduplication and \S\ref{sec:aiur-chips}'s LogUp call memoization. Before
+  carry distinct free-variable levels, defeating both prover-side \texttt{ROM}
+  pointer interning and \S\ref{sec:aiur-chips}'s LogUp call memoization. Before
   memoized \texttt{whnf}, \texttt{inferType}, and \texttt{isDefEq} calls,
   \texttt{rebaseFvars} compacts referenced free-variable levels
   order-preservingly (running closed subterms at depth $0$ with zero allocation
@@ -2292,7 +2291,8 @@ Theorem~2(b) (\texttt{IxCCAiur}), and \texttt{CertiFRI}
 set-grounded \texttt{IxCK} through \texttt{Src}, \texttt{Fir},
 \texttt{BigNat}, \texttt{InlineFuse}/\texttt{StreamElim}, and all
 $\VZeroFiveIxvmCBindings{}$ allowlisted bindings into \texttt{Aiur};
-\emph{Stage~6} verifies canonical pointer-heap memoization and exact $O(1)$
+\emph{Stage~6} verifies \texttt{ROM} pointer-heap representation,
+\texttt{PtrEqReflect} fast-path lifting, and exact-address $O(1)$
 \texttt{ptr\_eq} completeness; \emph{Stage~7} establishes 24-bit
 \texttt{Depth} call-graph acyclicity, chip grouping, and lane-weighted Stage-2
 Multi-STARK LogUp balance $\sum_i H_i\, w_{\mathrm{lane},i} \le 2^{39}$; and

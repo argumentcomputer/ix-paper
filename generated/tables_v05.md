@@ -8,12 +8,12 @@
 
 | Corpus | EC2 Instance | GPU Slice | Shards | Leaf+Aggr | 4-Hop TR / ZK | Total Wall TR / ZK | STARK / ZK (KiB) | Verify (Rust ms / Dual s) | Cost ($) |
 |---|---|---|---:|---:|---|---|---|---:|---:|
-| Init+Std | `g7e.8xlarge` | 1x RTX PRO 6000 Blackwell (96 GB) | 3 | 517.7 s | 263.5 s / 378.3 s | 788.0 s / 903.0 s | 407.1 KiB / 470.8 KiB | 3.72 ms / 3.5 s | [TBD: v0.5 pin] |
+| Init+Std | `g7e.8xlarge` | 1x RTX PRO 6000 Blackwell (96 GB) | 3 | 859.1 s | 309.5 s / 440.8 s | 1,175.0 s / 1,307.0 s | 406.8 KiB / 468.3 KiB | 3.07 ms / 2.9 s | [TBD: v0.5 pin] |
 | Init+Std | `g7e.24xlarge` | 4x RTX PRO 6000 Blackwell (384 GB) | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] / [TBD: v0.5 pin] | [TBD: v0.5 pin] / [TBD: v0.5 pin] | [TBD: v0.5 pin] |
 | Init+Std | `p5en.48xlarge` | 1x H200 (141 GB, 1/8 p5en.48xlarge) | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] / [TBD: v0.5 pin] | [TBD: v0.5 pin] / [TBD: v0.5 pin] | [TBD: v0.5 pin] |
 | Init+Std | `p5en.48xlarge` | 4x H200 (564 GB, 4/8 p5en.48xlarge) | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] / [TBD: v0.5 pin] | [TBD: v0.5 pin] / [TBD: v0.5 pin] | [TBD: v0.5 pin] |
 | Init+Std | `r8i.16xlarge` | CPU-only (64 vCPU) | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] / [TBD: v0.5 pin] | [TBD: v0.5 pin] / [TBD: v0.5 pin] | [TBD: v0.5 pin] |
-| Mathlib | `g7e.8xlarge` | 1x RTX PRO 6000 Blackwell (96 GB) | 31 | 3,307.7 s | 264.5 s / 377.3 s | 3,649.0 s / 3,762.0 s | 404.3 KiB / 467.7 KiB | 3.73 ms / 3.5 s | [TBD: v0.5 pin] |
+| Mathlib | `g7e.8xlarge` | 1x RTX PRO 6000 Blackwell (96 GB) | 31 | 3,191.6 s | 310.7 s / 439.9 s | 3,615.0 s / 3,744.0 s | 401.8 KiB / 466.4 KiB | 3.09 ms / 2.8 s | [TBD: v0.5 pin] |
 | Mathlib | `g7e.24xlarge` | 4x RTX PRO 6000 Blackwell (384 GB) | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] / [TBD: v0.5 pin] | [TBD: v0.5 pin] / [TBD: v0.5 pin] | [TBD: v0.5 pin] |
 | Mathlib | `p5en.48xlarge` | 8x H200 (1.13 TB, full p5en.48xlarge) | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] / [TBD: v0.5 pin] | [TBD: v0.5 pin] / [TBD: v0.5 pin] | [TBD: v0.5 pin] |
 
@@ -33,13 +33,13 @@ _`Margin` shows the depth-8 demonstration path (`257 B`, 256-theorem table `<= 2
 
 | Workload Suite | Fixtures | IxCC v0.5 (ms) | Lean 4 | CompCert | CakeML | OCaml | OxCaml | Koka | Rust | Clang | GCC |
 |---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Scalar loops & recursion | 9 | 5.72 ms | 0.30x | 0.60x | 0.31x | 0.59x | 0.59x | — | 1.00x | 0.94x | 1.11x |
-| Linked lists & FBIP reuse | 5 | 650.22 ms | 0.47x | 0.80x | 0.41x | 0.27x | 0.48x | 1.15x | 0.78x | 0.88x | 0.89x |
-| Trees & symbolic rewriting | 8 | 749.25 ms | 1.09x | 0.87x | 0.68x | 1.00x | 1.16x | 1.34x | 0.77x | 1.05x | 1.20x |
-| Unboxed arrays, crypto & verifier | 6 | 156.61 ms | 0.52x | 1.25x | 0.19x | 0.90x | 0.93x | — | 2.50x | 2.57x | 2.36x |
-| All certified RC workloads combined | 28 | 163.68 ms | 0.53x | 0.81x | 0.39x | 0.65x | 0.77x | 1.05x | 1.08x | 1.22x | 1.33x |
-| Pure bignums (Mode 0x03 --nat-cells vs. pure CakeML; directional ref.) | 6 | [TBD: v0.5] | — | — | 0.02x | — | — | — | — | — | — |
-| Pure bignums (Mode 0x03 --nat-cells vs. GMP assembly peers; directional ref.) | 6 | [TBD: v0.5] | 4.55x | 6.25x | — | 5.26x | — | — | 6.67x | 6.67x | 6.67x |
+| Scalar loops & recursion | 9 | 6.03 ms | 0.31x | 0.64x | 0.33x | 0.62x | 0.62x | — | 1.04x | 0.99x | 1.16x |
+| Linked lists & FBIP reuse | 5 | 851.54 ms | 0.60x | 1.06x | 0.54x | 0.35x | 0.62x | 1.21x | 1.03x | 1.15x | 1.18x |
+| Trees & symbolic rewriting | 8 | 817.35 ms | 1.20x | 1.01x | 0.74x | 1.10x | 1.27x | 0.95x | 0.84x | 1.15x | 1.31x |
+| Unboxed arrays, crypto & verifier | 6 | 297.48 ms | 1.00x | 2.38x | 0.37x | 1.71x | 1.78x | — | 4.78x | 4.91x | 4.51x |
+| All certified RC workloads combined | 28 | 136.81 ms | 0.66x | 1.06x | 0.46x | 0.82x | 0.96x | 1.09x | 1.37x | 1.52x | 1.63x |
+| Arbitrary-precision Nat (Mode 0x03 NatLib vs. CakeML) | 6 | 535.34 ms | — | — | 0.07x | — | — | — | — | — | — |
+| Arbitrary-precision Nat (Mode 0x03 NatLib vs. GMP assembly) | 6 | 535.34 ms | 6.84x | 8.92x | — | 7.47x | 7.51x | — | 8.94x | 8.94x | 8.95x |
 
 ## Table 7 / Appendix A: IxON Serialization & Hashing Formats
 

@@ -3,50 +3,50 @@
 \centering
 \tiny
 \setlength{\tabcolsep}{1.5pt}
-\caption{Full 34-fixture native \texttt{IxCC} suite across five workload categories. On all 28/28 compiled non-GMP certified \texttt{--rc on --opt} rows, \texttt{IxCC v0.5} and peer columns report quiet-box Release~0.5 \texttt{r8i.16xlarge} medians (\texttt{Entry} 20-block medians on \texttt{Scalars}, \texttt{Process} 10-block medians on \texttt{Lists}/\texttt{Trees}/\texttt{Arrays}, all native peers at \texttt{-O3}; \texttt{OxCaml} medians appear in Table~\ref{tab:compiler-headline}'s suite geomeans); on the 6 implicit-\texttt{Nat} bignum rows (grounded in Mode~\texttt{0x03} via \texttt{NatLib} with \texttt{--nat-cells} default; clean-room \texttt{v0.5} timings \gate{TBD}, while explicit \texttt{Array UInt64} \texttt{IxMP} suites are 10/10 measured in Table~\ref{tab:app-b-suites}), peer columns retain directional reference medians alongside \texttt{IxCC Ref.} (\texttt{--rc auto}, no \texttt{--opt}). Dashes (\texttt{---}) denote excluded or unsupported cells (\texttt{sum-loop} on Rust/Clang/GCC: $O(1)$ closed-form folding; \texttt{Koka}: 9 paired fixtures; \texttt{CompCert}: C-only, omitting \texttt{binarytrees} and \texttt{rbmap\_checkpoint}).}
+\caption{Full 34-fixture native \texttt{IxCC} suite across five workload categories on dedicated \texttt{r8i.16xlarge} (commit \texttt{c4a3bcaaef}, unified Mode~\texttt{0x03} \texttt{--nat-cells} default, 6{,}470 valid samples, 0 disturbed attempts). Across all 34/34 rows, \texttt{IxCC v0.5} and peer columns report quiet-box Release~0.5 medians (\texttt{Entry} 20-block medians on \texttt{Scalars}, \texttt{Process} 10-block medians on \texttt{Lists}/\texttt{Trees}/\texttt{Arrays}/\texttt{Bignums}, all native peers at \texttt{-O3}; \texttt{OxCaml} medians appear in Table~\ref{tab:compiler-headline}'s suite geomeans) alongside pre-Mode-\texttt{0x03} \texttt{IxCC Ref.} (\texttt{--rc auto}, no \texttt{--opt}). Dashes (\texttt{---}) denote excluded, unsupported, or timed-out cells (\texttt{sum-loop} on Rust/Clang/GCC: $O(1)$ closed-form folding; CakeML on \texttt{big-fib} and \texttt{factorial}: $>600$\,s timeout; \texttt{Koka}: 9 paired fixtures; \texttt{CompCert}: C-only, omitting \texttt{binarytrees} and \texttt{rbmap\_checkpoint}).}
 \label{tab:app-b-compiler}
 \begin{tabular}{@{}llrrrrrrrrrr@{}}
 \toprule
 \textbf{Suite} & \textbf{Fixture} & \textbf{IxCC v0.5} & \textbf{IxCC Ref.} & \textbf{Lean~4} & \textbf{CompC.} & \textbf{CakeML} & \textbf{OCaml} & \textbf{Koka} & \textbf{Rust} & \textbf{Clang} & \textbf{GCC} \\
 \midrule
-Scalars & \texttt{fib} & 253.5\,ms & 236.3\,ms & 507.8\,ms & 557.5\,ms & 740.3\,ms & 408.2\,ms & --- & 239.9\,ms & 215.0\,ms & 117.1\,ms \\
-Scalars & \texttt{sum-loop} & 25.90\,ms & 20.81\,ms & 151.6\,ms & 25.89\,ms & 122.5\,ms & 25.96\,ms & --- & --- & --- & --- \\
-Scalars & \texttt{ackermann} & 22.88\,ms & 28.95\,ms & 67.38\,ms & 37.76\,ms & 43.86\,ms & 44.19\,ms & --- & 32.84\,ms & 31.95\,ms & 13.38\,ms \\
-Scalars & \texttt{tak} & 3.08\,ms & 3.12\,ms & 6.40\,ms & 5.23\,ms & 6.68\,ms & 4.29\,ms & --- & 2.73\,ms & 2.76\,ms & 1.84\,ms \\
-Scalars & \texttt{gcd} & 398\,ns & 230\,ns & 459\,ns & 425\,ns & 479\,ns & 457\,ns & --- & 381\,ns & 385\,ns & 425\,ns \\
-Scalars & \texttt{collatz} & 185.1\,ms & 100.3\,ms & 523.2\,ms & 212.6\,ms & 912.1\,ms & 387.4\,ms & --- & 144.2\,ms & 132.9\,ms & 177.7\,ms \\
-Scalars & \texttt{prime-count} & 284.3\,ms & 234.5\,ms & 525.4\,ms & 469.8\,ms & 570.6\,ms & 468.1\,ms & --- & 284.9\,ms & 284.4\,ms & 469.8\,ms \\
-Scalars & \texttt{even-odd} & 25.9\,$\mu$s & 40.4\,$\mu$s & 423.0\,$\mu$s & 38.9\,$\mu$s & 98.9\,$\mu$s & 44.8\,$\mu$s & --- & 34.8\,$\mu$s & 35.3\,$\mu$s & 35.9\,$\mu$s \\
-Scalars & \texttt{sfib} & 25.92\,ms & 43.63\,ms & 198.1\,ms & 129.9\,ms & 357.4\,ms & 99.64\,ms & --- & 21.91\,ms & 43.21\,ms & 29.06\,ms \\
+Scalars & \texttt{fib} & 244.1\,ms & 236.3\,ms & 573.2\,ms & 557.4\,ms & 740.2\,ms & 408.2\,ms & --- & 270.2\,ms & 215.0\,ms & 116.8\,ms \\
+Scalars & \texttt{sum-loop} & 26.93\,ms & 20.81\,ms & 151.6\,ms & 25.90\,ms & 122.1\,ms & 25.96\,ms & --- & --- & --- & --- \\
+Scalars & \texttt{ackermann} & 28.85\,ms & 28.95\,ms & 74.59\,ms & 37.75\,ms & 43.88\,ms & 44.17\,ms & --- & 27.11\,ms & 31.94\,ms & 13.38\,ms \\
+Scalars & \texttt{tak} & 3.43\,ms & 3.12\,ms & 5.51\,ms & 5.23\,ms & 6.68\,ms & 4.24\,ms & --- & 3.21\,ms & 2.76\,ms & 1.84\,ms \\
+Scalars & \texttt{gcd} & 394\,ns & 230\,ns & 460\,ns & 425\,ns & 477\,ns & 459\,ns & --- & 382\,ns & 385\,ns & 426\,ns \\
+Scalars & \texttt{collatz} & 212.5\,ms & 100.3\,ms & 501.7\,ms & 212.6\,ms & 913.1\,ms & 387.4\,ms & --- & 142.6\,ms & 132.9\,ms & 177.7\,ms \\
+Scalars & \texttt{prime-count} & 286.8\,ms & 234.5\,ms & 524.1\,ms & 469.9\,ms & 570.6\,ms & 468.1\,ms & --- & 285.3\,ms & 284.5\,ms & 469.8\,ms \\
+Scalars & \texttt{even-odd} & 25.9\,$\mu$s & 40.4\,$\mu$s & 411.9\,$\mu$s & 38.9\,$\mu$s & 98.5\,$\mu$s & 44.8\,$\mu$s & --- & 34.8\,$\mu$s & 35.2\,$\mu$s & 35.9\,$\mu$s \\
+Scalars & \texttt{sfib} & 25.91\,ms & 43.63\,ms & 197.3\,ms & 129.9\,ms & 358.4\,ms & 100.6\,ms & --- & 22.18\,ms & 43.20\,ms & 31.65\,ms \\
 \midrule
-Lists & \texttt{nqueens} & 685.2\,ms & 505.8\,ms & 1{,}301\,ms & 881.5\,ms & 1{,}518\,ms & 970.2\,ms & 644.7\,ms & 855.6\,ms & 805.9\,ms & 827.7\,ms \\
-Lists & \texttt{queue} & 133.0\,ms & 113.1\,ms & 142.6\,ms & 206.5\,ms & 516.0\,ms & 484.5\,ms & 99.29\,ms & 317.6\,ms & 167.4\,ms & 166.8\,ms \\
-Lists & \texttt{reverse} & 2{,}599\,ms & 2{,}143\,ms & 3{,}314\,ms & 2{,}955\,ms & 3{,}836\,ms & 29{,}042\,ms & 1{,}666\,ms & 1{,}882\,ms & 2{,}612\,ms & 2{,}446\,ms \\
-Lists & \texttt{foldl} & 2{,}076\,ms & 1{,}471\,ms & 7{,}406\,ms & 2{,}154\,ms & 3{,}227\,ms & 2{,}139\,ms & 2{,}615\,ms & 2{,}324\,ms & 2{,}088\,ms & 2{,}088\,ms \\
-Lists & \texttt{list-qsort} & 236.4\,ms & 170.4\,ms & 1{,}179\,ms & 313.8\,ms & 1{,}019\,ms & 2{,}883\,ms & --- & 345.2\,ms & 298.0\,ms & 290.2\,ms \\
+Lists & \texttt{nqueens} & 838.3\,ms & 505.8\,ms & 1{,}294\,ms & 873.3\,ms & 1{,}505\,ms & 966.4\,ms & 645.1\,ms & 837.0\,ms & 799.7\,ms & 820.9\,ms \\
+Lists & \texttt{queue} & 127.1\,ms & 113.1\,ms & 144.9\,ms & 195.5\,ms & 498.0\,ms & 472.6\,ms & 97.86\,ms & 308.4\,ms & 167.4\,ms & 160.4\,ms \\
+Lists & \texttt{reverse} & 2{,}585\,ms & 2{,}143\,ms & 3{,}349\,ms & 2{,}914\,ms & 3{,}921\,ms & 28{,}883\,ms & 1{,}666\,ms & 1{,}863\,ms & 2{,}605\,ms & 2{,}437\,ms \\
+Lists & \texttt{foldl} & 2{,}077\,ms & 1{,}471\,ms & 8{,}122\,ms & 2{,}153\,ms & 3{,}226\,ms & 2{,}138\,ms & 2{,}613\,ms & 2{,}312\,ms & 2{,}149\,ms & 2{,}127\,ms \\
+Lists & \texttt{list-qsort} & 782.9\,ms & 170.4\,ms & 1{,}109\,ms & 306.5\,ms & 1{,}053\,ms & 2{,}846\,ms & --- & 344.9\,ms & 298.4\,ms & 289.9\,ms \\
 \midrule
-Trees & \texttt{rbmap} & 462.3\,ms & 516.2\,ms & 576.7\,ms & 595.2\,ms & 1{,}167\,ms & 383.6\,ms & --- & 689.0\,ms & 468.9\,ms & 437.2\,ms \\
-Trees & \texttt{rbmap\_fbip} & 385.5\,ms & 301.4\,ms & 511.9\,ms & 591.6\,ms & 1{,}260\,ms & 340.2\,ms & --- & 783.9\,ms & 467.0\,ms & 435.0\,ms \\
-Trees & \texttt{rbmap\_checkpoint} & 3{,}859\,ms & 4{,}744\,ms & 1{,}836\,ms & --- & 2{,}258\,ms & 3{,}867\,ms & --- & 3{,}623\,ms & 4{,}419\,ms & 4{,}619\,ms \\
-Trees & \texttt{const\_fold} & 1{,}311\,ms & 1{,}129\,ms & 1{,}659\,ms & 2{,}605\,ms & 2{,}591\,ms & 8{,}478\,ms & 1{,}310\,ms & 3{,}548\,ms & 2{,}284\,ms & 2{,}295\,ms \\
-Trees & \texttt{binarytrees} & 4{,}783\,ms & 3{,}957\,ms & 5{,}186\,ms & --- & 7{,}568\,ms & 4{,}685\,ms & 6{,}035\,ms & 11{,}269\,ms & 2{,}777\,ms & 1{,}424\,ms \\
-Trees & \texttt{deriv} & 60.96\,ms & 27.14\,ms & 20.29\,ms & 42.37\,ms & 32.98\,ms & 28.74\,ms & 20.06\,ms & 36.17\,ms & 37.20\,ms & 34.86\,ms \\
-Trees & \texttt{knuth-bendix} & 574.0\,ms & 474.5\,ms & 782.4\,ms & 522.0\,ms & 986.1\,ms & 391.1\,ms & --- & 485.9\,ms & 480.8\,ms & 412.5\,ms \\
-Trees & \texttt{boyer} & 657.9\,ms & 452.1\,ms & 659.8\,ms & 632.8\,ms & 982.5\,ms & 450.9\,ms & --- & 600.5\,ms & 597.5\,ms & 563.9\,ms \\
+Trees & \texttt{rbmap} & 993.3\,ms & 516.2\,ms & 583.5\,ms & 591.7\,ms & 1{,}168\,ms & 374.3\,ms & --- & 663.6\,ms & 468.8\,ms & 434.3\,ms \\
+Trees & \texttt{rbmap\_fbip} & 407.4\,ms & 301.4\,ms & 492.3\,ms & 591.0\,ms & 1{,}264\,ms & 336.3\,ms & --- & 785.8\,ms & 471.6\,ms & 438.7\,ms \\
+Trees & \texttt{rbmap\_checkpoint} & 3{,}230\,ms & 4{,}744\,ms & 1{,}883\,ms & --- & 2{,}275\,ms & 3{,}827\,ms & --- & 3{,}697\,ms & 4{,}483\,ms & 4{,}669\,ms \\
+Trees & \texttt{const\_fold} & 1{,}428\,ms & 1{,}129\,ms & 1{,}638\,ms & 2{,}588\,ms & 2{,}559\,ms & 8{,}368\,ms & 1{,}288\,ms & 3{,}513\,ms & 2{,}267\,ms & 2{,}289\,ms \\
+Trees & \texttt{binarytrees} & 4{,}803\,ms & 3{,}957\,ms & 5{,}020\,ms & --- & 7{,}590\,ms & 4{,}655\,ms & 6{,}013\,ms & 11{,}109\,ms & 2{,}745\,ms & 1{,}415\,ms \\
+Trees & \texttt{deriv} & 18.09\,ms & 27.14\,ms & 21.14\,ms & 41.91\,ms & 33.49\,ms & 28.43\,ms & 18.41\,ms & 35.32\,ms & 36.18\,ms & 34.25\,ms \\
+Trees & \texttt{knuth-bendix} & 745.3\,ms & 474.5\,ms & 785.1\,ms & 521.8\,ms & 980.0\,ms & 390.3\,ms & --- & 497.3\,ms & 484.4\,ms & 414.4\,ms \\
+Trees & \texttt{boyer} & 1{,}649\,ms & 452.1\,ms & 661.3\,ms & 623.5\,ms & 1{,}034\,ms & 451.1\,ms & --- & 579.9\,ms & 589.1\,ms & 564.1\,ms \\
 \midrule
-Arrays & \texttt{fannkuch} & 475.8\,ms & 950.5\,ms & 1{,}408\,ms & 163.3\,ms & 547.1\,ms & 213.9\,ms & --- & 200.7\,ms & 170.6\,ms & 174.3\,ms \\
-Arrays & \texttt{nsieve} & 131.5\,ms & 119.0\,ms & 216.5\,ms & 106.4\,ms & 200.1\,ms & 126.0\,ms & --- & 105.4\,ms & 105.0\,ms & 105.6\,ms \\
-Arrays & \texttt{array-qsort} & 116.0\,ms & 139.2\,ms & 164.0\,ms & 78.95\,ms & 182.1\,ms & 112.1\,ms & --- & 79.69\,ms & 71.40\,ms & 79.44\,ms \\
-Arrays & \texttt{aes} & 300.1\,ms & 1{,}684\,ms & 629.6\,ms & 597.6\,ms & 4{,}381\,ms & 1{,}521\,ms & --- & 79.94\,ms & 79.21\,ms & 81.06\,ms \\
-Arrays & \texttt{blake3} & 25.60\,ms & 107.0\,ms & 57.71\,ms & 24.05\,ms & 934.7\,ms & 31.19\,ms & --- & 10.05\,ms & 9.77\,ms & 10.66\,ms \\
-Arrays & \texttt{stark-key-validate} & 264.7\,ms & 558.3\,ms & 404.5\,ms & 200.2\,ms & 3{,}576\,ms & 197.7\,ms & --- & 44.90\,ms & 51.76\,ms & 67.36\,ms \\
+Arrays & \texttt{fannkuch} & 606.9\,ms & 950.5\,ms & 1{,}390\,ms & 163.2\,ms & 544.3\,ms & 213.4\,ms & --- & 205.1\,ms & 170.9\,ms & 174.2\,ms \\
+Arrays & \texttt{nsieve} & 156.8\,ms & 119.0\,ms & 212.8\,ms & 104.4\,ms & 196.2\,ms & 123.8\,ms & --- & 103.4\,ms & 103.0\,ms & 103.5\,ms \\
+Arrays & \texttt{array-qsort} & 153.0\,ms & 139.2\,ms & 165.9\,ms & 78.57\,ms & 182.1\,ms & 111.8\,ms & --- & 79.63\,ms & 71.26\,ms & 79.11\,ms \\
+Arrays & \texttt{aes} & 1{,}503\,ms & 1{,}684\,ms & 627.4\,ms & 599.8\,ms & 4{,}411\,ms & 1{,}521\,ms & --- & 79.79\,ms & 79.04\,ms & 80.95\,ms \\
+Arrays & \texttt{blake3} & 55.92\,ms & 107.0\,ms & 57.01\,ms & 24.01\,ms & 896.3\,ms & 30.73\,ms & --- & 9.80\,ms & 9.69\,ms & 10.55\,ms \\
+Arrays & \texttt{stark-key-validate} & 566.3\,ms & 558.3\,ms & 396.2\,ms & 199.9\,ms & 3{,}565\,ms & 197.9\,ms & --- & 44.23\,ms & 51.52\,ms & 67.17\,ms \\
 \midrule
-Bignums & \texttt{big-fib} & \gate{TBD} & 325.7\,ms & 27.79\,ms & 21.25\,ms & 70{,}204\,ms & 21.49\,ms & --- & 20.19\,ms & 19.62\,ms & 19.50\,ms \\
-Bignums & \texttt{factorial} & \gate{TBD} & 465.2\,ms & 68.14\,ms & 52.36\,ms & 166{,}463\,ms & 49.35\,ms & --- & 47.79\,ms & 46.96\,ms & 49.65\,ms \\
-Bignums & \texttt{pi-digits} & \gate{TBD} & 232.6\,ms & 292.1\,ms & 105.1\,ms & 2{,}973\,ms & 253.5\,ms & --- & 97.45\,ms & 93.65\,ms & 100.5\,ms \\
-Bignums & \texttt{big-mul} & \gate{TBD} & 486.1\,ms & 68.31\,ms & 60.28\,ms & 30{,}630\,ms & 64.89\,ms & --- & 62.27\,ms & 62.21\,ms & 60.24\,ms \\
-Bignums & \texttt{big-div} & \gate{TBD} & 580.7\,ms & 73.00\,ms & 73.69\,ms & 3{,}715\,ms & 93.40\,ms & --- & 69.99\,ms & 69.05\,ms & 73.14\,ms \\
-Bignums & \texttt{big-gcd} & \gate{TBD} & 106.3\,ms & 37.32\,ms & 38.58\,ms & 10{,}504\,ms & 36.83\,ms & --- & 34.79\,ms & 34.88\,ms & 33.53\,ms \\
+Bignums & \texttt{big-fib} & 399.8\,ms & 325.7\,ms & 32.58\,ms & 25.24\,ms & --- & 26.73\,ms & --- & 25.21\,ms & 25.18\,ms & 25.17\,ms \\
+Bignums & \texttt{factorial} & 521.2\,ms & 465.2\,ms & 65.49\,ms & 55.33\,ms & --- & 56.68\,ms & --- & 54.87\,ms & 55.06\,ms & 55.06\,ms \\
+Bignums & \texttt{pi-digits} & 1{,}753\,ms & 232.6\,ms & 304.4\,ms & 110.6\,ms & 2{,}315\,ms & 249.2\,ms & --- & 110.5\,ms & 110.5\,ms & 110.4\,ms \\
+Bignums & \texttt{big-mul} & 579.7\,ms & 486.1\,ms & 81.20\,ms & 75.99\,ms & 36{,}745\,ms & 79.03\,ms & --- & 75.67\,ms & 76.03\,ms & 75.87\,ms \\
+Bignums & \texttt{big-div} & 559.8\,ms & 580.7\,ms & 88.26\,ms & 85.08\,ms & 4{,}956\,ms & 98.04\,ms & --- & 85.17\,ms & 84.93\,ms & 85.00\,ms \\
+Bignums & \texttt{big-gcd} & 198.6\,ms & 106.3\,ms & 49.18\,ms & 46.75\,ms & 12{,}610\,ms & 46.55\,ms & --- & 46.85\,ms & 46.70\,ms & 46.70\,ms \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -55,18 +55,18 @@ Bignums & \texttt{big-gcd} & \gate{TBD} & 106.3\,ms & 37.32\,ms & 38.58\,ms & 10
 \centering
 \scriptsize
 \setlength{\tabcolsep}{2.4pt}
-\caption{Unboxed scalar-array and loop-optimization ablation (\texttt{v0.5 Pin} reports quiet-box Release~0.5 \texttt{r8i.16xlarge} \texttt{ixcc-rc-opt} medians alongside same-host paired boxed-baseline vs.\ monomorphic \texttt{.w8}--\texttt{.w64} unboxed+\texttt{--opt} ablation timings and \texttt{.text} sizes).}
+\caption{Unboxed scalar-array and loop-optimization ablation (\texttt{v0.5 Pin} reports quiet-box Release~0.5 \texttt{r8i.16xlarge} unified Mode-\texttt{0x03} \texttt{ixcc-rc-opt} medians and \texttt{.text} sizes, which include \texttt{NatLib} and tagged-\texttt{Nat} loop-index checks, alongside the prior fixed-width-\texttt{Nat} paired boxed-baseline vs.\ monomorphic \texttt{.w8}--\texttt{.w64} unboxed+\texttt{--opt} ablation).}
 \label{tab:app-b-k4-ablation}
 \begin{tabular}{@{}lrrrrrr@{}}
 \toprule
 \textbf{Array / Crypto Fixture (Input)} & \textbf{v0.5 Pin} & \textbf{Boxed Base} & \textbf{Lean Ref.} & \textbf{Unboxed+Opt} & \textbf{Speedup} & \textbf{\texttt{.text} Code Size} \\
 \midrule
-\texttt{aes} (200000) & 300.1\,ms & 1{,}577\,ms & 1{,}575\,ms & 575.0\,ms & \textbf{2.74$\times$} & 112.7 $\to$ 65.9\,KiB (-42\%) \\
-\texttt{stark-key-validate} (4000) & 264.7\,ms & 534.3\,ms & 481.3\,ms & 295.0\,ms & \textbf{1.81$\times$} & 249.5 $\to$ 176.7\,KiB (-29\%) \\
-\texttt{blake3} (4194304) & 25.6\,ms & 98.71\,ms & 91.48\,ms & 55.00\,ms & \textbf{1.79$\times$} & 51.0 $\to$ 22.8\,KiB (-55\%) \\
-\texttt{fannkuch} (10) & 475.8\,ms & 774.3\,ms & 703.8\,ms & 451.5\,ms & \textbf{1.71$\times$} & 21.6 $\to$ 13.7\,KiB (-37\%) \\
-\texttt{array-qsort} (1000000) & 116.0\,ms & 131.0\,ms & 125.0\,ms & 93.00\,ms & \textbf{1.41$\times$} & 20.1 $\to$ 8.8\,KiB (-56\%) \\
-\texttt{nsieve} (10) & 131.5\,ms & 119.0\,ms & 118.5\,ms & 91.50\,ms & \textbf{1.30$\times$} & 8.7 $\to$ 4.9\,KiB (-44\%) \\
+\texttt{aes} (200000) & 1{,}503.1\,ms & 1{,}577\,ms & 1{,}575\,ms & 575.0\,ms & \textbf{2.74$\times$} & 112.7 $\to$ 65.9\,KiB (-42\%) \\
+\texttt{stark-key-validate} (4000) & 566.3\,ms & 534.3\,ms & 481.3\,ms & 295.0\,ms & \textbf{1.81$\times$} & 249.5 $\to$ 176.7\,KiB (-29\%) \\
+\texttt{blake3} (4194304) & 55.9\,ms & 98.71\,ms & 91.48\,ms & 55.00\,ms & \textbf{1.79$\times$} & 51.0 $\to$ 22.8\,KiB (-55\%) \\
+\texttt{fannkuch} (10) & 606.9\,ms & 774.3\,ms & 703.8\,ms & 451.5\,ms & \textbf{1.71$\times$} & 21.6 $\to$ 13.7\,KiB (-37\%) \\
+\texttt{array-qsort} (1000000) & 153.0\,ms & 131.0\,ms & 125.0\,ms & 93.00\,ms & \textbf{1.41$\times$} & 20.1 $\to$ 8.8\,KiB (-56\%) \\
+\texttt{nsieve} (10) & 156.8\,ms & 119.0\,ms & 118.5\,ms & 91.50\,ms & \textbf{1.30$\times$} & 8.7 $\to$ 4.9\,KiB (-44\%) \\
 \bottomrule
 \end{tabular}
 \end{table}

@@ -1006,6 +1006,7 @@ private def appendixCNonIdentifiers : Std.HashSet String :=
       "tiling2-compact", "tiling2-balanced", "claim-compact", "claim-balanced",
       "claim-tiling2-compact", "claim-tiling2-balanced", "compact-lb5", "balanced-lb5", "fast-lb5",
       "tiling2-fixed-root-check", "Accept.lean",
+      "con-ix", "ixck-native", "DumpCfkc", "ThreadShell", "--par-ind", "--isa", "modern",
       "keyOk", "balanceKeyOk", "natOverflow",
       "starkTensor", "readBack", "runOpt_sound", "run_sound", "idx",
       "S = 1", "c = 3/2" ]
@@ -1470,10 +1471,11 @@ def checkConsistency (expandedLines : List ExpandedLine) (numbersIncluded : Bool
     [ ("784c2b89", "stale CertiFRI commit pin `784c2b89` (must be `64a17ec8`)"),
       ("927cad7", "stale CertiFRI commit pin `927cad7` (must be `64a17ec8`)"),
       ("8a3e63d9", "stale pre-merge CertiFRI PR commit pin `8a3e63d9` (must be `64a17ec8`)"),
-      ("eb7dcc1339", "stale ix commit pin `eb7dcc1339` (must be `1427bcd81c`)"),
-      ("6e58c7dbf3", "stale ix commit pin `6e58c7dbf3` (must be `1427bcd81c`)"),
-      ("d2ee4c46c", "stale ix commit pin `d2ee4c46c` (must be `1427bcd81c`)"),
-      ("d4e9effa97", "stale ix commit pin `d4e9effa97` (must be `1427bcd81c`)"),
+      ("eb7dcc1339", "stale ix commit pin `eb7dcc1339` (must be `c4a3bcaaef`)"),
+      ("6e58c7dbf3", "stale ix commit pin `6e58c7dbf3` (must be `c4a3bcaaef`)"),
+      ("d2ee4c46c", "stale ix commit pin `d2ee4c46c` (must be `c4a3bcaaef`)"),
+      ("d4e9effa97", "stale ix commit pin `d4e9effa97` (must be `c4a3bcaaef`)"),
+      ("1427bcd81c", "stale ix commit pin `1427bcd81c` (must be `c4a3bcaaef`)"),
       ("b690e36", "stale blake3-lean commit pin `b690e36` (must be `3f8b8056`)"),
       ("Ix/Cert/Release05/", "nonexistent module path `Ix/Cert/Release05/` (renamed to `Ix/Cert/Security/`)"),
       ("Compression/Refine/H3/", "nonexistent module path `Compression/Refine/H3/` (renamed to `Compression/Refine/EndToEnd/`)"),
@@ -2341,9 +2343,10 @@ def checkBib (paperDir : System.FilePath) (expandedLines : List ExpandedLine)
       errs := errs.push s!"Co-cited duplicate BibTeX alias pair (`{legacyKey}`, `{canonicalKey}`); standardize on `{canonicalKey}` so Biber does not emit duplicate bibliography entries"
 
   let staleBibSubstrs : List (String × String) :=
-    [ ("eb7dcc1339", "stale ix commit `eb7dcc1339` in references.bib (must match manifest `1427bcd81c`)"),
-      ("d2ee4c46c", "stale ix commit `d2ee4c46c` in references.bib (must match manifest `1427bcd81c`)"),
-      ("d4e9effa97", "stale ix commit `d4e9effa97` in references.bib (must match manifest `1427bcd81c`)"),
+    [ ("eb7dcc1339", "stale ix commit `eb7dcc1339` in references.bib (must match manifest `c4a3bcaaef`)"),
+      ("d2ee4c46c", "stale ix commit `d2ee4c46c` in references.bib (must match manifest `c4a3bcaaef`)"),
+      ("d4e9effa97", "stale ix commit `d4e9effa97` in references.bib (must match manifest `c4a3bcaaef`)"),
+      ("1427bcd81c", "stale ix commit `1427bcd81c` in references.bib (must match manifest `c4a3bcaaef`)"),
       ("b690e36", "stale blake3-lean commit `b690e36` in references.bib (must match manifest `3f8b8056`)"),
       ("784c2b89", "stale CertiFRI commit `784c2b89` in references.bib (must match manifest `64a17ec8`)"),
       ("8a3e63d9", "stale CertiFRI PR commit `8a3e63d9` in references.bib (must match manifest `64a17ec8`)"),

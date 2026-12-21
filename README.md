@@ -15,19 +15,21 @@ Start with [paper.tex](paper.tex), [outline.md](outline.md), and
 
 ## Release 0.5 Pin Status
 
-- **Pinned repositories:** `ix` @ `1427bcd81c`,
+- **Pinned repositories:** `ix` @ `c4a3bcaaef`,
   `CertiFRI` @ `64a17ec8` (including consolidated `multi-stark/`),
   `Blake3.lean` @ `3f8b8056`, and `soundcalc` @ `aa65454`.
 - **Assurance manifests:** All 10 SHA-256 definitional closure manifests in
-  `ix@1427bcd81c` match their pinned Lean digests bit-for-bit with zero
+  `ix@c4a3bcaaef` match their pinned Lean digests bit-for-bit with zero
   `sorry`, zero `Lean.ofReduceBool`/`Lean.trustCompiler`, and zero custom
   axioms (`[propext, Classical.choice, Quot.sound]` only;
   `CompiledIxVMClosureManifest`: 466 roots / 61,429 constants, SHA-256 prefix
   `7f092388e653`).
 - **Measurements & scope:** Completed 1× RTX PRO 6000 Blackwell (96 GiB VRAM)
   4-hop blowup-32 (`lb=5`) runs for `Init+Std` and `Mathlib` (`IxVM-A` and
-  `IxVM-C`), quiet-box `r8i.16xlarge` Lean Kernel Arena and complete 28/28
-  certified `IxCC` / 10/10 `IxMP` / 6/6 grounded `ThreadShell` benchmarks, and
+  `IxVM-C`), dedicated `r8i.16xlarge` Lean Kernel Arena (`ixck-native` and
+  direct-`.ixe` `ixck`) and complete 34/34 Mode-`0x03` `IxCC` (including all
+  6/6 grounded `NatLib` bignums) / `IxMP` / 6/6 grounded `ThreadShell` /
+  `40–50 ms` static verifier ELF benchmarks, and
   end-to-end certified statement elaboration (`ElabClaim`/`ElabFLT`, 4
   `VerifyParams`-ABI frontend circuits) are recorded alongside remaining
   multi-hardware, frontier, and `TruthLib` release-pin placeholders in
@@ -39,7 +41,7 @@ Start with [paper.tex](paper.tex), [outline.md](outline.md), and
 |---|---|
 | [paper.tex](paper.tex) | Complete Release 0.5 manuscript: abstract, Page-1 margin QR, sections, references, and Appendices A–C |
 | [outline.md](outline.md) | Authoritative Release 0.5 outline, section budgets, and drafting plan |
-| [claims.md](claims.md) | Claim-to-evidence ledger (`C01`–`C17`) anchored to `ix@1427bcd81c`, `CertiFRI@64a17ec8`, and `IxPaper/Manifest.lean` |
+| [claims.md](claims.md) | Claim-to-evidence ledger (`C01`–`C17`) anchored to `ix@c4a3bcaaef`, `CertiFRI@64a17ec8`, and `IxPaper/Manifest.lean` |
 | [IxPaper/Schema.lean](IxPaper/Schema.lean), [IxPaper/Manifest.lean](IxPaper/Manifest.lean) | Strongly typed Lean 4.34.1 measurement/QR schema, compile-time invariant guards, and manifest data (`IxPaper/Data/*.lean`) |
 | [generated/](generated/) | Deterministic LaTeX macros (`numbers_v05.tex`), tables (`tab_*.tex`), and vector QR codes (`qr_*.pdf`) |
 | [figures/](figures/README.md) | Vector TikZ/PGF architectural and proof-stack figures |

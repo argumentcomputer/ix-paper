@@ -164,7 +164,7 @@ yields IxVM-C (paired with an independently verified hand-authored circuit twin,
 IxVM-A), a certified universal zkVM supporting recursive aggregation of
 dynamically linked circuits under a fixed verifying key. Over CertiFRI, a
 Lean-verified STARK protocol on Goldilocks $\mathbb{F}_{p^3}$, IxVM compresses
-Mathlib typechecking into a sub-500\,KiB STARK or zkSTARK in 46 to 63~minutes
+Mathlib typechecking into a sub-500\,KiB STARK or zkSTARK in 46 to 62~minutes
 on one Blackwell GPU, with 123--124-bit classical byte-ROM and 61.5-bit
 ideal-sponge QROM verifier soundness. Pairing-based zkSNARKs reach sub-kilobyte
 proofs via trusted setups but are quantum-insecure. Instead, Ix amortizes an
@@ -247,7 +247,7 @@ languages, including certified compilation and content-addressing
   verified \texttt{Aiur} circuits (left: compiled \texttt{IxVM-C} alongside
   hand-authored \texttt{IxVM-A}, linked \texttt{ElabClaim} and \texttt{EvalAbi}
   circuits, \texttt{ix\_aggr}, and the 4-hop \texttt{lean-tiling2-v1} shrinker to
-  $404\text{--}474$\,KiB STARKs) and zero-\texttt{libc} x86-64 binaries (right:
+  $402\text{--}474$\,KiB STARKs) and zero-\texttt{libc} x86-64 binaries (right:
   Mode~\texttt{0x03} \texttt{.ix.cert} grounded replay trailers and eight key-
   and claim-pinning \texttt{OuterCompiled} verifiers).}
   \label{fig:architecture}
@@ -301,9 +301,13 @@ uncertified Rust prover in 0.5; \S\ref{sec:certifri-security},
 toolchain, a CI-enforced CLI acceptance ledger, and Fermat margin proof
 artifacts so that external contributors can audit and exercise the construction
 immediately, ahead of a revised archival \textbf{Ix~1.0} edition of this paper.
-Between 0.6 and 1.0, that revision will incorporate four extensions detailed in
+Between 0.6 and 1.0, that revision will incorporate five extensions detailed in
 the text: streamlining the \texttt{IxON} wire and container representation
-(\S\ref{sec:ixon}); migrating the transcript hash and extension field to
+(\S\ref{sec:ixon}); closing Release~0.5's out-of-circuit kernel-checking and
+tight scalar-array loop performance gaps via the arena-indexed \texttt{con-ix}
+checker, unboxed loop-index and verified SIMD codegen, and self-hosted Gen-1
+diverse double-compilation (\S\ref{sec:ixck-bytes}, \S\ref{sec:ixcc-native});
+migrating the transcript hash and extension field to
 Protocol \texttt{v7} (64-byte BLAKE2b-512 over quintic Goldilocks
 $\mathbb{F}_{p^5}$) for Ix~1.0's 128-bit post-quantum soundness, retiring the
 Rust prover in favor of a certified prover compiled directly through
@@ -1203,73 +1207,135 @@ compilation, \texttt{IxCK} retains them and partitions verification through
   \texttt{unsafe} definition.
 \end{enumerate}
 
-On an isolated CPU host (AWS \texttt{r8i.16xlarge}, Intel Xeon 6975P-C, 32
-physical cores) with no proving, networking, or GPU dependencies, standalone
-\texttt{ixck} checks all $\VZeroFiveInitStdTotalConsts{}$ unique constants of
-Lean~4's \texttt{Init+Std} core libraries ($248.5$\,MiB / $\VZeroFiveInitStdIxeMB{}$\,MB
-role-bound \texttt{.ixe}; $100\%$ of safe declarations plus $922$ typing-tier
-constants) in $99.1$~seconds across 32~workers
-($\VZeroFiveInitStdIxckS{}$\,s at 8~workers, $4.37$\,GiB RSS). On our full
-\texttt{Mathlib} snapshot ($783{,}115$ Lean declarations / $\VZeroFiveMathlibTotalConsts{}$
-unique constants in a $2.24$\,GiB \texttt{.ixe}), \texttt{ixck check --anon}
-checks \textbf{$100\%$ ($778{,}669 / 778{,}669$) of \texttt{safe} declarations}
-plus $4{,}220$ \texttt{partial} and \texttt{unsafe} typing-tier declarations
-($782{,}895 / 783{,}115 = 99.972\%$ overall, with \textbf{zero rejections}),
-declining only 6 \texttt{unsafe inductive} blocks, 7 \texttt{PtrSet}/\texttt{PtrMap}
-unsafe definitions that unfold another tier type, and 175 generated operational
-auxiliaries (all outside \texttt{lean4export}'s safe-only scope, blocking zero
-safe theorems). Full Mathlib checking completes in \textbf{$8$~minutes
-$56$~seconds} ($\VZeroFiveMathlibIxckAnonS{}$\,s, $25.6$\,GiB RSS) at 32~workers
-($12$m\,$59$s at 4~workers; $14$m\,$05$s in nominal \texttt{meta} mode across
-all $790{,}175$ display names), comprising $4$m\,$02$s ($242.3$\,s) of BLAKE3
-byte authentication and \textbf{$4$m\,$34$s} ($274.3$\,s at 32~workers;
-$8$m\,$41$s at 4~workers) of parallel kernel checking.
+On a dedicated CPU host (AWS \texttt{r8i.16xlarge}, Intel Xeon 6975P-C, 32
+physical cores) with no proving, networking, or GPU dependencies, direct
+\texttt{.ixe} host \texttt{ixck} checks all $\VZeroFiveInitStdTotalConsts{}$
+unique constants of Lean~4's \texttt{Init+Std} core libraries ($248.5$\,MiB /
+$\VZeroFiveInitStdIxeMB{}$\,MB role-bound \texttt{.ixe}; $100\%$ of safe
+declarations plus $922$ typing-tier constants, zero rejections) in
+$\VZeroFiveInitStdIxckS{}$~seconds across 16~threads ($4.10$\,GiB RSS;
+$71.3$\,s at 4~threads; $48.4$\,s in nominal \texttt{meta} mode), while the
+\texttt{IxCC}-compiled native checker \texttt{ixck-native}
+(\texttt{IxCK.Kernel.Native}, \texttt{--isa modern --par-ind}) checks the
+corresponding $89{,}325$-task safe export in \textbf{$12.6$~seconds} at
+16~threads ($26.0$\,s at 4~threads, $1.75\text{--}4.42$\,GiB RSS). On our full
+\texttt{Mathlib} snapshot ($783{,}115$ Lean declarations /
+$\VZeroFiveMathlibTotalConsts{}$ unique constants in a $2.24$\,GiB
+\texttt{.ixe}), \texttt{ixck check --anon} checks \textbf{$100\%$
+($778{,}669 / 778{,}669$) of \texttt{safe} declarations} plus
+\texttt{partial} and \texttt{unsafe} typing-tier declarations
+($682{,}679 / 682{,}884 = 99.970\%$ unique constants overall, with \textbf{zero
+rejections}), declining only 6 \texttt{unsafe inductive} blocks, 7
+\texttt{PtrSet}/\texttt{PtrMap} unsafe definitions that unfold another tier
+type, and generated operational auxiliaries (all outside \texttt{lean4export}'s
+safe-only scope, blocking zero safe theorems). Direct-\texttt{.ixe} Mathlib
+checking completes in \textbf{$4$~minutes $40$~seconds}
+($\VZeroFiveMathlibIxckAnonS{}$\,s, $23.5$\,GiB RSS; $14.0$\,s \texttt{.ixe}
+ingress, $57.0$\,s sharing preparation, and $3$m\,$24$s parallel checking) at
+32~threads ($5$m\,$18$s at 16~threads; $9$m\,$16$s and $25.9$\,m CPU at
+4~threads), while \texttt{ixck-native} checks all $624{,}970$ safe declaration
+and parallel inductive tasks in \textbf{$2$~minutes $55$~seconds} ($174.8$\,s,
+$20.04$\,GiB RSS) at 32~threads ($3$m\,$32$s at 16~threads) and \textbf{$8.02$~minutes}
+($480.9$\,s wall, $26.69$\,m CPU) in \textbf{$15.12$\,GiB RSS} at the Lean
+Kernel Arena's 4-thread, $\le 16$\,GiB parity budget.\footnote{With
+\texttt{--par-ind}, an untrusted front-end chunker (\texttt{DumpCfkc},
+$848.8$\,s single-threaded on Mathlib vs.\ $199.7$\,s serial without
+\texttt{--par-ind}) pre-computes candidate inductive layouts from the
+$6.18$\,GB \texttt{lean4export} NDJSON stream into a memory-mapped chunk file,
+and \texttt{ixck-native} independently verifies every emitted declaration and
+all $6{,}170$ inductive blocks in parallel ($4.09\times$ check-only wall speedup
+at 16~threads over serial-inductive checking).}
 
 \begin{table}[!htbp]
 \centering
 \scriptsize
-\setlength{\tabcolsep}{3.0pt}
-\caption{Comparison of \texttt{IxCK} against certified Lean~4 typecheckers (plus unverified C++ \texttt{leanchecker} and Rust/Julia NbE references) on \texttt{Mathlib}, normalized to the Lean Kernel Arena's virtual CPU metric ($\text{retired instructions} / (6{\times}10^9\text{\,s}^{-1})$, summed across threads)~\cite{leanKernelArena2026}. $^\dagger$Because virtualized AWS KVM hosts (\texttt{perf\_event\_paranoid=4}) hide hardware PMU instruction counters, \texttt{IxCK}'s virtual CPU figure scales its measured summed \texttt{user+sys} CPU time ($55.1$\,m checking; $59.1$\,m with BLAKE3 byte authentication) by \texttt{con-leche}'s measured Lean-\texttt{leanc} virtual-to-CPU ratio on Arena ($16.8 / 11.3 = 1.49\times$).}
+\setlength{\tabcolsep}{2.6pt}
+\caption{Same-host comparison of \texttt{IxCK} (\texttt{ixck-native} and direct-\texttt{.ixe} \texttt{ixck --anon}) against certified and unverified Lean~4 typecheckers on dedicated AWS \texttt{r8i.16xlarge} (Xeon 6975P-C) over byte-identical \texttt{v4.34.1} Mathlib exports ($6.18$\,GB \texttt{lean4export v3.1.0} NDJSON, $702{,}040$ safe declarations; or $2.24$\,GiB BLAKE3-authenticated \texttt{.ixe}).$^\dagger$}
 \label{tab:ixck-certified-checkers}
-\begin{tabular}{@{}L{1.16in}L{1.86in}rrr@{}}
+\begin{tabular}{@{}L{1.18in}L{1.78in}rrrr@{}}
 \toprule
-\textbf{Checker (Host)} & \textbf{Verified Boundary \& Soundness Scope} & \textbf{Norm.\ Virt.\ CPU} & \textbf{Task CPU / Wall} & \textbf{Peak RSS} \\
+\textbf{Checker (Target)} & \textbf{Verified Boundary \& Soundness Scope} & \textbf{Wall (4t / Max)} & \textbf{4t CPU} & \textbf{4t Ratio (W/C)} & \textbf{4t RSS} \\
 \midrule
-\textbf{\texttt{IxCK}} (\texttt{--anon}, Lean~4) & Raw \texttt{.ixe} BLAKE3 byte auth + 108-role spec + ZFC model + opaque typing tier ($783$k decls) & ${\sim}82$\,m (${\sim}88$\,m)$^\dagger$ & $55.1$\,m / \textbf{$4.57$\,m} 32w & $25.5$\,GiB \\
+\textbf{\texttt{ixck-native}} (\texttt{IxCC} x86) & \texttt{IxCK.Kernel.Native} ZFC model via \texttt{IxCC} (\texttt{--par-ind}, $624{,}970$ safe tasks) & $8.02$\,m / \textbf{$2.91$\,m} 32t & $26.7$\,m & $2.95\times$ / $2.48\times$ & \textbf{$15.1$\,GiB} \\
 \addlinespace[1.5pt]
-\texttt{con-leche}~\cite{conleche2026} (Lean~4) & ZFC set-theoretic model over unauthenticated NDJSON ($722$k safe-only decls) & $16.8$\,m & $11.3$\,m CPU (4t) & $4.9$\,GiB \\
+\textbf{\texttt{ixck --anon}} (Lean~4) & Raw \texttt{.ixe} BLAKE3 byte auth + 108-role spec + ZFC model + typing tier ($683$k consts) & $9.27$\,m / \textbf{$4.66$\,m} 32t & $25.9$\,m & $3.41\times$ / $2.41\times$ & $23.3$\,GiB \\
 \addlinespace[1.5pt]
-\texttt{con-ron}~\cite{conron2026} (Rust) & ZFC model via Aeneas~\cite{ho2022aeneas} refinement of \texttt{con-leche} (NDJSON, safe-only) & $9.53$\,m & $6.4$\,m CPU (4t) & $4.2$\,GiB \\
+\texttt{con-leche}~\cite{conleche2026} (Lean~4) & ZFC set-theoretic model over unauthenticated NDJSON (safe-only; Arena $16.8$\,m vCPU) & $2.72$\,m / $0.80$\,m 16t & $10.8$\,m & $1.00\times$ / $1.00\times$ & $4.8$\,GiB \\
 \addlinespace[1.5pt]
-\texttt{con-agua}~\cite{leanKernelArena2026} (x86-64) & ZFC model via Kraken x86 refinement of \texttt{con-ron} (NDJSON, safe-only) & $10.9$\,m & $7.8$\,m CPU (4t) & $10.4$\,GiB \\
+\texttt{con-ron}~\cite{conron2026} (Rust) & ZFC model via Aeneas~\cite{ho2022aeneas} refinement of \texttt{con-leche} (NDJSON; Arena $9.53$\,m vCPU) & $2.18$\,m / $0.62$\,m 16t & $6.7$\,m & $0.80\times$ / $0.62\times$ & $4.2$\,GiB \\
 \addlinespace[1.5pt]
-\texttt{ind-models}~\cite{leanKernelArena2026} (Lean/C++) & Inductive model re-derivation atop unverified C++ kernel (NDJSON, safe-only) & $36.0$\,m & $19.8$\,m CPU (1t) & $6.0$\,GiB \\
+\texttt{con-agua}~\cite{leanKernelArena2026} (x86-64) & ZFC model via Kraken x86 refinement of \texttt{con-ron} (NDJSON; Arena $10.9$\,m vCPU) & $2.22$\,m / $0.69$\,m 16t & $6.8$\,m & $0.82\times$ / $0.63\times$ & $12.4$\,GiB \\
 \addlinespace[1.5pt]
-\texttt{lean4lean}~\cite{carneiro2025lean4lean} (Lean~4) & Partial metatheory in Lean~4 (7 Arena false rejects; NDJSON, safe-only) & $40.3$\,m & $40.1$\,m CPU (1t) & $9.9$\,GiB \\
+\texttt{ind-models}~\cite{leanKernelArena2026} (Lean/C++) & Inductive model re-derivation atop unverified C++ kernel (Arena 1t ref.: $36.0$\,m vCPU) & --- & $19.8$\,m$^*$ & --- & $6.0$\,GiB \\
+\addlinespace[1.5pt]
+\texttt{lean4lean}~\cite{carneiro2025lean4lean} (Lean~4) & Typing relation in Lean~4 (7 Arena false rejects; Arena 1t ref.: $40.3$\,m vCPU) & --- & $40.1$\,m$^*$ & --- & $9.9$\,GiB \\
 \midrule
-\texttt{leanchecker} (C++, \emph{unver.}) & Reference Lean \texttt{v4.35} C++ kernel; no soundness proof (NDJSON, safe-only) & $33.5$\,m & $39.3$\,m CPU (1t) & $9.9$\,GiB \\
-\texttt{leck} / \texttt{lean-jl} (\emph{unver.}) & Unverified Rust/Julia normalization-by-evaluation (NbE~\cite{abel2013nbe}) checkers (NDJSON, safe-only) & $0.81\text{--}1.18$\,m & $0.40$\,m wall (4t) & $1.6\text{--}11.4$\,GiB \\
+\texttt{leanchecker} (C++, \emph{unver.}) & Reference Lean \texttt{v4.34.1} C++ kernel, 1t; no soundness proof (Arena $33.5$\,m vCPU) & $33.7$\,m (1t) & $33.7$\,m$^*$ & --- & $11.5$\,GiB \\
+\texttt{leck}~\cite{leanKernelArena2026} (Rust, \emph{unver.}) & Unverified Rust normalization-by-evaluation (NbE~\cite{abel2013nbe}) checker (NDJSON) & $0.38$\,m / $0.16$\,m 16t & $1.2$\,m & $0.14\times$ / $0.11\times$ & $1.5$\,GiB \\
 \bottomrule
 \end{tabular}
+
+\vspace{2pt}
+\raggedright\tiny $^\dagger$Because AWS KVM instances enforce \texttt{perf\_event\_paranoid=4} (hiding hardware PMU retired-instruction counters), we report exact same-host wall time, summed \texttt{user+sys} CPU time, peak RSS, and 4-thread ratios relative to same-host \texttt{con-leche} rather than extrapolating synthetic vPMU counts across Lean, C, and Rust codegen; public Lean Kernel Arena~\cite{leanKernelArena2026} \texttt{v4.36.0} virtual-CPU references ($\text{instructions}/(6{\times}10^9\text{\,s}^{-1})$) are noted in Column~2, and $^*$ denotes single-threaded CPU totals.
 \end{table}
 
 Table~\ref{tab:ixck-certified-checkers} situates \texttt{IxCK} against the Lean
-Kernel Arena~\cite{leanKernelArena2026} (Appendix~\ref{app:ixon}). In summed
-single-thread CPU work, \texttt{IxCK} expends ${\sim}4.9\times$
-\texttt{con-leche} (${\sim}1.4\times$ \texttt{lean4lean} and C++
-\texttt{leanchecker}) and $5.2\times$ \texttt{con-leche}'s memory footprint:
-whereas \texttt{con-leche} streams a flat whole-file NDJSON DAG, \texttt{IxCK}
-retains the decoded content-addressed store, validates bijective \texttt{TagN}
-wire bounds and self-contained per-constant sharing tables ($S, R, U, B$
-required for sharded Merkle proving in \texttt{IxVM}), verifies all 108
-primitive role specifications and $4{,}220$ typing-tier definitions, and runs
-constant-stack tail-stepped reduction structured for \texttt{IxCCAiur} circuit
-compilation. Across 32~cores, parallel checking brings \texttt{IxCK}'s wall time
-down to $4.57$~minutes ($8.93$~minutes including BLAKE3 byte authentication).
-Even so, local checking remains symmetric: every validator must replay the
-corpus for themselves. Breaking that symmetry requires expressing verification
-as an algebraic circuit and proving its execution with a succinct post-quantum
-argument, starting with the circuit language itself.
+Kernel Arena~\cite{leanKernelArena2026} (Appendix~\ref{app:ixon}). Both
+\texttt{ixck --anon} ($25.9$\,m CPU) and \texttt{ixck-native} ($26.7$\,m CPU,
+fitting inside the Arena's 16\,GiB RAM ceiling at $15.1$\,GiB) already expend
+$1.26\text{--}1.55\times$ \emph{less} total CPU time than the official C++
+\texttt{leanchecker} ($33.7$\,m) and \texttt{lean4lean} ($40.1$\,m), and scale
+across 32~cores to $4.66$~minutes and $2.91$~minutes wall time.
+
+\paragraph*{Release 0.5 limitations and the \texttt{con-ix} path to Ix 1.0.}
+Even after compiling \texttt{IxCK} through \texttt{IxCC}, \texttt{ixck-native}
+and \texttt{ixck} remain $2.4\text{--}2.5\times$ slower in CPU work than
+\texttt{con-leche} ($2.95\times$ in 4-thread wall time) and
+$3.9\text{--}4.0\times$ slower than \texttt{con-ron} and \texttt{con-agua},
+while using $3.2\text{--}4.9\times$ more memory. Profiling on
+\texttt{r8i.16xlarge} isolates three structural causes inherent to Release~0.5's
+single-representation kernel design:
+\begin{enumerate}
+  \item \textbf{Circuit-shared boxed ASTs vs.\ hash-consed SoA arenas:} To
+  compile a single pure-Lean kernel directly into \texttt{IxVM-C} circuits,
+  Release~0.5 represents terms as boxed heap trees and rebases locally nameless
+  free variables across binders. By contrast, \texttt{con-leche} and
+  \texttt{con-ron} intern every expression and level as a 32-bit index into a
+  dense, globally deduplicated structure-of-arrays (SoA) arena carrying
+  precomputed loose-bound-variable ranges, metavariable flags, and binder-usage
+  bitmasks, turning structural equality into $O(1)$ integer comparison and
+  eliding no-op \texttt{instantiate} traversals.
+  \item \textbf{Fixed 4-way caches, compiler budgets, and the C thread harness:}
+  \texttt{ixck-native}'s fixed 4-way clock caches for \texttt{whnf},
+  \texttt{infer}, and \texttt{defEq} thrash on deep Mathlib algebraic
+  hierarchies and flush across 16-declaration work-stealing batches and
+  $384$\,MiB worker-arena resets; mutually recursive kernel hot loops hit
+  \texttt{IxCC}'s register-coalescing ($2{,}000$-node) and SSA thresholds; and
+  multi-threaded \texttt{ixck-native} currently links a relocatable \texttt{.o}
+  (\texttt{--replay-only}) against an unverified 2,709-line C
+  \texttt{pthread}/\texttt{mprotect} driver and external \texttt{DumpCfkc}
+  chunker rather than executing as a standalone Mode-\texttt{0x03} binary.
+  \item \textbf{Serial Phase-A ingestion floor:} Once \texttt{--par-ind}
+  parallelized Mathlib's $6{,}170$ inductive blocks ($21.73\times$ Phase-B
+  scaling at 32~threads, down to $66.6$\,s), 32-thread wall time ($174.8$\,s) is
+  bounded by $91.8$\,s of single-threaded Phase-A environment-table insertion
+  (\texttt{env\_add}), while host \texttt{ixck} still links four C FFI and task
+  runtime shims.
+\end{enumerate}
+For Ix~1.0, we are decoupling out-of-circuit checking from the circuit AST via
+\textbf{\texttt{con-ix}}, an arena-indexed checker refined directly against
+\texttt{IxCK.CheckEnv}: pairing a persistent SoA environment table with
+zero-chase resettable worker scratch arenas (\texttt{DualArena}), open-addressed
+per-worker hash caches and binder-usage fast paths, and streaming \texttt{.ixe}
+Segment-3 ingress that overlaps BLAKE3 chunk authentication with parallel
+checking atop \texttt{IxCC}'s verified Mode-\texttt{0x03} \texttt{ThreadShell}
+\texttt{clone}/\texttt{futex} runtime, retiring the C harness and host shims
+while targeting \texttt{con-ron}-class throughput and enabling five-checker
+diverse double-checking of Ix's own Lean meta-proofs (\S\ref{sec:acc-tcb}).
+Even at \texttt{con-ron} speed, however, local checking remains symmetric: every
+validator must replay the corpus for themselves. Breaking that symmetry requires
+expressing verification as an algebraic circuit and proving its execution with a
+succinct post-quantum argument, starting with the circuit language itself.
 
 % ============================================================================
 \FloatBarrier
@@ -1764,10 +1830,10 @@ By the goal we set out in the Introduction, it might look as though our work is
 already finished. Paired with the recursive shard-aggregation and four-hop outer
 compression stack we detail in \S\ref{sec:aggr}, \texttt{IxVM-A}
 (\texttt{aggregation-a}) proves and aggregates all of Mathlib on a single
-Blackwell GPU across 31~shards in 40~minutes 48~seconds
+Blackwell GPU across 31~shards in 39~minutes 28~seconds
 ($\VZeroFiveMathlibIxvmALeafAggrS{}$\,s), and four-hop outer compression brings
-the total end-to-end run to \textbf{45~minutes 54~seconds} for a $403.7$\,KiB
-transparent STARK (or 47~minutes 52~seconds for a $464.5$\,KiB hiding zkSTARK),
+the total end-to-end run to \textbf{45~minutes 44~seconds} for a $402.4$\,KiB
+transparent STARK (or 47~minutes 54~seconds for a $463.4$\,KiB hiding zkSTARK),
 backed by a machine-checked circuit-refinement proof to \texttt{IxCK}'s
 set-theoretic model. If our sole ambition were fitting pure mathematical
 theorems into Fermat's margin, we could stop at \texttt{IxVM-A}.
@@ -1970,11 +2036,12 @@ Linux user-mode process whose machine-checked frame-isolation theorem
 (\texttt{admittedRing0Sip\_multi\_sip\_frame}) also supports Singularity-style
 Ring-0 software-isolated process (SIP)
 deployment~\cite{hunt2007singularity}.\footnote{Separate from standalone
-zero-C-shim \texttt{ixcc --exe} binaries, the experimental multi-threaded
-\texttt{ixck-native} checker links a relocatable \texttt{.o} object
-(\texttt{check-cert}, replay-only) against a 2,833-line POSIX C loader and
-thread harness (3,202 total C and header lines including test mocks) outside
-the standalone Mode~\texttt{0x03} ELF theorem.} By default, standalone binaries
+zero-C-shim \texttt{ixcc --exe} binaries, the multi-threaded
+\texttt{ixck-native} checker (\S\ref{sec:ixck-bytes}) links a relocatable
+\texttt{.o} object (\texttt{check-cert}, \texttt{--replay-only} \texttt{--isa modern})
+against a 2,709-line POSIX C loader and \texttt{pthread} harness (paired with a
+980-line stock-Lean \texttt{DumpCfkc} NDJSON chunker) outside the standalone
+Mode~\texttt{0x03} ELF theorem.} By default, standalone binaries
 embed a self-contained \textbf{Mode~\texttt{0x03}} grounded counted-cells
 \texttt{.ix.cert} trailer (superseding retired legacy \texttt{0x01}/\texttt{0x02}
 trailers) independently rechecked by \texttt{ixcc verify-exe}
@@ -1986,70 +2053,106 @@ full replay across both plain \texttt{--rc on} and optimized
 definition assertions, and partial correctness with architectural trap-freedom
 upon observed exit~$0$).
 
-On an isolated AWS \texttt{r8i.16xlarge} host (pinned Xeon 6975P-C core, 0
-disturbed attempts, $3{,}870$ valid samples) across all 28 non-GMP certified
-\texttt{--rc on --opt} fixtures against 9 peer compilers all run at full
+On a dedicated AWS \texttt{r8i.16xlarge} host (pinned Xeon 6975P-C core, 0
+disturbed attempts, $6{,}470$ valid samples) across the complete 34-benchmark
+suite compiled under unified Mode~\texttt{0x03} (\texttt{--rc on --opt},
+\texttt{--nat-cells} default) against 9 peer compilers all run at full
 \texttt{-O3} optimization (Figure~\ref{fig:ixcc-perf} and
-Appendix~\ref{app:ixcc}),\footnote{On multiprecision arithmetic, implicit
-arbitrary-precision \texttt{Nat} values ($\ge 2^{63}$) and explicit
-\texttt{Array UInt64} \texttt{IxMP} limb operations are unified and grounded end
-to end in the set model under Mode~\texttt{0x03} via \texttt{NatLib} equation
-contracts (\texttt{natLib\_binop\_src\_sound},
-\texttt{natLib\_cmp\_src\_sound}; \texttt{--nat-cells} is an idempotent default
-on \texttt{compile} and \texttt{verify-exe}, while \texttt{--replay-only}
-remains solely for \texttt{check-cert} object replay and uncertified
-\texttt{--isa avx512 --exe --no-embed-cert} builds). The 10 explicit
-\texttt{IxMP} suites pass $24{,}600 / 24{,}600$ differential checks across
-$16\text{--}10{,}000$ limbs and beat GMP~6.3.0's hand-written assembly basecase
-(\texttt{\_\_gmpn\_mul\_basecase}) on certified Toom-3 multiplication
-($0.56\times$ runtime at $10^3$ limbs and $0.16\times$ at $10^4$ limbs, while
-\texttt{toDecimal} runs in $0.011\text{--}0.029\times$ of Lean~4's time);
-clean-room \texttt{r8i.16xlarge} timings on the 6 implicit-\texttt{Nat}
-fixtures (directional references: $0.02\times$ CakeML's verified bignums and
-$4.55\text{--}6.67\times$ \texttt{libgmp}-backed peers) remain gated
-(\gate{TBD}) pending final benchmark freeze.} we report paired geometric-mean
-normalized execution times \texttt{IxCC / peer} ($<1.00\times$ means certified
-\texttt{IxCC} is faster, lower is better). Certified \texttt{IxCC} runs in
-$0.39\times$ the time of CakeML~\cite{kumar2014cakeml} (winning 26/28 fixtures),
-$0.53\times$ Lean~4's C-emitting \texttt{leanc -O3} (26/28), $0.65\times$
-OCaml~5.4~\cite{ocaml} (18/28), $0.77\times$ mode-annotated
-OxCaml~\cite{oxcaml} (18/28), and $0.81\times$ CompCert~\cite{leroy2009formal}
-(17/26; internally, \texttt{--opt} accelerates \texttt{--rc on} by $1.48\times$,
-up to $6.25\times$ on \texttt{aes}, and beats immortal \texttt{--rc off --opt}
-by $1.56\times$ at $10\text{--}5{,}000\times$ lower RSS). Against unverified
-Perceus, Rust, and C compilers, \texttt{IxCC} runs at $1.05\times$
-Koka~\cite{koka2026} (9/9), $1.08\times$ \texttt{Rust} at
-\texttt{opt-level=3}~\cite{rust2026} (matching or beating \texttt{Rust} across
-all three scalar, list, and symbolic-tree suites at $1.00\times$, $0.78\times$,
-and $0.77\times$), $1.22\times$ \texttt{clang -O3} (beating \texttt{clang -O3}
-on scalar loops at $0.94\times$ and linked-list FBIP at $0.88\times$, near
-parity on symbolic trees at $1.05\times$, and $2.50\text{--}2.57\times$ of Rust
-and Clang on tight array-crypto loops lacking SIMD auto-vectorization), and
-$1.33\times$ \texttt{gcc -O3} (reaching $0.46\times$ \texttt{Rust} and
-$0.57\times$ \texttt{clang -O3} at $520$\,KiB RSS on linear message-passing
-\texttt{msg-loop}). Across all six grounded multi-core \texttt{ThreadShell}
-benchmarks ($7.9\text{--}31.5$\,KB static ELFs, \texttt{--grounded}), 24-core
-self-speedups $T_1 / T_{24}$ reach $21.5\text{--}23.8\times$ ($4.75$\,GB/s
-BLAKE3 at $0.31\times$ Lean~4 and $2.87$\,GB/s grounded ChaCha20 at $0.39\times$
-Lean~4), beating all five native peers on the 5-benchmark integer/functional
-geomean ($0.49\times$ OCaml, $0.57\times$ Lean~4, $0.85\times$ \texttt{gcc -O3},
-$0.91\times$ \texttt{Rust}, and $0.97\times$ \texttt{clang -O3}; $0.56\text{--}1.09\times$
-including floating-point \texttt{mt\_mandelbrot}).
+Appendix~\ref{app:ixcc}),\footnote{Under unified Mode~\texttt{0x03}, arbitrary-precision
+\texttt{Nat} values ($\ge 2^{63}$) and explicit \texttt{Array UInt64}
+\texttt{IxMP} limb operations share one counted-cells representation
+(\texttt{natRep.librarySharing}, \texttt{IxMP.Nat}) grounded end to end in the
+set model via \texttt{NatLib} equation contracts
+(\texttt{natLib\_binop\_src\_sound}, \texttt{natLib\_cmp\_src\_sound};
+\texttt{--nat-cells} is an idempotent default on \texttt{compile} and
+\texttt{verify-exe}, while \texttt{--replay-only} remains for
+\texttt{check-cert} object replay, six array/tree fixtures pending lifted
+array-lowering recheckers, and uncertified \texttt{--isa avx512} builds). Across
+$16\text{--}10{,}000$ limbs, standalone Mode-\texttt{0x03} \texttt{IxMP} limb
+kernels run at $0.008\text{--}0.018\times$ of Lean~4 ($56\text{--}121\times$
+faster on \texttt{ixmp-word} limb primitives), while certified Toom-3
+multiplication beats GMP~6.3.0's hand-written assembly basecase
+(\texttt{\_\_gmpn\_mul\_basecase}) at $0.56\times$ runtime on $10^3$ limbs and
+$0.16\times$ on $10^4$ limbs (Table~\ref{tab:app-b-suites}).} we report paired
+geometric-mean normalized execution times \texttt{IxCC / peer} ($<1.00\times$
+means \texttt{IxCC} is faster, lower is better). Across all 28 non-GMP
+workloads, \texttt{IxCC} runs in \textbf{$0.46\times$} the time of
+CakeML~\cite{kumar2014cakeml} (winning 27/28 fixtures), \textbf{$0.66\times$}
+Lean~4's C-emitting \texttt{leanc -O3} (22/28), \textbf{$0.82\times$}
+OCaml~5.4~\cite{ocaml} (17/28), and \textbf{$0.96\times$} mode-annotated
+OxCaml~\cite{oxcaml} (16/28), while essentially matching
+CompCert~\cite{leroy2009formal} at $1.06\times$ (winning 15/26 fixtures) and
+Koka~\cite{koka2026} at $1.09\times$ on K2--K3 ($0.95\times$ across all 9/9
+\texttt{process} fixtures; internally, \texttt{--opt} accelerates \texttt{--rc on}
+by $1.44\text{--}2.67\times$ across suites and up to $5.68\times$ on array-crypto
+loops). Against unverified systems compilers, \texttt{IxCC} runs at $1.37\times$
+\texttt{Rust} at \texttt{opt-level=3}~\cite{rust2026} (\textbf{beating
+\texttt{Rust} on symbolic trees and rewriting at $0.84\times$}, near parity on
+ linked lists at $1.03\times$ and scalar loops at $1.04\times$, and finishing
+\textbf{\#1 overall across all 10 compilers} on symbolic differentiation
+\texttt{deriv} at $18.09$\,ms and 32M-element \texttt{foldl} at $2.077$\,s),
+$1.52\times$ \texttt{clang -O3} (\textbf{beating \texttt{clang -O3} on scalar
+loops at $0.99\times$}), and $1.63\times$ \texttt{gcc -O3}. For pure
+functional Lean code, all \textbf{6/6 arbitrary-precision \texttt{Nat}}
+benchmarks now compile and verify end to end as grounded Mode-\texttt{0x03}
+ELFs via pure-Lean \texttt{NatLib}, running in \textbf{$0.07\times$} the time of
+CakeML ($14.7\times$ faster across the 4/6 fixtures CakeML finished within
+$600$\,s, up to $0.016\times$ on \texttt{big-mul} and \texttt{big-gcd}, while
+CakeML timed out $>600$\,s on \texttt{big-fib} and \texttt{factorial} where
+\texttt{IxCC} takes $399.8$\,ms and $521.2$\,ms) and $6.84\text{--}8.95\times$ of
+peers calling hand-scheduled x86-64 \texttt{libgmp} assembly: across \textbf{all
+34/34 benchmarks combined}, \texttt{IxCC} runs in \textbf{$0.36\times$ of
+CakeML} ($32/32$) and achieves an \textbf{exact $1.00\times$ geometric-mean tie
+with Lean~4} while linking zero C, \texttt{glibc}, or \texttt{libgmp} code.
+Across all six grounded multi-core \texttt{ThreadShell} benchmarks
+($7.9\text{--}31.5$\,KB static ELFs, \texttt{--grounded}), 24-core self-speedups
+$T_1 / T_{24}$ reach $22.7\text{--}23.8\times$ across the five compute kernels
+(\textbf{\#1 overall} on \texttt{mt\_nqueens} at $0.90\times$ Clang,
+$0.72\times$ Rust, and $0.81\times$ Lean~4; $0.32\times$ Rust and $0.35\times$
+Clang on \texttt{mt\_binarytrees}), beating both OCaml ($0.72\times$ 5-bench /
+$0.81\times$ 6-bench) and Lean~4 ($0.85\times$ / $0.83\times$) at 24~threads
+($1.25\text{--}1.41\times$ C/Rust on the 5-benchmark geomean).
 
 \begin{figure}[!htbp]
   \centering
   \input{figures/fig6_ixcc_perf.tex}
-  \caption{Quiet-box \texttt{IxCC} native x86-64 performance on AWS
-  \texttt{r8i.16xlarge} (Xeon 6975P-C, 0 disturbed attempts).
-  \textbf{(a)}~Paired geometric-mean normalized execution time
-  \texttt{IxCC / peer} across all 28/28 non-GMP certified \texttt{--rc on --opt}
-  fixtures against 9 \texttt{-O3} compilers ($<1.00\times$ shaded region favors
-  certified \texttt{IxCC}; parenthesized fractions show per-fixture wins/ties).
-  \textbf{(b)}~Grounded multi-core \texttt{ThreadShell} self-speedup
-  $T_1 / T_k$ across $k \in \{1, 2, 4, 8, 12, 24\}$ pinned physical cores, with
-  24-thread normalized runtime (\texttt{IxCC / peer}) summarized below.}
+  \caption{Quiet-box \texttt{IxCC} native x86-64 performance on dedicated AWS
+  \texttt{r8i.16xlarge} (Xeon 6975P-C, commit \VZeroFiveIxCommit{}, 0 disturbed
+  attempts). \textbf{(a)}~Paired geometric-mean normalized execution time
+  \texttt{IxCC / peer} under unified Mode~\texttt{0x03} (\texttt{--rc on --opt},
+  \texttt{--nat-cells} default) across all 28/28 non-GMP fixtures against 9
+  \texttt{-O3} compilers ($<1.00\times$ shaded region favors \texttt{IxCC};
+  parenthesized fractions show wins/ties; 6/6 grounded \texttt{NatLib} bignums
+  and 34/34 totals summarized below). \textbf{(b)}~Grounded multi-core
+  \texttt{ThreadShell} self-speedup $T_1 / T_k$ across $k \in \{1, 2, 4, 8, 12,
+  24\}$ pinned physical cores, with 24-thread peer ratios summarized below.}
   \label{fig:ixcc-perf}
 \end{figure}
+
+\paragraph*{Release 0.5 Mode-\texttt{0x03} trade-offs and the native path to Ix 1.0.}
+Unifying every standalone Release~0.5 binary under Mode-\texttt{0x03}
+arbitrary-precision counted-cells \texttt{Nat} unlocked all 6/6 bignum
+benchmarks without \texttt{libgmp}, at one deliberate cost visible in
+Table~\ref{tab:compiler-headline}: on tight byte- and array-crypto loops
+(\texttt{Arrays \& crypto}, where \texttt{IxCC} ties Lean~4 at $1.00\times$ and
+beats CakeML at $0.37\times$, vs.\ $4.51\text{--}4.91\times$ of C/Rust), every
+\texttt{Nat} loop counter and array index currently executes a runtime
+small-\texttt{Nat} tag check ($< 2^{63}$) that inhibits scalar loop strength
+reduction and SIMD vectorization (compared with $2.50\text{--}2.57\times$ on our
+earlier fixed-width-\texttt{Nat} baseline; Table~\ref{tab:app-b-k4-ablation}). In
+addition, while $28/34$ suite executables pass full grounded Mode-\texttt{0x03}
+\texttt{verify-exe} end to end, $6/34$ array and symbolic-tree fixtures
+currently compile at \texttt{--replay-only} pending a lifted array-lowering
+rechecker (\texttt{checkArrL}), and $26/34$ \texttt{NatLib}-bearing closures
+($25\text{--}32$\,MiB) require raising \texttt{ixcc}'s conservative $16$\,MiB
+default intake cap (\texttt{--max-total-bytes 67108864}). For Ix~1.0, our native
+compiler roadmap targets certified range analysis to unbox provably bounded
+\texttt{Nat} loop indices back into raw 64-bit registers, hoisted loop
+bounds-check elimination and tail-recursion-modulo-cons (\texttt{Trmc}), a
+widened \texttt{.ix.cert} ISA bitmask certifying AVX2/AVX-512, AES-NI, and
+BMI2/ADX (\texttt{MULX}/\texttt{ADCX}/\texttt{ADOX}) limb chains, lifted
+\texttt{checkArrL} and multi-root grounding across all $34/34$ fixtures and
+\texttt{con-ix}, and self-hosted Gen-1 diverse double-compilation.
 
 As an immediate payoff for Ix's own verification TCB, \texttt{IxCC} compiles
 \textbf{eight} monomorphized two-limb (\texttt{2xUInt32} Goldilocks, zero-extern
@@ -2072,10 +2175,11 @@ function, carry 124-bit single-call terminal byte-ROM soundness theorems
 composed through Route~D (\texttt{Ep1Bridge.Cells.verify\_sound}; multi-hop
 inner extraction, offline Hop-4 fixed-root, envelope-framing, and wrapper
 boundaries are itemized in \S\ref{sec:acc-tcb}), and verify a transparent outer
-STARK in seconds on a CPU (when invoked through the fail-closed
-\texttt{--expected-claim-digest} acceptance wrapper;
-Appendix~\ref{app:ixvm-repro}) without linking the Lean runtime,
-\texttt{libgmp}, or \texttt{glibc} into the verifier binary.
+STARK in \textbf{$40\text{--}50$~milliseconds} and $23\text{--}24$\,MiB peak RSS
+on a single x86-64 CPU core ($0.55\text{--}0.57$\,s and $502\text{--}507$\,MiB
+RSS when invoked through the fail-closed \texttt{--expected-claim-digest}
+acceptance wrapper; Appendix~\ref{app:ixvm-repro}) without linking the Lean
+runtime, \texttt{libgmp}, or \texttt{glibc} into the verifier binary.
 
 \subsection{Certified Compilation to \texttt{Aiur} Circuits (\texttt{IxCCAiur})}
 \label{sec:ixcc-aiur}
@@ -2553,7 +2657,7 @@ option yielding ${\sim}7.1$\,MiB proofs).
   ($129 \to 64 \to 14 \to 4$ tiled verifier chips packing $129, 317, 309,$ and
   $316$ source circuits, rotating from 8-ary $\mathrm{lb} = 4$ on Hops~1--3 to
   blowup-32 $\mathrm{lb} = 5$ on Hop~4 to compress multi-megabyte aggregated
-  library roots into $404\text{--}474$\,KiB post-quantum STARKs).}
+  library roots into $402\text{--}474$\,KiB post-quantum STARKs).}
   \label{fig:shrinker}
 \end{figure}
 
@@ -2561,48 +2665,48 @@ option yielding ${\sim}7.1$\,MiB proofs).
 \label{sec:aggr-proving}
 
 Measured on a single NVIDIA RTX PRO 6000 Blackwell GPU (96\,GiB VRAM,
-\texttt{g7e.8xlarge}-equivalent) on a single pinned repository commit using
+\texttt{g7e.8xlarge}-equivalent) on pinned commit \VZeroFiveIxCommit{} using
 byte-equal formal verifying keys (zero \texttt{--dev-keys}; Table~\ref{tab:whole-library}),
 both hand-authored \texttt{IxVM-A} (\texttt{aggregation-a}) and compiled
 \texttt{IxVM-C} (\texttt{aggregation-c}) prove Lean~4's core \texttt{Init+Std}
-libraries in 11 to 15~minutes and the entire Mathlib~4 repository across
-31~shards (zero shard bisections) in 46 to 63~minutes.
+libraries in 14 to 22~minutes and the entire Mathlib~4 repository across
+31~shards (zero shard bisections) in 46 to 62~minutes.
 
 \begin{table}[tbp]
 \centering
 \scriptsize
 \setlength{\tabcolsep}{2.2pt}
-\caption{Single-SHA whole-library proving on $1\times$ NVIDIA RTX PRO 6000 Blackwell (96\,GiB VRAM) comparing hand-authored \texttt{IxVM-A} (\texttt{aggregation-a}) and compiled \texttt{IxVM-C} (\texttt{aggregation-c}) with 4-hop $\mathrm{lb} = 5$ \texttt{lean-tiling2-v1} outer compression. Four-hop totals include 108-role \texttt{Binding} ($\VZeroFiveInitStdBindingS{}\text{--}\VZeroFiveMathlibBindingS{}$\,s) and \texttt{ix shard split} ($\VZeroFiveInitStdShardS{}\text{--}\VZeroFiveMathlibShardS{}$\,s).}
+\caption{Single-SHA (\VZeroFiveIxCommit{}) whole-library proving on $1\times$ NVIDIA RTX PRO 6000 Blackwell (96\,GiB VRAM) comparing hand-authored \texttt{IxVM-A} (\texttt{aggregation-a}) and compiled \texttt{IxVM-C} (\texttt{aggregation-c}) with 4-hop $\mathrm{lb} = 5$ \texttt{lean-tiling2-v1} outer compression. Four-hop totals include 108-role \texttt{Binding} ($\VZeroFiveInitStdBindingS{}\text{--}\VZeroFiveMathlibBindingS{}$\,s) and \texttt{ix shard split} ($\VZeroFiveInitStdShardS{}\text{--}\VZeroFiveMathlibShardS{}$\,s).}
 \label{tab:whole-library}
 \resizebox{\linewidth}{!}{%
 \begin{tabular}{@{}lllllll@{}}
 \toprule
-\textbf{Corpus (\texttt{v4.34.1}) \& Engine} & \textbf{Claimable / Unique} & \textbf{Shards} & \textbf{Leaf + Aggr} & \textbf{4-Hop E2E (TR / ZK)} & \textbf{Outer Proof (TR / ZK)} & \textbf{Verify (Rust / CLI)} \\
+\textbf{Corpus (\texttt{v4.34.1}) \& Engine} & \textbf{Claimable / Unique} & \textbf{Shards} & \textbf{Leaf + Aggr} & \textbf{4-Hop E2E (TR / ZK)} & \textbf{Outer Proof (TR / ZK)} & \textbf{Verify (Rust / ELF)} \\
 \midrule
-\texttt{Init+Std} (\texttt{IxVM-A}, hand-authored) & $\VZeroFiveInitStdClaimableConsts{}$ / $\VZeroFiveInitStdTotalConsts{}$ & $\VZeroFiveInitStdShards{}$ & $\VZeroFiveInitStdIxvmALeafAggrMinSec{}$ ($\VZeroFiveInitStdIxvmALeafAggrS{}\text{ s}$) & $\VZeroFiveInitStdIxvmAWallTrMinSec{}$ / $\VZeroFiveInitStdIxvmAWallZkMinSec{}$ & $\VZeroFiveInitStdIxvmAStarkKiB{}\text{ KiB}$ / $\VZeroFiveInitStdIxvmAStarkZkKiB{}\text{ KiB}$ & $3.7\text{ ms}$ / $3.5\text{--}4.4\text{ s}$ \\
-\texttt{Init+Std} (\texttt{IxVM-C}, compiled) & $\VZeroFiveInitStdClaimableConsts{}$ / $\VZeroFiveInitStdTotalConsts{}$ & $\VZeroFiveInitStdShards{}$ & $\VZeroFiveInitStdLeafAggrMinSec{}$ ($\VZeroFiveInitStdLeafAggrS{}\text{ s}$) & $\VZeroFiveInitStdWallTrMinSec{}$ / $\VZeroFiveInitStdWallZkMinSec{}$ & $\VZeroFiveInitStdStarkKiB{}\text{ KiB}$ / $\VZeroFiveInitStdStarkZkKiB{}\text{ KiB}$ & $3.7\text{ ms}$ / $3.5\text{--}4.4\text{ s}$ \\
+\texttt{Init+Std} (\texttt{IxVM-A}, hand-authored) & $\VZeroFiveInitStdClaimableConsts{}$ / $\VZeroFiveInitStdTotalConsts{}$ & $\VZeroFiveInitStdShards{}$ & $\VZeroFiveInitStdIxvmALeafAggrMinSec{}$ ($\VZeroFiveInitStdIxvmALeafAggrS{}\text{ s}$) & $\VZeroFiveInitStdIxvmAWallTrMinSec{}$ / $\VZeroFiveInitStdIxvmAWallZkMinSec{}$ & $\VZeroFiveInitStdIxvmAStarkKiB{}\text{ KiB}$ / $\VZeroFiveInitStdIxvmAStarkZkKiB{}\text{ KiB}$ & $2.9\text{--}3.1\text{ ms}$ / $40\text{ ms}$ \\
+\texttt{Init+Std} (\texttt{IxVM-C}, compiled) & $\VZeroFiveInitStdClaimableConsts{}$ / $\VZeroFiveInitStdTotalConsts{}$ & $\VZeroFiveInitStdShards{}$ & $\VZeroFiveInitStdLeafAggrMinSec{}$ ($\VZeroFiveInitStdLeafAggrS{}\text{ s}$) & $\VZeroFiveInitStdWallTrMinSec{}$ / $\VZeroFiveInitStdWallZkMinSec{}$ & $\VZeroFiveInitStdStarkKiB{}\text{ KiB}$ / $\VZeroFiveInitStdStarkZkKiB{}\text{ KiB}$ & $3.0\text{--}3.1\text{ ms}$ / $40\text{ ms}$ \\
 \midrule
-\texttt{Mathlib} (\texttt{IxVM-A}, hand-authored) & $\VZeroFiveMathlibClaimableConsts{}$ / $\VZeroFiveMathlibTotalConsts{}$ & $\VZeroFiveMathlibShards{}$ & \textbf{$\VZeroFiveMathlibIxvmALeafAggrMinSec{}$} ($\VZeroFiveMathlibIxvmALeafAggrS{}\text{ s}$) & \textbf{$\VZeroFiveMathlibIxvmAWallTrMinSec{}$} / \textbf{$\VZeroFiveMathlibIxvmAWallZkMinSec{}$} & \textbf{$\VZeroFiveMathlibIxvmAStarkKiB{}\text{ KiB}$} / $\VZeroFiveMathlibIxvmAStarkZkKiB{}\text{ KiB}$ & $3.7\text{ ms}$ / $3.5\text{--}4.4\text{ s}$ \\
-\texttt{Mathlib} (\texttt{IxVM-C}, compiled) & $\VZeroFiveMathlibClaimableConsts{}$ / $\VZeroFiveMathlibTotalConsts{}$ & $\VZeroFiveMathlibShards{}$ & $\VZeroFiveMathlibLeafAggrMinSec{}$ ($\VZeroFiveMathlibLeafAggrS{}\text{ s}$) & $\VZeroFiveMathlibWallTrMinSec{}$ / $\VZeroFiveMathlibWallZkMinSec{}$ & $\VZeroFiveMathlibStarkKiB{}\text{ KiB}$ / $\VZeroFiveMathlibStarkZkKiB{}\text{ KiB}$ & $3.7\text{ ms}$ / $3.5\text{--}4.4\text{ s}$ \\
+\texttt{Mathlib} (\texttt{IxVM-A}, hand-authored) & $\VZeroFiveMathlibClaimableConsts{}$ / $\VZeroFiveMathlibTotalConsts{}$ & $\VZeroFiveMathlibShards{}$ & \textbf{$\VZeroFiveMathlibIxvmALeafAggrMinSec{}$} ($\VZeroFiveMathlibIxvmALeafAggrS{}\text{ s}$) & \textbf{$\VZeroFiveMathlibIxvmAWallTrMinSec{}$} / \textbf{$\VZeroFiveMathlibIxvmAWallZkMinSec{}$} & $402.4\text{ KiB}$ / $\VZeroFiveMathlibIxvmAStarkZkKiB{}\text{ KiB}$ & $2.9\text{--}3.1\text{ ms}$ / $40\text{ ms}$ \\
+\texttt{Mathlib} (\texttt{IxVM-C}, compiled) & $\VZeroFiveMathlibClaimableConsts{}$ / $\VZeroFiveMathlibTotalConsts{}$ & $\VZeroFiveMathlibShards{}$ & $\VZeroFiveMathlibLeafAggrMinSec{}$ ($\VZeroFiveMathlibLeafAggrS{}\text{ s}$) & $\VZeroFiveMathlibWallTrMinSec{}$ / $\VZeroFiveMathlibWallZkMinSec{}$ & \textbf{$\VZeroFiveMathlibStarkKiB{}\text{ KiB}$} / $\VZeroFiveMathlibStarkZkKiB{}\text{ KiB}$ & $3.0\text{--}3.1\text{ ms}$ / $40\text{--}50\text{ ms}$ \\
 \bottomrule
 \end{tabular}%
 }
 \end{table}
 
 On identical $\VZeroFiveMathlibShards{}$-shard schedules, compiled \texttt{IxVM-C} comes within
-$1.34\text{--}1.35\times$ of hand-authored \texttt{IxVM-A} in leaf-and-aggregation
-throughput ($55$m\,$08$s vs.\ $40$m\,$48$s on Mathlib, down from the initial
+$1.35\times$ of hand-authored \texttt{IxVM-A} in Mathlib leaf-and-aggregation
+throughput ($53$m\,$12$s vs.\ $39$m\,$28$s, down from the initial
 $31.47\times$ unoptimized FFT gap), peaking at $\VZeroFiveMathlibPeakVramGiB{}$\,GiB
 VRAM and $\VZeroFiveMathlibPeakRssGiB{}$\,GiB host RSS ($\VZeroFiveMathlibIxvmAPeakRssGiB{}$\,GiB
 RSS on \texttt{IxVM-A}; host \texttt{.olean}-to-\texttt{.ixe} export adds $\VZeroFiveInitStdCompileIxeS{}$\,s on
-\texttt{Init+Std} and $\VZeroFiveMathlibCompileIxeS{}$\,s on \texttt{Mathlib}). Four-hop
-\texttt{compact-lb5} outer compression adds $4$m\,$20$s--$4$m\,$24$s
-transparent ($6$m\,$17$s--$6$m\,$19$s hiding \texttt{v6-zk}), compressing all
-$684{,}691$ claimable Mathlib constants into a $403.7\text{--}404.3$\,KiB
-transparent STARK or a $464.5\text{--}467.7$\,KiB hiding zkSTARK
-($\VZeroFiveMathlibStarkZkBalancedKiB{}$\,KiB under \texttt{balanced-lb5}; a
-1-hop $\mathrm{lb} = 4$ \texttt{compiled-trace-v1} outer proof finishes in
-$44.3$\,s at $7.09$\,MiB).
+\texttt{Init+Std} and $\VZeroFiveMathlibCompileIxeS{}$\,s on \texttt{Mathlib}). Pure four-hop
+\texttt{compact-lb5} outer compression takes $5$m\,$09$s--$5$m\,$11$s
+transparent ($7$m\,$19$s--$7$m\,$21$s hiding \texttt{v6-zk}), compressing all
+$684{,}691$ claimable Mathlib constants into a $401.8\text{--}402.4$\,KiB
+transparent STARK or a $463.4\text{--}466.4$\,KiB hiding zkSTARK
+($419.4$\,KiB TR and $\VZeroFiveMathlibStarkZkBalancedKiB{}$\,KiB ZK under
+\texttt{balanced-lb5}; a 1-hop $\mathrm{lb} = 4$ \texttt{compiled-trace-v1}
+outer proof finishes in $2$m\,$55$s at $7.08$\,MiB).
 
 \begin{table}[tbp]
 \centering
@@ -2618,28 +2722,28 @@ $44.3$\,s at $7.09$\,MiB).
 \addlinespace[1.5pt]
 RISC-V zkVM (\texttt{SP1}/\texttt{ZisK} + Rust \texttt{IxON}) & Rust checker + \texttt{rustc}/LLVM + RISC-V AIR & Core \texttt{IxON} subset (no $\mathsf{ZFC}$ proof) & $97\text{k--}162\text{k}$ cyc/hb; $23.5$\,m \texttt{mergeSort} ($147$\,GiB); $>143$\,GiB OOM & STARK / BN254 wrap; unverified QROM \\
 \addlinespace[1.5pt]
-\texttt{con-leche}~\cite{conleche2026} / \texttt{IxCK} (clear CPU) & Lean~4 $\mathsf{ZFC}+\omega$ model (\texttt{IxCK}: raw bytes) & Safe Mathlib ($99.972\%$ on \texttt{IxCK}, 0 rejects) & $16.8$\,m virt Arena ($5.9$\,GiB JSON) / $8$m\,$56$s \texttt{ixck} ($2.24$\,GiB) & Clear replay only ($2.24\text{--}5.9$\,GiB, no ZK) \\
+\texttt{con-leche}~\cite{conleche2026} / \texttt{IxCK} (clear CPU) & Lean~4 $\mathsf{ZFC}+\omega$ model (\texttt{IxCK}: raw bytes) & Safe Mathlib ($99.97\%$ on \texttt{IxCK}, 0 rejects) & $2.72$\,m 4t \texttt{con-leche} / $2.91$\,m 32t \texttt{ixck-native} ($4$m\,$40$s \texttt{ixck}) & Clear replay only ($2.24\text{--}6.18$\,GB, no ZK) \\
 \addlinespace[1.5pt]
-\textbf{Ix~0.5} (\texttt{IxVM-A} / \texttt{IxVM-C} + \texttt{CertiFRI}) & Mechanized $\mathsf{ZFC}+\omega$ + \texttt{Aiur}/\texttt{IxCC} + \texttt{CertiFRI} & \textbf{$99.972\%$ Mathlib} ($684{,}691$ claimable) & \textbf{$45$m\,$54$s--$62$m\,$42$s} on $1\times$ Blackwell GPU & \textbf{$404\text{--}474$\,KiB} ($257$\,B--$2$\,KiB path); \textbf{$61.5$\,b QROM} \\
+\textbf{Ix~0.5} (\texttt{IxVM-A} / \texttt{IxVM-C} + \texttt{CertiFRI}) & Mechanized $\mathsf{ZFC}+\omega$ + \texttt{Aiur}/\texttt{IxCC} + \texttt{CertiFRI} & \textbf{$99.97\%$ Mathlib} ($684{,}691$ claimable) & \textbf{$45$m\,$44$s--$62$m\,$24$s} on $1\times$ Blackwell GPU & \textbf{$402\text{--}474$\,KiB} ($257$\,B--$2$\,KiB path); \textbf{$61.5$\,b QROM} \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 Table~\ref{tab:prior-baselines} places these numbers alongside the prior
 approaches of \S\ref{sec:background}. Verification flips the symmetry we began
-with in the Introduction: replaying Mathlib in the clear takes minutes to hours
-and gigabytes of RAM, whereas checking an outer sub-500\,KiB STARK takes
-\textbf{$3.40\text{--}3.73$~milliseconds} in the native Rust verifier
+with in the Introduction: replaying Mathlib in the clear takes minutes and
+$4\text{--}24$\,GiB of RAM, whereas checking an outer sub-500\,KiB STARK takes
+\textbf{$2.94\text{--}3.09$~milliseconds} in the native Rust verifier
 ($\VZeroFiveMathlibVerifyRustZkMs{}$\,ms ZK / $\VZeroFiveMathlibVerifyRustTrMs{}$\,ms
-TR) or $3.51\text{--}4.40$~seconds in the strict dual Rust-and-Lean CLI
-(of which ${\sim}3.44$\,s is one-time 714-circuit registry initialization,
-leaving \textbf{$50\text{--}180$\,ms transparent and $0.90\text{--}1.01$\,s
-hiding} for in-process Lean \texttt{outerAcceptsStrict} checking; full
-\texttt{--ixe}-bound verification re-hashing every library record takes
-$13.3\text{--}14.4$\,s on \texttt{Init+Std} and $4$m\,$46$s--$4$m\,$48$s at
-$19.5$\,GiB RSS on \texttt{Mathlib}), or a few seconds inside
-\S\ref{sec:ixcc-native}'s standalone zero-\texttt{libc} \texttt{OuterCompiled}
-x86-64 verifier binary.
+TR), \textbf{$40\text{--}50$~milliseconds} in $23\text{--}24$\,MiB RSS inside
+\S\ref{sec:ixcc-native}'s standalone zero-\texttt{libc} Mode-\texttt{0x03}
+\texttt{OuterCompiled} x86-64 verifier ELF ($0.55\text{--}0.57$\,s through the
+fail-closed claim-digest wrapper), or $2.84\text{--}3.58$~seconds in the warm
+dual Rust-and-Lean \texttt{ix verify} CLI (full \texttt{--ixe}-bound
+verification re-hashing every library record takes $19.3\text{--}21.2$\,s on
+\texttt{Init+Std} and $2$m\,$55$s--$3$m\,$13$s at $18.7$\,GiB RSS on
+\texttt{Mathlib}; explicit \texttt{--ixvm-compiled} CLI invocations add a
+one-time $+2$m\,$05$s \texttt{ixvm-c.ixa} package-pin check per process).
 
 % ============================================================================
 \FloatBarrier
@@ -2916,7 +3020,12 @@ TCB or carries explicit hypotheses is sharply bounded:
   exports, while shipped-key hop constructors
   (\texttt{OuterTiling2\allowbreak ShippedLink}) and transparent Hop-4
   \texttt{tiling2-fixed-\allowbreak root-check} (\texttt{compact-lb5} and
-  \texttt{balanced-lb5}; ${\sim}9.4$\,h, ${\sim}232$\,GiB RSS) rely on offline
+  \texttt{balanced-lb5}; \textbf{$16$m\,$12$s} and \textbf{$27.2$\,GiB RSS} across
+  32~CPU threads via pure-Lean coset-factored $2^{\mathrm{lb}} = 32$ subtree
+  evaluation and in-place Gentleman-Sande DIF NTTs, $34.8\times$ faster and
+  $8.5\times$ lower RAM than our initial $9.4$\,h / $232$\,GiB baseline, with
+  \texttt{ThreadShell} multi-core compilation and proof-carrying keygen slated
+  for Ix~1.0) rely on offline
   verification scripts (with 4-hop key pins and ELF replay audited in nightly
   CI, and hiding \texttt{fixedRootZk} plus multi-hop leaf extraction behind
   single-call \texttt{OuterClaim*\allowbreak PinnedSound} deferred to Ix~1.0;
@@ -2950,12 +3059,15 @@ TCB or carries explicit hypotheses is sharply bounded:
   on-disk ELF self-hash check, and leaves \texttt{ClaimPolicy} and
   \texttt{IXSTARK6} header framing to the relying party). Emitted ELFs link zero
   C/\texttt{libc}/\texttt{libgmp} code, while host \texttt{ixcc verify-exe} runs
-  on the Gen-0 Lean/\texttt{libgmp}/\texttt{glibc} runtime and machine-code
-  soundness rests on \texttt{IxCC}'s 345-row x86-64 and five-syscall Linux model
-  ($80{,}408$ live silicon and \texttt{llvm-mc} checks; 288 rows mapped by
-  inspection to community \texttt{sail-x86-from-acl2} and AWS \texttt{LNSym}, 57
-  unmapped, no mechanized ISA equivalence proof yet) plus hardware and OS
-  integrity (Appendix~\ref{app:ixvm-proofs}).
+  on the Gen-0 Lean/\texttt{libgmp}/\texttt{glibc} runtime (scheduled for
+  five-checker meta-kernel cross-verification across \texttt{leanchecker},
+  \texttt{con-leche}, \texttt{con-ron}, \texttt{con-agua}, and \texttt{con-ix}
+  plus Gen-1 diverse double-compilation~\cite{wheeler2005ddc} in Ix~1.0) and
+  machine-code soundness rests on \texttt{IxCC}'s 345-row x86-64 and
+  five-syscall Linux model ($80{,}408$ live silicon and \texttt{llvm-mc} checks;
+  288 rows mapped by inspection to community \texttt{sail-x86-from-acl2} and AWS
+  \texttt{LNSym}, 57 unmapped, no mechanized ISA equivalence proof yet) plus
+  hardware and OS integrity (Appendix~\ref{app:ixvm-proofs}).
 \end{itemize}
 
 \begin{figure}[tbp]
@@ -3005,7 +3117,7 @@ statement auditing.}
 \subsection{Two Kilobytes for All of Mathematics (and 257 Bytes in the Margin)}
 \label{sec:margin-paths}
 
-At 404 to 474\,KiB (\S\ref{sec:aggr-proving}), a standalone outer
+At 402 to 474\,KiB (\S\ref{sec:aggr-proving}), a standalone outer
 \texttt{CertiFRI} STARK already compresses tens of gigabytes of whole-library
 typechecking by five orders of magnitude, requiring no external state beyond
 deterministic source-derived verifying keys. Once that outer STARK certifies a
@@ -3118,7 +3230,7 @@ tongue-in-cheek historical specialization sized for Fermat's copy of
 \label{sec:margin-pairings}
 
 Readers familiar with succinct arguments may reasonably ask why we amortize a
-404 to 474\,KiB transparent STARK root via Merkle paths rather than wrapping
+402 to 474\,KiB transparent STARK root via Merkle paths rather than wrapping
 each proof directly in an elliptic-curve pairing SNARK such as BN254
 Groth16~\cite{groth2016size} ($128\text{--}256$~bytes, as in
 \texttt{zkPi}~\cite{laufer2024zkpi}) or BLS12-381 PLONK~\cite{gabizon2019plonk}.
@@ -3715,50 +3827,71 @@ Table~\ref{tab:format-comparison}:
 \subsubsection*{Out-of-Circuit \texttt{IxCK} Scaling and Lean Kernel Arena Comparison}
 
 Table~\ref{tab:app-a-arena} reports out-of-circuit CPU typechecking performance
-for standalone \texttt{ixck} on isolated AWS \texttt{r8i.16xlarge} silicon
-(Intel Xeon 6975P-C, 32 physical cores / 64 vCPUs, 512\,GiB RAM) alongside the
-public Lean Kernel Arena~\cite{leanKernelArena2026} (8-vCPU / 16\,GiB RAM
-runners over safe-only \texttt{v4.36.0} Mathlib $5.9$\,GiB unauthenticated
-\texttt{lean4export} NDJSON, reporting deterministic virtual CPU time
-$\text{instructions} / (6 \times 10^9)$ and Linux task-clock CPU time). On
-\texttt{Init+Std} ($\VZeroFiveInitStdTotalConsts{}$ unique constants),
-\texttt{ixck check} (\texttt{wholeFirst} single certified pass) scales from
-$196.82$\,s (1~worker) to $126.32$\,s (4w), $111.00$\,s (8w), $101.80$\,s (16w),
-and $99.12$\,s (32w, $4.37$\,GiB RSS). On \texttt{Mathlib}
-($\VZeroFiveMathlibTotalConsts{}$ unique constants, $99.972\%$ pass rate, $0$
-rejections, $220$ declined/blocked operational declarations across 6
-\texttt{unsafe inductive} blocks in \texttt{Aesop}, \texttt{Lean.Expr}, and
-\texttt{Batteries.MLList} plus 7 \texttt{PtrSet}/\texttt{PtrMap} unsafe
-definitions), \texttt{ixck} spends ${\sim}240\text{--}242$\,s authenticating
-$2.24$\,GiB of BLAKE3-addressed \texttt{IxON} bytes and $274.3$\,s (32w) or
-$520.6$\,s (4w, matching the Arena's 4-thread concurrency) in parallel kernel
-checking.
+for \texttt{ixck-native} (\texttt{IxCK.\allowbreak Kernel.\allowbreak Native},
+compiled through \texttt{IxCC} under \texttt{--nat-cells},
+\texttt{--replay-only}, \texttt{--isa modern}, and \texttt{--par-ind})
+and standalone host \texttt{ixck} on dedicated AWS \texttt{r8i.16xlarge}
+silicon (Intel Xeon 6975P-C, 32 physical cores / 64 vCPUs, 512\,GiB RAM,
+commit \VZeroFiveIxCommit{}) alongside same-host runs of \texttt{con-leche},
+\texttt{con-ron}, \texttt{con-agua}, \texttt{nanoda\_bin}, \texttt{leck}, and
+official C++ \texttt{leanchecker} on byte-identical \texttt{v4.34.1}
+\texttt{lean4export} \texttt{v3.1.0} NDJSON ($596.7$\,MB \texttt{Init+Std},
+$101{,}286$ declarations; $6.18$\,GB \texttt{Mathlib}, $702{,}040$ safe
+declarations) and published Lean Kernel Arena~\cite{leanKernelArena2026}
+8-vCPU / 16\,GiB virtual-CPU references. On \texttt{Init+Std}
+($\VZeroFiveInitStdTotalConsts{}$ unique \texttt{.ixe} constants; $89{,}325$
+\texttt{ixck-native} tasks), direct-\texttt{.ixe} \texttt{ixck} \texttt{--anon}
+scales
+from $149.3$\,s (1t) to $71.3$\,s (4t) and $\VZeroFiveInitStdIxckS{}$\,s (16t,
+$4.10$\,GiB RSS; $48.4$\,s in \texttt{meta} mode), while \texttt{ixck-native}
+scales from $73.5$\,s (1t) to $26.0$\,s (4t) and \textbf{$12.6$\,s} (16t,
+$4.42$\,GiB RSS). On \texttt{Mathlib} ($\VZeroFiveMathlibTotalConsts{}$ unique
+constants, $682{,}679 / 682{,}884 = 99.970\%$ pass rate, $0$ rejections, $205$
+declined/blocked operational constants across 6 \texttt{unsafe inductive}
+blocks in \texttt{Aesop}, \texttt{Lean.Expr}, and
+\texttt{Batteries.\allowbreak MLList}
+plus 7 \texttt{PtrSet}/\texttt{PtrMap} unsafe definitions), direct-\texttt{.ixe}
+\texttt{ixck} \texttt{--anon} scales from $23.94$\,m (1t) to $9.27$\,m (4t,
+$25.93$\,m
+CPU), $5.30$\,m (16t), and \textbf{$4.66$\,m} ($279.6$\,s, 32t, $23.5$\,GiB
+RSS: $14.0$\,s \texttt{.ixe} ingress, $57.0$\,s preparation, $203.6$\,s
+parallel checking), while \texttt{ixck-native} (\texttt{--par-ind},
+$624{,}970$ tasks incl.\ $6{,}170$ parallel inductive blocks) scales from
+$25.94$\,m (1t, $13.94$\,GiB) to \textbf{$8.02$\,m} (4t, $26.69$\,m CPU,
+\textbf{$15.12$\,GiB RSS} $\le 16$\,GiB Arena cap), \textbf{$3.53$\,m}
+($211.8$\,s, 16t, $16.97$\,GiB), and \textbf{$2.91$\,m} ($174.8$\,s, 32t,
+$20.04$\,GiB: $91.8$\,s Phase-A \texttt{env\_add} + $66.6$\,s Phase-B parallel
+checking, $21.73\times$ Phase-B scaling).
 
 \begin{table}[!htbp]
 \centering
 \scriptsize
-\setlength{\tabcolsep}{2.6pt}
-\caption{Mathlib out-of-circuit kernel checking: standalone \texttt{ixck} on isolated \texttt{r8i.16xlarge} ($2.24$\,GiB BLAKE3-authenticated \texttt{.ixe}) vs.\ Lean Kernel Arena checkers~\cite{leanKernelArena2026} ($5.9$\,GiB unauthenticated \texttt{lean4export} NDJSON, 8 vCPU / 16\,GiB runner).}
+\setlength{\tabcolsep}{2.0pt}
+\caption{Mathlib out-of-circuit kernel checking on dedicated AWS \texttt{r8i.16xlarge} (Xeon 6975P-C, \VZeroFiveIxCommit{}): \texttt{ixck-native} and direct-\texttt{.ixe} \texttt{ixck --anon} vs.\ same-host certified and unverified checkers on byte-identical \texttt{v4.34.1} \texttt{lean4export} NDJSON ($6.18$\,GB), with published Lean Kernel Arena~\cite{leanKernelArena2026} \texttt{v4.36.0} virtual-CPU references noted where applicable.$^\dagger$}
 \label{tab:app-a-arena}
-\begin{tabular}{@{}L{1.22in}L{1.06in}L{0.78in}L{0.92in}L{1.12in}r@{}}
+\begin{tabular}{@{}L{1.15in}L{0.99in}L{0.73in}L{0.88in}L{1.21in}r@{}}
 \toprule
-\textbf{Kernel Checker} & \textbf{Mechanized Soundness} & \textbf{Lang.\ / Thr.} & \textbf{Input Wire} & \textbf{Time (Wall or Virt / CPU)} & \textbf{Peak RSS} \\
+\textbf{Kernel Checker} & \textbf{Mechanized Soundness} & \textbf{Lang.\ / Thr.} & \textbf{Input Wire} & \textbf{Wall / CPU (Same Host)} & \textbf{Peak RSS} \\
 \midrule
-\textbf{\texttt{ixck --anon}} (\texttt{IxCK}) & $\mathsf{ZFC}+\omega$ + byte codec & Lean~4 (32w) & $2.24$\,GiB \texttt{.ixe} (B3) & \textbf{$8\text{m }56\text{s}$ wall} ($4\text{m }34\text{s}$ chk) & $25.6$\,GiB \\
-\textbf{\texttt{ixck --anon}} (4w parity) & $\mathsf{ZFC}+\omega$ + byte codec & Lean~4 (4w) & $2.24$\,GiB \texttt{.ixe} (B3) & $12\text{m }59\text{s}$ wall ($8\text{m }41\text{s}$ chk) & $25.5$\,GiB \\
-\texttt{ixck} nominal (\texttt{meta}) & $\mathsf{ZFC}+\omega$ + names & Lean~4 (32w / 4w) & $2.24$\,GiB \texttt{.ixe} (B3) & $14\text{m }05\text{s}$ / $18\text{m }18\text{s}$ wall & $42.6$\,GiB \\
+\textbf{\texttt{ixck-native}} (32t / 16t) & $\mathsf{ZFC}+\omega$ via \texttt{IxCC} & x86-64 (32t/16t) & $6.18$\,GB NDJSON$^\dagger$ & \textbf{$2\text{m }55\text{s}$} / $3\text{m }32\text{s}$ ($27.5\text{m}$ C) & $20.0 / 17.0$\,GiB \\
+\textbf{\texttt{ixck-native}} (4t parity) & $\mathsf{ZFC}+\omega$ via \texttt{IxCC} & x86-64 (4t) & $6.18$\,GB NDJSON$^\dagger$ & \textbf{$8\text{m }01\text{s}$} / $26.7\text{m}$ CPU & \textbf{$15.1$\,GiB} \\
+\textbf{\texttt{ixck --anon}} (32t / 16t) & $\mathsf{ZFC}+\omega$ + byte codec & Lean~4 (32t/16t) & $2.24$\,GiB \texttt{.ixe} (B3) & \textbf{$4\text{m }40\text{s}$} / $5\text{m }18\text{s}$ ($30.2\text{m}$ C) & $23.5 / 23.4$\,GiB \\
+\textbf{\texttt{ixck --anon}} (4t parity) & $\mathsf{ZFC}+\omega$ + byte codec & Lean~4 (4t) & $2.24$\,GiB \texttt{.ixe} (B3) & $9\text{m }16\text{s}$ / $25.9\text{m}$ CPU & $23.3$\,GiB \\
 \midrule
-\texttt{con-leche}~\cite{conleche2026} & $\mathsf{ZFC}+\omega$ (past parser) & Lean~4 (4t) & $5.9$\,GiB NDJSON & $16.8\text{m}$ virt / $11.3\text{m}$ CPU & $4.9$\,GiB \\
-\texttt{con-agua}~\cite{leanKernelArena2026} & $\mathsf{ZFC}+\omega$ variant & Lean~4 (4t) & $5.9$\,GiB NDJSON & $10.9\text{m}$ virt / $7.8\text{m}$ CPU & $10.4$\,GiB \\
-\texttt{con-ron}~\cite{conron2026} & Aeneas Rust $\to$ \texttt{con-leche} & Rust (4t) & $5.9$\,GiB NDJSON & $9.53\text{m}$ virt / $6.4\text{m}$ CPU & $4.2$\,GiB \\
-\texttt{lean4lean}~\cite{carneiro2025lean4lean} & Typing relation in Lean~4 & Lean~4 (1t) & $5.9$\,GiB NDJSON & $40.3\text{m}$ virt / $40.1\text{m}$ CPU & $9.9$\,GiB \\
-\texttt{ind-models}~\cite{leanKernelArena2026} & Inductive model checker & Lean~4 (1t) & $5.9$\,GiB NDJSON & $36.0\text{m}$ virt / $19.8\text{m}$ CPU & $6.0$\,GiB \\
+\texttt{con-leche}~\cite{conleche2026} & $\mathsf{ZFC}+\omega$ (past parser) & Lean~4 (4t / 16t) & $6.18$\,GB NDJSON & $2\text{m }43\text{s}$ / $48.0\text{s}$ ($10.8\text{m}$ C) & $4.8 / 5.4$\,GiB \\
+\texttt{con-agua}~\cite{leanKernelArena2026} & Kraken x86 $\to$ \texttt{con-ron} & x86-64 (4t / 16t) & $6.18$\,GB NDJSON & $2\text{m }13\text{s}$ / $41.6\text{s}$ ($6.8\text{m}$ C) & $12.4 / 12.6$\,GiB \\
+\texttt{con-ron}~\cite{conron2026} & Aeneas Rust $\to$ \texttt{con-leche} & Rust (4t / 16t) & $6.18$\,GB NDJSON & $2\text{m }11\text{s}$ / $37.0\text{s}$ ($6.7\text{m}$ C) & $4.2 / 4.2$\,GiB \\
+\texttt{lean4lean}~\cite{carneiro2025lean4lean} & Typing relation (Arena ref.) & Lean~4 (1t) & $5.9$\,GiB NDJSON & $40.3\text{m}$ vCPU / $40.1\text{m}$ CPU & $9.9$\,GiB \\
+\texttt{ind-models}~\cite{leanKernelArena2026} & Ind.\ model (Arena ref.) & Lean/C++ (1t) & $5.9$\,GiB NDJSON & $36.0\text{m}$ vCPU / $19.8\text{m}$ CPU & $6.0$\,GiB \\
 \midrule
-\texttt{leanchecker} (official) & None (reference C++ TCB) & C++ (1t) & $5.9$\,GiB NDJSON & $33.5\text{m}$ virt / $39.3\text{m}$ CPU & $9.9$\,GiB \\
-\texttt{nanoda}~\cite{nanoda} & None (unverified Rust) & Rust (4t) & $5.9$\,GiB NDJSON & $16.4\text{m}$ virt / $23.6\text{m}$ CPU & $5.9$\,GiB \\
-\texttt{leck} / \texttt{lean-jl} / \texttt{slean} & None (unverified NbE) & Rust / Julia (4t) & $5.9$\,GiB NDJSON & $48.8\text{--}70.9\text{s}$ virt ($24\text{s}$ wall) & $1.6\text{--}4.4$\,GiB \\
+\texttt{leanchecker} (official) & None (reference C++ TCB) & C++ (1t) & $6.18$\,GB NDJSON & $33\text{m }41\text{s}$ / $33.7\text{m}$ CPU & $11.5$\,GiB \\
+\texttt{nanoda\_bin}~\cite{nanoda} & None (unverified Rust) & Rust (4t / 16t) & $6.18$\,GB NDJSON & $3\text{m }30\text{s}$ / $1\text{m }18\text{s}$ ($12.8\text{m}$ C) & $5.8 / 6.7$\,GiB \\
+\texttt{leck}~\cite{leanKernelArena2026} & None (unverified Rust NbE) & Rust (4t / 16t) & $6.18$\,GB NDJSON & $22.6\text{s}$ / $9.7\text{s}$ ($1.2\text{m}$ C) & $1.5 / 1.5$\,GiB \\
 \bottomrule
 \end{tabular}
+
+\vspace{2pt}
+\raggedright\tiny $^\dagger$\texttt{ixck-native} (\texttt{--par-ind}) consumes a memory-mapped chunk file pre-planned by the untrusted \texttt{DumpCfkc} NDJSON front end ($848.8$\,s single-threaded on Mathlib vs.\ $199.7$\,s serial without \texttt{--par-ind}); \texttt{ixck --anon} additionally runs on the B2 safe-only \texttt{.ixe} export ($624.0$\,s \texttt{ix dev compile-export}) in $11\text{m }17\text{s}$ (4t) and $7\text{m }01\text{s}$ (16t, $36.3$\,GiB RSS).
 \end{table}
 
 % ============================================================================
@@ -3998,30 +4131,42 @@ and 1-hop \path{ep1-pinned-keys}) audits all eight Mode~\texttt{0x03} binaries
 via Route~D (\path{IxCC.Correct.Ep1Bridge.Cells.verify_sound} in
 \path{IxCC/IxCCCorrect/Ep1Bridge/CellsShipped.lean}), while Hop-4
 \texttt{fixedRoot} for transparent \texttt{compact-lb5} and
-\texttt{balanced-lb5} (\path{tiling2-fixed-root-check}, ${\sim}9.4$\,h,
-${\sim}232$\,GiB RSS) and per-hop \path{check-tiling2-links} /
-\path{check-tiling2-sem} run as offline audits. Compiled ELFs verify an outer
-proof in seconds (\gate{TBD} on Mode~\texttt{0x03} 4-hop; pre-rotation 1-hop
-reference ${\sim}2.8$\,s, compared with $3.38\text{--}3.73$\,ms in the
-unverified native Rust checker).
+\texttt{balanced-lb5} (\path{tiling2-fixed-root-check}, \textbf{$16$m\,$12$s}
+wall and \textbf{$27.2$\,GiB RSS} on 32~CPU threads: $5$m\,$41$s
+\texttt{buildTiling2Mixed} + $10$m\,$21$s \texttt{fixedRootStreamed} via
+coset-factored $2^{\mathrm{lb}} = 32$ subtree evaluation and in-place
+Gentleman-Sande DIF NTTs) and per-hop \path{check-tiling2-links} /
+\path{check-tiling2-sem} run as offline audits. Raw Mode-\texttt{0x03} static
+ELFs verify a 4-hop outer proof in \textbf{$40\text{--}50$\,ms} and
+$23.0\text{--}24.0$\,MiB peak RSS ($0.55\text{--}0.57$\,s and
+$502\text{--}507$\,MiB RSS through \path{Scripts/Ep1/Accept.lean}, with $6/6$
+adversarial bit-flip and framing negative controls rejected fail-closed,
+compared with $2.94\text{--}3.09$\,ms in the unverified native Rust checker).
 
 \subsection{Full 34-Fixture \texorpdfstring{$\times$}{x} 10-Compiler Benchmark Suite and Unboxed-Array Ablation}
 \label{app:ixcc-benchmarks}
 
-\texttt{IxCC} is evaluated on an isolated AWS \texttt{r8i.16xlarge} host (pinned
-Xeon 6975P-C CPU~2, 0 disturbed attempts) across 34 primary benchmark fixtures
-partitioned into five suites (\texttt{Scalars}:~9, \texttt{Lists}:~5,
-\texttt{Trees}:~8, \texttt{Arrays}:~6, \texttt{Bignums}:~6) against nine peer
-compilers (\path{IxCC/benchmarks/comparisons/toolchains.json}), all run at full
+\texttt{IxCC} is evaluated on a dedicated AWS \texttt{r8i.16xlarge} host (pinned
+Xeon 6975P-C CPU~2, $6{,}470$ valid samples, 0 disturbed attempts) across 34
+primary benchmark fixtures partitioned into five suites (\texttt{Scalars}:~9,
+\texttt{Lists}:~5, \texttt{Trees}:~8, \texttt{Arrays}:~6, \texttt{Bignums}:~6)
+under unified Mode~\texttt{0x03} (\texttt{--rc on --opt}, \texttt{--nat-cells}
+default; $28/34$ passing full grounded \texttt{verify-exe} and $6/34$ at
+\texttt{--replay-only} via the \path{Peers.lean} \texttt{--cert-mode} adapter,
+with $8/34$ fitting within stock $16$\,MiB intake and $26/34$
+\texttt{NatLib}-bearing closures compiled under
+\texttt{--max-total-bytes 67108864}) against nine peer compilers
+(\path{IxCC/benchmarks/comparisons/toolchains.json}), all run at full
 \texttt{-O3} optimization: Lean~4 (\texttt{leanc -O3}), CompCert
 3.16~\cite{leroy2009formal}, CakeML v3479~\cite{kumar2014cakeml}, OCaml
 5.4+flambda~\cite{ocaml}, Koka 3.2.2~\cite{koka2026}, mode-annotated
 OxCaml~\cite{oxcaml}, Rust (\texttt{rustc -C opt-level=3})~\cite{rust2026},
 Clang (\texttt{clang -O3}), and GCC (\texttt{gcc -O3}). Scalar loops run under
-the in-process \texttt{Entry} timing harness to isolate tight loops from process
-spawn latency; the four heap-allocating suites run under the full-process
-\texttt{Lifecycle} (\texttt{Process}) harness across 5~warm iterations after
-1~warmup (\texttt{getrusage} wall time and peak RSS). Static audit of
+the in-process \texttt{Entry} timing harness (20~paired interleaved blocks) to
+isolate tight loops from process spawn latency; the four heap-allocating suites
+run under the full-process \texttt{Lifecycle} (\texttt{Process}) harness across
+10~paired interleaved blocks (\texttt{getrusage} wall time and peak RSS). Static
+audit of
 \texttt{IxCC} on \VZeroFiveIxCommit{} (\path{IxCC/nix/ci-coverage.json},
 \path{IxCC/IxCC/Tools/BuildGraph.lean}) records $\VZeroFiveIxccProdModules{}$
 production modules in \texttt{closure ["IxCC"]}, $\VZeroFiveIxccCiModules{}$
@@ -4044,19 +4189,19 @@ data and the six-fixture unboxed scalar-array ablation.
 \centering
 \scriptsize
 \setlength{\tabcolsep}{2.6pt}
-\caption{Companion Release~0.5 \texttt{IxCC} evaluation suites on isolated AWS \texttt{r8i.16xlarge} (Xeon 6975P-C; peer ratios report normalized execution time \texttt{IxCC / peer}, where $<1.00\times$ favors certified \texttt{IxCC}): 24-thread certified \texttt{ThreadShell} scaling ($7.9\text{--}31.5$\,KB zero-\texttt{libc} ELFs, \texttt{Seccomp: 2}), certified \texttt{IxMP} vs.\ GMP~6.3.0 and Lean~4, Rust-parity linear ownership fixtures, \texttt{--isa modern} BMI2/ADX codegen, and live x86-64 silicon conformance.}
+\caption{Companion Release~0.5 \texttt{IxCC} evaluation suites on dedicated AWS \texttt{r8i.16xlarge} (Xeon 6975P-C, \VZeroFiveIxCommit{}, unified Mode~\texttt{0x03}; peer ratios report normalized execution time \texttt{IxCC / peer}, where $<1.00\times$ favors \texttt{IxCC}): 24-thread grounded \texttt{ThreadShell} scaling ($7.9\text{--}31.5$\,KB zero-\texttt{libc} ELFs, \texttt{Seccomp: 2}), certified \texttt{IxMP} vs.\ GMP~6.3.0 and Lean~4, Rust-parity linear ownership fixtures, \texttt{--isa modern} BMI2/ADX codegen, and live x86-64 silicon conformance.}
 \label{tab:app-b-suites}
 \begin{tabular}{@{}L{1.28in}L{1.42in}L{2.94in}@{}}
 \toprule
 \textbf{Evaluation Suite} & \textbf{Verification \& Parity} & \textbf{Measured Release~0.5 Highlights (\texttt{r8i.16xlarge}; \texttt{IxCC / peer})} \\
 \midrule
-Suite~4: Grounded \texttt{ThreadShell} ($T = 1..24$, 6/6) & $648 / 648$ parity; 6/6 default \texttt{--grounded}, $50$ \texttt{PT\_LOAD} guard segments, \texttt{Seccomp: 2} & 24T self-speedup $T_1 / T_{24}$: \texttt{mt\_prime\_count} $23.84\times$ (\texttt{IxCC / peer}: $1.00\times$ Clang/Rust, $0.54\times$ Lean~4), \texttt{mt\_mandelbrot} $23.52\times$ ($0.50\times$ Lean~4), \texttt{mt\_nqueens} $23.28\times$ (\textbf{\#1 overall}: $0.78\times$ Clang, $0.64\times$ Rust), \texttt{mt\_chacha20} $22.51\times$ (\textbf{$2.87$\,GB/s}, $2.6\times$ over \texttt{--replay-only}, $0.39\times$ Lean~4), \texttt{mt\_blake3} $21.50\times$ (\textbf{$4.75$\,GB/s}, $0.31\times$ Lean~4), \texttt{mt\_binarytrees} $10.33\times$ ($0.30\times$ Rust, $0.35\times$ Clang). 5-bench 24T GM (\texttt{IxCC / peer}, \textbf{beats all 5}): \textbf{$0.49\times$ OCaml, $0.57\times$ Lean~4, $0.85\times$ GCC, $0.91\times$ Rust, $0.97\times$ Clang} (6-bench: $0.56\times$, $0.56\times$, $0.97\times$, $1.02\times$, $1.09\times$). \\
+Suite~4: Grounded \texttt{ThreadShell} ($T = 1..24$, 6/6) & $648 / 648$ parity; 6/6 default \texttt{--grounded}, $50$ \texttt{PT\_LOAD} guard segments, \texttt{Seccomp: 2} & 24T self-speedup $T_1 / T_{24}$: \texttt{mt\_prime\_count} $23.84\times$ ($1.00\times$ Clang/Rust, $0.54\times$ Lean~4), \texttt{mt\_mandelbrot} $23.51\times$ ($0.73\times$ Lean~4), \texttt{mt\_nqueens} $23.18\times$ (\textbf{\#1 overall}: $0.90\times$ Clang, $0.72\times$ Rust, $0.81\times$ Lean~4, $0.55\times$ OCaml), \texttt{mt\_blake3} $22.79\times$ ($0.83\times$ Lean~4), \texttt{mt\_chacha20} $22.73\times$ ($0.86\times$ Lean~4), \texttt{mt\_binarytrees} $10.39\times$ ($0.30\times$ OCaml, $0.32\times$ Rust, $0.35\times$ Clang/GCC). 24T 5-bench GM: \textbf{$0.72\times$ OCaml, $0.85\times$ Lean~4}, $1.25\times$ GCC, $1.33\times$ Rust, $1.41\times$ Clang (6-bench: \textbf{$0.81\times$ OCaml, $0.83\times$ Lean~4}, $1.43\text{--}1.56\times$ C/Rust). \\
 \addlinespace[1.5pt]
-Suite~3: Certified \texttt{IxMP} vs.\ GMP~6.3.0 / Lean~4 (10/10) & $24{,}600 / 24{,}600$ differential checks ($n = 16..10{,}000$ limbs); \texttt{verify-exe} ok, 0 \texttt{libgmp} & Certified Toom-3 \texttt{mul} \textbf{beats GMP asm basecase} (\texttt{\_\_gmpn\_mul\_basecase}): \textbf{$0.56\times$} at $n = 10^3$ ($333\,\mu$s vs.\ $597\,\mu$s) and \textbf{$0.16\times$} at $n = 10^4$ ($9.69$\,ms vs.\ $60.26$\,ms; $2.45\text{--}3.70\times$ full \texttt{mpn\_mul} at $n \le 10^3$); \texttt{toDecimal} \textbf{$0.011\text{--}0.029\times$ Lean~4} ($35\text{--}93\times$ faster); \texttt{subMul1} \textbf{$0.33\times$ \texttt{gmp-mpz}} ($0.05\text{--}0.12\times$ Lean~4); $n = 10^4$ \texttt{pred} $0.08\times$ Lean~4 ($1.69\times$ GMP) \& \texttt{cmp-full} $0.42\times$ Lean~4 ($1.76\times$ GMP); 1--2 limb fastpaths $0.27\times$ Lean~4 \& beat \texttt{gmp-mpz} ($11.6$ vs.\ $13.6$\,ns). \\
+Suite~3: Certified \texttt{IxMP} vs.\ GMP~6.3.0 / Lean~4 & Mode-\texttt{0x03} \texttt{Array UInt64} (4/4) + K5 \texttt{IxMP.Nat} (6/6) + Toom-3 (10/10, $24{,}600$ checks) & Standalone Mode-\texttt{0x03} \texttt{ixmp-word} limb primitives run at \textbf{$0.008\text{--}0.018\times$ Lean~4} ($56\text{--}121\times$ faster at $n = 16..10^4$ limbs); unified \texttt{IxMP.Nat} (\texttt{natRep.librarySharing}) grounds all 6/6 K5 \texttt{Nat} benchmarks at \textbf{$0.07\times$ CakeML}; certified Toom-3 \texttt{mul} \textbf{beats GMP asm basecase} (\texttt{\_\_gmpn\_mul\_basecase}) at \textbf{$0.56\times$} ($n = 10^3$) and \textbf{$0.16\times$} ($n = 10^4$), and \texttt{toDecimal} runs at \textbf{$0.011\text{--}0.029\times$ Lean~4}. \\
 \addlinespace[1.5pt]
-Rust-Parity Ownership Suite (7/7 fixtures) & Certified \texttt{--rc on --opt}; exact output parity; 7/7 GM \textbf{$0.66\times$ Lean~4} & \texttt{msg-loop}: $51.94$\,ms at $520$\,KiB RSS (\textbf{\#1 overall}: $0.46\times$ Rust, $0.49\times$ Lean~4, $0.57\times$ Clang; $1{,}126\times$ less RAM than \texttt{--rc off}); \texttt{closure-interp}: $235.56$\,ms ($0.66\text{--}0.94\times$ Lean/Rust/C/CompCert); \texttt{chacha20} ($66.69$\,ms, SSE2 \texttt{pxor}/\texttt{movdqu}, $0.80\times$ Lean~4); \texttt{hash-map} ($0.54\times$ Lean~4); \texttt{unionfind} ($0.42\times$ Lean~4). \\
+Rust-Parity Ownership Suite (7/7 fixtures) & Mode-\texttt{0x03} \texttt{--rc on --opt} (5/7 grounded, 2/7 replay); 7/7 GM \textbf{$0.93\times$ Lean~4} & \texttt{unionfind}: $87.56$\,ms (\textbf{$0.62\times$ Lean~4}); \texttt{hash-map}: $57.37$\,ms (\textbf{$0.77\times$ Lean~4}); \texttt{chacha20}: $65.10$\,ms (SSE2 \texttt{pxor}/\texttt{movdqu}, \textbf{$0.78\times$ Lean~4}); \texttt{closure-interp}: $278.52$\,ms (\textbf{$0.82\times$ Lean~4, $0.92\times$ Rust}, $1.01\times$ CompCert at $532$\,KiB RSS); \texttt{vec-stencil}: $109.20$\,ms (\textbf{$0.93\times$ Lean~4}); \texttt{msg-loop}: $158.29$\,ms at $532$\,KiB RSS ($1.49\times$ Lean~4 under tagged-\texttt{Nat} counter checks). \\
 \addlinespace[1.5pt]
-Suite~1B \& Suite~5: \texttt{--isa modern} (28/28) \& Silicon & 28/28 paired A/B ($13/28$ distinct \texttt{.o}); \textbf{$80{,}408 / 80{,}408$ PASS} & \texttt{--isa modern} (\texttt{RORX}/\texttt{SHLX}/\texttt{MULX}) speeds up \texttt{blake3} $+7.1\%$ ($25.09 \to 23.48$\,ms), \texttt{knuth-bendix} $+3.3\%$, \texttt{aes} $+2.8\%$, \texttt{stark-key-validate} $+1.5\%$; \texttt{check-x86-hardware} passes all $80{,}408$ live Xeon tests ($2{,}079$ expected page faults, $502$ expected \texttt{\#DE} traps). \\
+Suite~1B \& Suite~5: \texttt{--isa modern} (34/34) \& Silicon & 34/34 differing \texttt{.o} under Mode~\texttt{0x03}; \textbf{$80{,}408 / 80{,}408$ PASS} & \texttt{--isa modern} (\texttt{RORX}/\texttt{SHLX}/\texttt{MULX}) accelerates all 6/6 K5 \texttt{Nat} benchmarks ($1.027\times$ GM: \texttt{big-mul} $+5.4\%$, \texttt{big-fib} $+4.3\%$, \texttt{factorial} $+2.4\%$) plus \texttt{rbmap} $+6.1\%$, \texttt{boyer} $+3.9\%$, \texttt{deriv} $+2.5\%$, \texttt{blake3} $+1.3\%$; \texttt{check-x86-hardware} passes all $80{,}408$ live Xeon tests ($2{,}079$ expected page faults, $502$ expected \texttt{\#DE} traps). \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -4093,9 +4238,9 @@ VM source \& refinement proofs (\VZeroFiveIxCommit{}) & \texttt{IxVM\_A} $63{,}7
 \addlinespace[1.5pt]
 \texttt{Init+Std} unopt.\ $\to$ + hot grouping \emph{(pre-freeze)} & $1.00\times$ & $31.47\times \to 14.67\times$ (Exact FFT before \texttt{ptrEq} + \texttt{InlineFuse} + \texttt{DegreeBudget}) & $-53\%$ from grouping alone \\
 \addlinespace[1.5pt]
-\texttt{Init+Std} GPU prove ($3$ shards, $1\times$ RTX PRO 6000) & \textbf{$6\text{m }26\text{s}$} ($386.1$\,s leaf+aggr; $11\text{m }22\text{s}$ TR $404.3$\,KiB / $13\text{m }17\text{s}$ ZK $467.4$\,KiB; $112.7$\,GiB RSS) & $8\text{m }38\text{s}$ ($517.7$\,s leaf+aggr; $13\text{m }08\text{s}$ TR $407.1$\,KiB / $15\text{m }03\text{s}$ ZK $470.8$\,KiB; $113.0$\,GiB RSS) & $1.34\times$ leaf+aggr; $1.13\text{--}1.16\times$ E2E \\
+\texttt{Init+Std} GPU prove ($3$ shards, $1\times$ RTX PRO 6000) & \textbf{$7\text{m }59\text{s}$} ($478.8$\,s leaf+aggr; $13\text{m }42\text{s}$ TR $407.7$\,KiB / $15\text{m }52\text{s}$ ZK $461.4$\,KiB; $167.7$\,GiB RSS) & $14\text{m }19\text{s}$ ($859.1$\,s leaf+aggr, auto-bind; $19\text{m }35\text{s}$ TR $406.8$\,KiB / $21\text{m }47\text{s}$ ZK $468.3$\,KiB; $101.6$\,GiB RSS) & $1.79\times$ leaf+aggr; $1.37\text{--}1.43\times$ E2E \\
 \addlinespace[1.5pt]
-\texttt{Mathlib} GPU prove ($31$ shards, $1\times$ RTX PRO 6000) & \textbf{$40\text{m }48\text{s}$} ($2{,}447.8$\,s leaf+aggr; \textbf{$45\text{m }54\text{s}$ TR} $403.7$\,KiB / \textbf{$47\text{m }52\text{s}$ ZK} $464.5$\,KiB; $170.4$\,GiB RSS) & $55\text{m }08\text{s}$ ($3{,}307.7$\,s leaf+aggr; $60\text{m }49\text{s}$ TR $404.3$\,KiB / $62\text{m }42\text{s}$ ZK $467.7$\,KiB; $177.5$\,GiB RSS) & $1.35\times$ leaf+aggr; $1.31\text{--}1.32\times$ E2E \\
+\texttt{Mathlib} GPU prove ($31$ shards, $1\times$ RTX PRO 6000) & \textbf{$39\text{m }28\text{s}$} ($2{,}367.8$\,s leaf+aggr; \textbf{$45\text{m }44\text{s}$ TR} $402.4$\,KiB / \textbf{$47\text{m }54\text{s}$ ZK} $463.4$\,KiB; $175.7$\,GiB RSS) & $53\text{m }12\text{s}$ ($3{,}191.6$\,s leaf+aggr; $60\text{m }15\text{s}$ TR $401.8$\,KiB / $62\text{m }24\text{s}$ ZK $466.4$\,KiB; $173.9$\,GiB RSS) & $1.35\times$ leaf+aggr; $1.30\text{--}1.32\times$ E2E \\
 \addlinespace[1.5pt]
 Standalone \texttt{Blake3} chip \emph{(pre-freeze ablation)} & $819$ cols / $1.82$\,MB; 1-lane ROM & \textbf{$547$ cols / $1.48$\,MB}; \textbf{$1.86\times$ faster}, $-48.4\%$ cells (4-lane ROM) & Smaller \& faster \\
 \bottomrule
@@ -4312,7 +4457,7 @@ Table~\ref{tab:toolchains} summarizes the 108-role schematic bindings and
 \toprule
 \textbf{Stack Layer} & \textbf{Foundational \& Model Assumptions} & \textbf{Mechanized in Lean~4} & \textbf{Explicit Remaining TCB \& Open Boundaries} \\
 \midrule
-\textbf{Layer~0: Foundations}\newline \texttt{VSet.\allowbreak OmegaUniverses} & Lean's 3 standard axioms; Aczel set theory with $\omega$ Grothendieck universes ($\mathsf{ZFC} + \omega$ inaccessibles). & \texttt{Ix.Kernel.SetTheory V}, \texttt{VSet.setTheoryOfOmegaUniverses}, and one-way \texttt{carneiro\_implies\_setTheory} (\texttt{Models/SetTheory}). & Lean~4 meta-kernel~\cite{thompson1984trust} when checking proofs (mitigated by \texttt{replayFromImports} and self-replay in \texttt{ixck}). \\
+\textbf{Layer~0: Foundations}\newline \texttt{VSet.\allowbreak OmegaUniverses} & Lean's 3 standard axioms; Aczel set theory with $\omega$ Grothendieck universes ($\mathsf{ZFC} + \omega$ inaccessibles). & \texttt{Ix.Kernel.SetTheory V}, \texttt{VSet.setTheoryOfOmegaUniverses}, and one-way \texttt{carneiro\_implies\_setTheory} (\texttt{Models/SetTheory}). & Lean~4 meta-kernel~\cite{thompson1984trust} when checking proofs (mitigated by \texttt{replayFromImports}, self-replay in \texttt{ixck}, and 1.0 five-checker DDC). \\
 \addlinespace[1.5pt]
 \textbf{Layer~1: Kernel \& Wire}\newline \texttt{IxON v5}, \texttt{IxCK}, \texttt{BLAKE3} & 7-round 32-B BLAKE3 (127.71\,b ROM; 84\,b BHT / 83\,b CMS19 QROM); declared $\kappa.\mathrm{axioms}$. & \texttt{TagN(0/2/4)} bijection; 3-phase sharing minimality; \texttt{checkBytes} authenticity, 108-role binding, uniform checked inductives (\texttt{UniformFast}), set model $\mathcal{M}$ \& \texttt{no-False} (70 locked capstones); Quotient Source export, universe-$0$ mutual alignment \& Segment~7 \texttt{CompileWritten}; pure-Lean BLAKE3; \texttt{IxCK.Resource.checkSound}. & Host Lean runtime, \texttt{libgmp}, \texttt{glibc} + 4 host \texttt{ixck} runtime shims; intentional closed ($d{=}0$) eq.\ reflection \& proof irrelevance; explicit \texttt{CompileWritten} check premises (Segments~1--6 byte round-trip unproved); unauthenticated Segments~4--5 display names; Rust codec mirror. \\
 \addlinespace[1.5pt]
@@ -4322,7 +4467,7 @@ Table~\ref{tab:toolchains} summarizes the 108-role schematic bindings and
 \addlinespace[1.5pt]
 \textbf{Layer~4: Aggr.\ \& Linking}\newline \texttt{ix\_aggr}, \texttt{EvalAbi} & \texttt{ChildKnowledgeAfter} (manifest) or \texttt{OracleGateExtract} + \texttt{hExec}; consumer VK allowlist. & 19-shape composition (\texttt{aggregation-a}/\texttt{c}), deterministic \texttt{TreeOrderDischarged} acyclicity, \texttt{MonolithicRom} refutation, \texttt{Blake3BindingOn}, \texttt{RecursionPcdDepth}, generic \texttt{RelativizedAfter} 123\,b PCD, \texttt{ClaimMeaning}, \texttt{ClaimPolicySound}, \texttt{PartitionCliSound}, \texttt{EvalAbi} (\texttt{FibCert}), and 124\,b \texttt{IxonLite} \texttt{Ix.Frontend}. & \texttt{RelativizedAfter} outside frozen manifest (needs concrete 3-gate \texttt{v6} extraction, \texttt{hExec}, leaf discharge, 4+2 decode/\texttt{read\_count}/arity guards \& Shapes 13/14/18 aux bindings); \texttt{ElabClaim} (\texttt{IxonLite} only, unconstructed \texttt{CertifiedFrontendLinked}) gated under \texttt{ix dev verify --elab-proof}. \\
 \addlinespace[1.5pt]
-\textbf{Layer~5: Shrinker \& Margin}\newline \texttt{LeanTiling2V1}, \texttt{Ix.Margin} & Out-of-circuit \texttt{ixvm\_vk} \& \texttt{FixedKeygen.fixedRoot}; per-hop extraction \& link run checks. & Terminal 1-call outer soundness (124\,b TR / 123.7\,b ZK ROM, 61.5\,b QRO across $\mathrm{lb}=4, 5$); conditional \texttt{OuterTiling2Sound}; empty-export \texttt{outerTiling2*Link\_inhabited} \& conditional shipped-hop constructors; \texttt{AssumptionTree} canonical Merkle root. & \texttt{OuterTiling2ShippedLink} run checks \& transparent Hop-4 \texttt{tiling2-fixed-root-check} (~9.4\,h) run offline (4-hop key pins in nightly CI; hiding \texttt{fixedRootZk} \& 4-hop leaf extraction behind \texttt{OuterClaim*} open); textbook BLAKE3 Merkle inclusion (root consensus/DA in \texttt{TruthLib}). \\
+\textbf{Layer~5: Shrinker \& Margin}\newline \texttt{LeanTiling2V1}, \texttt{Ix.Margin} & Out-of-circuit \texttt{ixvm\_vk} \& \texttt{FixedKeygen.fixedRoot}; per-hop extraction \& link run checks. & Terminal 1-call outer soundness (124\,b TR / 123.7\,b ZK ROM, 61.5\,b QRO across $\mathrm{lb}=4, 5$); conditional \texttt{OuterTiling2Sound}; empty-export \texttt{outerTiling2*Link\_inhabited} \& conditional shipped-hop constructors; \texttt{AssumptionTree} canonical Merkle root. & \texttt{OuterTiling2ShippedLink} run checks \& transparent Hop-4 \texttt{tiling2-fixed-root-check} ($16$m\,$12$s, $27.2$\,GiB RSS) run offline (4-hop key pins in nightly CI; hiding \texttt{fixedRootZk} \& 4-hop leaf extraction behind \texttt{OuterClaim*} open); textbook BLAKE3 Merkle inclusion (root consensus/DA in \texttt{TruthLib}). \\
 \addlinespace[1.5pt]
 \textbf{Layer~6: Verifier ELF}\newline \texttt{OuterCompiled}, x86-64 & Linux/x86-64 ABI, OS kernel (5 syscalls + static \texttt{PT\_LOAD}), hardware; \texttt{Accept.lean} + caller policy/framing. & Eight Mode~\texttt{0x03} transparent ELFs (4 key-pinning + 4 in-ELF claim-binding \texttt{claim-*}, 124\,b 1-call Route~D \texttt{Ep1Bridge.Cells.verify\_sound}); partial-corr.\ \texttt{CellsGroundedSound} (\texttt{argv}/\texttt{--stdin}, \texttt{.plain}/\texttt{.opt}), Ring-0 SIP; grounded \texttt{NatLib}/\texttt{IxMP}. & Partial correctness on exit~$0$ (\texttt{tiers.total := false}); single-root \texttt{--exe}, \texttt{isaV3 : Bool}, shared RX \texttt{PT\_LOAD[0]}; raw ELF exits~$0$ on \texttt{\#0} (\texttt{Accept.lean} runs on \texttt{lean --run}, optional VK flag, no self-hash); no \texttt{fast}/\texttt{fast-lb5}/\texttt{--stark-zk} ELFs; 345-row x86-64 (288 community-Sail/\texttt{LNSym} mapped, 57 unmapped; $80{,}408$ hw tests). \\
 \bottomrule
@@ -4370,7 +4515,7 @@ host memory ceilings:
   $\VZeroFiveMathlibPeakRssGiB{}$\,GiB peak host RSS during \texttt{Mathlib}
   leaf and aggregation proving on \texttt{IxVM-C}
   ($\VZeroFiveMathlibIxvmAPeakRssGiB{}$\,GiB peak RSS on \texttt{IxVM-A}; up to
-  $94.7$\,GiB VRAM and $186.8$\,GiB RSS during 4-hop $\mathrm{lb} = 5$
+  $94.8$\,GiB VRAM and $186.7$\,GiB RSS during 4-hop $\mathrm{lb} = 5$
   \texttt{--stark-zk} compression on a 96\,GiB Blackwell card),
   \item \path{AIUR_GPU_TRACE=compiled-or-cpu} and record-size ceiling
   \path{AIUR_RECORD_MAX_BYTES=137438953472} ($128$\,GiB),

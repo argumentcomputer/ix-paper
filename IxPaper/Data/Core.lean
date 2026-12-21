@@ -9,7 +9,7 @@ namespace IxPaper.Data
 
 def pins : ManifestPins :=
   { status := .partial_
-    ixCommit := "1427bcd81c1685e8c625c304f2d08d4a57ee743e"
+    ixCommit := "c4a3bcaaefe048fac622e278b5164e2846661cd1"
     certifriCommit := "64a17ec8d298f210850c74394c3092d85d00b8f4"
     soundcalcCommit := "aa65454"
     blake3Commit := some "3f8b805614a0bae1c033469ff893a8f0ee85f601"
@@ -36,8 +36,8 @@ def pins : ManifestPins :=
             ixeBytes := some 260567743
             totalConstants := some 100402
             claimableConstants := some 99465
-            ixck8wS := some 111.0
-            notes := some "Standard Lean 4 Init+Std core libraries (v4.34.1; 117,694 Lean decls -> 100,402 unique / 99,465 claimable constants; role-bound v5 .ixe = 260,567,743 B / 248.5 MiB; quiet-box certified wholeFirst ixck check = 111.0 s at 8w / 99.1 s at 32w; single-SHA 1x Blackwell lb=5 proving measured Dec 16)." }
+            ixck8wS := some 45.9
+            notes := some "Standard Lean 4 Init+Std core libraries (v4.34.1; 117,694 Lean decls -> 100,402 unique / 99,465 claimable constants; role-bound v5 .ixe = 260,567,743 B / 248.5 MiB; quiet-box direct-.ixe ixck check = 45.9 s at 16t / 71.3 s at 4t, ixck-native = 12.6 s at 16t / 26.0 s at 4t; single-SHA c4a3bcaaef 1x Blackwell lb=5 proving measured Dec 21)." }
         mathlib :=
           { repo := "https://github.com/leanprover-community/mathlib4"
             toolchain := "leanprover/lean4:v4.34.1"
@@ -47,8 +47,8 @@ def pins : ManifestPins :=
             ixeBytes := some 2405181686
             totalConstants := some 689237
             claimableConstants := some 684691
-            ixck8wS := some 535.6
-            notes := some "Pinned Mathlib 4 spine (v4.34.1; 783,115 Lean decls / 790,175 named -> 689,237 unique / 684,691 claimable constants; role-bound v5 .ixe = 2.24 GiB / 2.41 GB; quiet-box ixck check --anon = 535.6 s at 32w / 779.3 s at 4w, 99.972% passed, 0 rejections; single-SHA 1x Blackwell lb=5 proving measured Dec 16)." }
+            ixck8wS := some 279.6
+            notes := some "Pinned Mathlib 4 spine (v4.34.1; 783,115 Lean decls / 790,175 named -> 689,237 unique / 684,691 claimable constants; role-bound v5 .ixe = 2.24 GiB / 2.41 GB; quiet-box direct-.ixe ixck check --anon = 279.6 s at 32t / 317.9 s at 16t / 556.1 s at 4t, 99.970% passed, 0 rejections; ixck-native = 174.8 s at 32t / 211.8 s at 16t / 480.9 s at 4t in 15.12 GiB RSS; single-SHA c4a3bcaaef 1x Blackwell lb=5 proving measured Dec 21)." }
         anthropicFlt :=
           { repo := "https://github.com/anthropics/fermats-last-theorem"
             toolchain := "leanprover/lean4:v4.33.1"
@@ -80,10 +80,10 @@ def pins : ManifestPins :=
         truthlibCatalog :=
           { repo := "https://github.com/argumentcomputer/ix"
             toolchain := "leanprover/lean4:v4.34.1"
-            commit := "1427bcd81c1685e8c625c304f2d08d4a57ee743e"
+            commit := "c4a3bcaaefe048fac622e278b5164e2846661cd1"
             status := .partial_
             unrefereed := false
-            notes := some "Prototype TruthLib ecosystem catalog (ix-corpus-v4 on 1427bcd81c: 120 candidate git packages, 4 excluded, 78 native member drivers; 29-library paper cohort for the companion TruthLib paper)." } } }
+            notes := some "Prototype TruthLib ecosystem catalog (ix-corpus-v4 on c4a3bcaaef: 120 candidate git packages, 4 excluded, 78 native member drivers; 29-library paper cohort for the companion TruthLib paper)." } } }
 
 def securityProfile : SecurityProfile :=
   { protocolVersion := "v6"
@@ -150,7 +150,7 @@ def securityProfile : SecurityProfile :=
               classicalRomTrBits := 124.0
               classicalRomZkBits := 123.7
               isDefault := false
-              notes := some "Shipped --multihop --balanced preset (COMPACT_400KB_BALANCED_LB5); 474.1 KiB hiding Mathlib proof." },
+              notes := some "Shipped --multihop --balanced preset (COMPACT_400KB_BALANCED_LB5); 474.4 KiB hiding / 419.4 KiB transparent Mathlib proof." },
             { id := "fast-lb5"
               logBlowup := 5
               numQueries := 47

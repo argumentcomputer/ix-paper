@@ -3,7 +3,7 @@
 \centering
 \scriptsize
 \setlength{\tabcolsep}{2.2pt}
-\caption{Headline \texttt{IxCC} native x86-64 compiler performance across 10 compilers on isolated AWS \texttt{r8i.16xlarge} (Xeon 6975P-C, pinned CPU~2, 3{,}870 valid samples, 0 disturbed attempts). Paired geometric-mean normalized execution times \texttt{ixcc-rc-opt / peer} ($<1.00\times$ favors certified \texttt{IxCC --rc on --opt}, lower is better; all 28/28 non-GMP RC fixtures compile and pass \texttt{verify-exe}/\texttt{check-cert}; per-suite K1 uses 20-block \texttt{entry} medians, K2--K4 and overall 28-fixture row use 10-block \texttt{process} medians; \texttt{sum-loop} excluded on C/Rust due to $O(1)$ closed-form folding; \texttt{Koka} covers 9 paired fixtures). All native peers run at full optimization (\texttt{leanc -O3}, \texttt{rustc -C opt-level=3}, \texttt{ocamlopt -O3}, \texttt{oxcaml -O3}, \texttt{clang -O3}, \texttt{gcc -O3}). $^\dagger$Bignum rows (now grounded in Mode~\texttt{0x03} via \texttt{NatLib} with \texttt{--nat-cells} default) show pre-freeze directional reference ratios pending clean-room \texttt{r8i.16xlarge} re-timing, alongside Suite~3 certified 10/10 \texttt{IxMP} limb-array results in Table~\ref{tab:app-b-suites}.}
+\caption{Headline \texttt{IxCC} native x86-64 compiler performance across 10 compilers on dedicated AWS \texttt{r8i.16xlarge} (Xeon 6975P-C, pinned CPU~2, commit \texttt{c4a3bcaaef}, 6{,}470 valid samples, 0 disturbed attempts). Paired geometric-mean normalized execution times \texttt{ixcc-rc-opt / peer} ($<1.00\times$ favors \texttt{IxCC --rc on --opt} under unified Mode~\texttt{0x03} \texttt{--nat-cells} default, lower is better; all 34/34 fixtures compile to standalone zero-libc ELFs, with 28/34 passing full grounded Mode-\texttt{0x03} \texttt{verify-exe}/\texttt{check-cert} and 6/34 at \texttt{--replay-only}; K1 uses 20-block \texttt{entry} medians, K2--K5 use 10-block \texttt{process} medians, and the 28-fixture non-GMP row combines K1 \texttt{entry} + K2--K4 \texttt{process}; \texttt{sum-loop} excluded on C/Rust due to $O(1)$ closed-form folding; \texttt{Koka} covers 7 paired K2--K3 fixtures here and reaches $0.95\times$ across all 9/9 \texttt{process} fixtures). All native peers run at full optimization (\texttt{leanc -O3}, \texttt{rustc -C opt-level=3}, \texttt{ocamlopt -O3}, \texttt{oxcaml -O3}, \texttt{clang -O3}, \texttt{gcc -O3}). $^\dagger$All 6/6 arbitrary-precision \texttt{Nat} rows compile pure-Lean \texttt{NatLib} (\texttt{IxMP.Nat}) end-to-end as grounded Mode-\texttt{0x03} ELFs ($0.07\times$ CakeML across the 4/6 completed within 600\,s; CakeML timed out $>600$\,s on \texttt{big-fib} and \texttt{factorial}), yielding $0.36\times$ CakeML and an exact $1.00\times$ tie with Lean~4 across all 34/34 benchmarks combined.}
 \label{tab:compiler-headline}
 \begin{tabular}{@{}lrrrrrrrrrrr@{}}
 \toprule
@@ -11,17 +11,17 @@
 \cmidrule(l){4-12}
 \textbf{Workload Suite} & \textbf{N} & \textbf{GM (ms)} & \textbf{Lean~4} & \textbf{CompC.} & \textbf{CakeML} & \textbf{OCaml} & \textbf{OxCaml} & \textbf{Koka} & \textbf{Rust} & \textbf{Clang} & \textbf{GCC} \\
 \midrule
-Scalar loops \& recursion & 9 & 5.72\,ms & 0.30$\times$ & 0.60$\times$ & 0.31$\times$ & 0.59$\times$ & 0.59$\times$ & --- & 1.00$\times$ & 0.94$\times$ & 1.11$\times$ \\
-Linked lists \& FBIP reuse & 5 & 650.2\,ms & 0.47$\times$ & 0.80$\times$ & 0.41$\times$ & 0.27$\times$ & 0.48$\times$ & 1.15$\times$ & 0.78$\times$ & 0.88$\times$ & 0.89$\times$ \\
-Trees \& symbolic rewriting & 8 & 749.3\,ms & 1.09$\times$ & 0.87$\times$ & 0.68$\times$ & 1.00$\times$ & 1.16$\times$ & 1.34$\times$ & 0.77$\times$ & 1.05$\times$ & 1.20$\times$ \\
-Unboxed arrays \& crypto & 6 & 156.6\,ms & 0.52$\times$ & 1.25$\times$ & 0.19$\times$ & 0.90$\times$ & 0.93$\times$ & --- & 2.50$\times$ & 2.57$\times$ & 2.36$\times$ \\
+Scalar loops \& recursion & 9 & 6.03\,ms & 0.31$\times$ & 0.64$\times$ & 0.33$\times$ & 0.62$\times$ & 0.62$\times$ & --- & 1.04$\times$ & 0.99$\times$ & 1.16$\times$ \\
+Linked lists \& FBIP reuse & 5 & 851.5\,ms & 0.60$\times$ & 1.06$\times$ & 0.54$\times$ & 0.35$\times$ & 0.62$\times$ & 1.21$\times$ & 1.03$\times$ & 1.15$\times$ & 1.18$\times$ \\
+Trees \& symbolic rewriting & 8 & 817.3\,ms & 1.20$\times$ & 1.01$\times$ & 0.74$\times$ & 1.10$\times$ & 1.27$\times$ & 0.95$\times$ & 0.84$\times$ & 1.15$\times$ & 1.31$\times$ \\
+Unboxed arrays \& crypto & 6 & 297.5\,ms & 1.00$\times$ & 2.38$\times$ & 0.37$\times$ & 1.71$\times$ & 1.78$\times$ & --- & 4.78$\times$ & 4.91$\times$ & 4.51$\times$ \\
 \midrule
-\textbf{All compiled certified RC} & 28 & 163.7\,ms & 0.53$\times$ & 0.81$\times$ & 0.39$\times$ & 0.65$\times$ & 0.77$\times$ & 1.05$\times$ & 1.08$\times$ & 1.22$\times$ & 1.33$\times$ \\
+\textbf{All compiled certified RC} & 28 & 136.8\,ms & 0.66$\times$ & 1.06$\times$ & 0.46$\times$ & 0.82$\times$ & 0.96$\times$ & 1.09$\times$ & 1.37$\times$ & 1.52$\times$ & 1.63$\times$ \\
 \midrule
-Pure bignums vs.\ CakeML$^\dagger$ & 6 & \gate{TBD} & --- & --- & 0.02$\times$ & --- & --- & --- & --- & --- & --- \\
-Pure bignums vs.\ GMP$^\dagger$ & 6 & \gate{TBD} & 4.55$\times$ & 6.25$\times$ & --- & 5.26$\times$ & --- & --- & 6.67$\times$ & 6.67$\times$ & 6.67$\times$ \\
+Arb.-prec.\ \texttt{Nat} vs.\ CakeML$^\dagger$ & 6 & 535.3\,ms & --- & --- & 0.07$\times$ & --- & --- & --- & --- & --- & --- \\
+Arb.-prec.\ \texttt{Nat} vs.\ GMP$^\dagger$ & 6 & 535.3\,ms & 6.84$\times$ & 8.92$\times$ & --- & 7.47$\times$ & 7.51$\times$ & --- & 8.94$\times$ & 8.94$\times$ & 8.95$\times$ \\
 \midrule
-\multicolumn{12}{@{} >{\raggedright\arraybackslash}p{5.75in} @{}}{\textbf{Key- \& Claim-Pinning Transparent STARK Verifier ELFs (\texttt{OuterCompiled*} / \texttt{OuterClaim*}):} 8 shipped Mode-\texttt{0x03} binaries (95.50--98.03\,MB: 4 key-pinning + 4 in-ELF claim-binding \texttt{claim-*} across 1-hop \texttt{lb=4} and 4-hop \texttt{lb=5} \texttt{compact}/\texttt{balanced} via \texttt{Ep1Bridge.Cells.verify\_sound}, transparent \texttt{--stark} only); \texttt{.text} \gate{TBD}, cert \gate{TBD}, \texttt{verify-exe} \gate{TBD}, ELF verify \gate{TBD} (s-scale) (vs.\ Lean \gate{TBD}, Rust 3.73\,ms).} \\
+\multicolumn{12}{@{} >{\raggedright\arraybackslash}p{5.75in} @{}}{\textbf{Key- \& Claim-Pinning Transparent STARK Verifier ELFs (\texttt{OuterCompiled*} / \texttt{OuterClaim*}):} 8 shipped Mode-\texttt{0x03} static zero-libc x86-64 binaries (95.50--98.03\,MB: 4 key-pinning + 4 in-ELF claim-binding \texttt{claim-*} across 1-hop \texttt{lb=4} and 4-hop \texttt{lb=5} \texttt{compact}/\texttt{balanced} via \texttt{Ep1Bridge.Cells.verify\_sound}, transparent \texttt{--stark} only); raw static ELF verify 40--50.0\,ms in 23.0--24.0\,MiB RSS (0.55--0.57\,s / 502--507\,MiB via fail-closed \texttt{Scripts/Ep1/Accept.lean}; vs.\ Rust 3.09\,ms).} \\
 \bottomrule
 \end{tabular}
 \end{table}

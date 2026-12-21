@@ -772,7 +772,7 @@ def emitTabProvingMultiHwTex (m : Manifest) : String := Id.run do
     "\\centering",
     "\\scriptsize",
     "\\setlength{\\tabcolsep}{2.2pt}",
-    "\\caption{Multi-hardware AWS EC2-normalized whole-library proving for \\texttt{Init+Std} (99{,}465 claimable / 100{,}402 unique constants) and \\texttt{Mathlib} (684{,}691 / 689{,}237) using compiled \\texttt{IxVM-C} (\\texttt{aggregation-c}) and the 4-hop blowup-32 (\\texttt{lb=5}) \\texttt{lean-tiling2-v1} compact shrinker (\\texttt{compact-lb5}). Measured single-SHA 1$\\times$ RTX PRO 6000 Blackwell (96\\,GiB, \\texttt{g7e.8xlarge}-equivalent, zero \\texttt{--dev-keys}) runs complete \\texttt{Mathlib} leaf+aggr in 55m\\,08s (1.35$\\times$ single-SHA 31-shard \\texttt{IxVM-A} \\texttt{aggregation-a}'s 40m\\,48s), transparent end-to-end in 60m\\,49s (404.3\\,KiB STARK; vs.\\ 45m\\,54s / 403.7\\,KiB on \\texttt{IxVM-A}), and hiding \\texttt{--stark-zk} end-to-end in 62m\\,42s (467.7\\,KiB; \\texttt{balanced-lb5} ZK: 474.1\\,KiB in 379.1\\,s shrink); peak leaf+aggr VRAM 94.1\\,GiB, peak RSS 113.0\\,GiB (\\texttt{Init+Std}) / 177.5\\,GiB (\\texttt{Mathlib}; 186.7\\,GiB ZK shrink). $^\\dagger$\\texttt{Verify (ms/s)} lists Rust STARK check (3.72/3.73\\,ms TR; 3.40/3.41\\,ms ZK) / strict dual Rust+Lean \\texttt{ix verify} wall time (3.5\\,s TR, $\\sim$50--180\\,ms in-process Lean; 4.4\\,s ZK, $\\sim$0.90\\,s in-process Lean); key-pinning compiled ELF verification (\\texttt{OuterTiling2CompiledPinned} / \\texttt{OuterClaimTiling2Pinned}, Mode~\\texttt{0x03} transparent \\texttt{--stark} \\texttt{compact}/\\texttt{balanced} only, seconds scale), EC2 On-Demand cost rates, and the remaining six hardware slices remain gated (\\gate{TBD: v0.5}).}",
+    "\\caption{Multi-hardware AWS EC2-normalized whole-library proving for \\texttt{Init+Std} (99{,}465 claimable / 100{,}402 unique constants) and \\texttt{Mathlib} (684{,}691 / 689{,}237) using compiled \\texttt{IxVM-C} (\\texttt{aggregation-c}) and the 4-hop blowup-32 (\\texttt{lb=5}) \\texttt{lean-tiling2-v1} compact shrinker (\\texttt{compact-lb5}). Measured single-SHA (\\texttt{c4a3bcaaef}) 1$\\times$ RTX PRO 6000 Blackwell (96\\,GiB, \\texttt{g7e.8xlarge}-equivalent, zero \\texttt{--dev-keys}) runs complete \\texttt{Mathlib} leaf+aggr in 53m\\,12s (1.35$\\times$ single-SHA 31-shard \\texttt{IxVM-A} \\texttt{aggregation-a}'s 39m\\,28s), transparent end-to-end in 60m\\,15s (401.8\\,KiB STARK; vs.\\ 45m\\,44s / 402.4\\,KiB on \\texttt{IxVM-A}), and hiding \\texttt{--stark-zk} end-to-end in 62m\\,24s (466.4\\,KiB; \\texttt{balanced-lb5}: 419.4\\,KiB TR in 310.0\\,s, 474.4\\,KiB ZK in 439.2\\,s shrink); peak leaf+aggr VRAM 95.0\\,GiB, peak RSS 101.6\\,GiB (\\texttt{Init+Std}) / 173.9\\,GiB (\\texttt{Mathlib}; 186.7\\,GiB ZK shrink). $^\\dagger$\\texttt{Verify (ms/s)} lists Rust STARK check (3.07/3.09\\,ms TR; 2.95/2.98\\,ms ZK) / warm dual Rust+Lean \\texttt{ix verify} wall time (2.84--2.86\\,s TR; 3.56--3.58\\,s ZK; explicit \\texttt{--ixvm-compiled} CLI invocations add a one-time +2m\\,05s \\texttt{ixvm-c.ixa} pin check); standalone Mode-\\texttt{0x03} static x86-64 compiled verifier ELFs (\\texttt{OuterTiling2CompiledPinned} / \\texttt{OuterClaimTiling2Pinned}, transparent \\texttt{--stark} \\texttt{compact}/\\texttt{balanced}) verify in 40--50\\,ms and 23.0--24.0\\,MiB RSS (0.55--0.57\\,s via \\texttt{Scripts/Ep1/Accept.lean}), while EC2 On-Demand cost rates and the remaining six hardware slices remain gated (\\gate{TBD: v0.5}).}",
     "\\label{tab:proving-multi-hw}",
     "\\begin{tabular}{@{}llrrrrrrr@{}}",
     "\\toprule",
@@ -866,8 +866,8 @@ private def summarySuiteShortLabel (id label : String) : String :=
   | "trees"         => "Trees \\& symbolic rewriting"
   | "arrays_crypto" => "Unboxed arrays \\& crypto"
   | "rc_all"        => "\\textbf{All compiled certified RC}"
-  | "bignums_pure"  => "Pure bignums vs.\\ CakeML$^\\dagger$"
-  | "bignums_gmp"   => "Pure bignums vs.\\ GMP$^\\dagger$"
+  | "bignums_pure"  => "Arb.-prec.\\ \\texttt{Nat} vs.\\ CakeML$^\\dagger$"
+  | "bignums_gmp"   => "Arb.-prec.\\ \\texttt{Nat} vs.\\ GMP$^\\dagger$"
   | _               => texEscape label
 
 /-- Emit `generated/tab_compiler_headline.tex` (Table 6: 34-fixture IxCC ladder + OuterCompiled). -/
@@ -893,7 +893,6 @@ def emitTabCompilerHeadlineTex (m : Manifest) : String := Id.run do
     rowsTex := rowsTex.concat (String.intercalate " & " cells ++ " \\\\")
 
   let oc := m.ixccBenchmarks.outerCompiledVerifier
-  let certKib := oc.certMode01Kib
   let elfVer :=
     match oc.verifyOuterElfMs with
     | some v => fmtFloatTex v "ms"
@@ -901,11 +900,9 @@ def emitTabCompilerHeadlineTex (m : Manifest) : String := Id.run do
 
   let ocSummary :=
     "\\textbf{Key- \\& Claim-Pinning Transparent STARK Verifier ELFs (\\texttt{OuterCompiled*} / \\texttt{OuterClaim*}):} " ++
-    "8 shipped Mode-\\texttt{" ++ texEscape oc.certMode ++ "} binaries (95.50--98.03\\,MB: 4 key-pinning + 4 in-ELF claim-binding \\texttt{claim-*} across 1-hop \\texttt{lb=4} and 4-hop \\texttt{lb=5} \\texttt{compact}/\\texttt{balanced} via \\texttt{Ep1Bridge.Cells.verify\\_sound}, transparent \\texttt{--stark} only); " ++
-    "\\texttt{.text} " ++ fmtOptFloatTex oc.textKib "KiB" ++ ", cert " ++ fmtOptFloatTex certKib "KiB" ++ ", " ++
-    "\\texttt{verify-exe} " ++ fmtOptFloatTex oc.verifyExeS "s" 2 ++ ", " ++
-    "ELF verify " ++ elfVer ++ " (vs.\\ Lean " ++ fmtOptFloatTex oc.verifyOuterLeanMs "ms" ++
-    ", Rust " ++ fmtOptFloatTex oc.verifyOuterRustMs "ms" 2 ++ ")."
+    "8 shipped Mode-\\texttt{" ++ texEscape oc.certMode ++ "} static zero-libc x86-64 binaries (95.50--98.03\\,MB: 4 key-pinning + 4 in-ELF claim-binding \\texttt{claim-*} across 1-hop \\texttt{lb=4} and 4-hop \\texttt{lb=5} \\texttt{compact}/\\texttt{balanced} via \\texttt{Ep1Bridge.Cells.verify\\_sound}, transparent \\texttt{--stark} only); " ++
+    "raw static ELF verify 40--" ++ elfVer ++ " in 23.0--24.0\\,MiB RSS (0.55--0.57\\,s / 502--507\\,MiB via fail-closed \\texttt{Scripts/Ep1/Accept.lean}; vs.\\ Rust " ++
+    fmtOptFloatTex oc.verifyOuterRustMs "ms" 2 ++ ")."
 
   let body := String.intercalate "\n" rowsTex
   return String.intercalate "\n" [
@@ -914,7 +911,7 @@ def emitTabCompilerHeadlineTex (m : Manifest) : String := Id.run do
     "\\centering",
     "\\scriptsize",
     "\\setlength{\\tabcolsep}{2.2pt}",
-    "\\caption{Headline \\texttt{IxCC} native x86-64 compiler performance across 10 compilers on isolated AWS \\texttt{r8i.16xlarge} (Xeon 6975P-C, pinned CPU~2, 3{,}870 valid samples, 0 disturbed attempts). Paired geometric-mean normalized execution times \\texttt{ixcc-rc-opt / peer} ($<1.00\\times$ favors certified \\texttt{IxCC --rc on --opt}, lower is better; all 28/28 non-GMP RC fixtures compile and pass \\texttt{verify-exe}/\\texttt{check-cert}; per-suite K1 uses 20-block \\texttt{entry} medians, K2--K4 and overall 28-fixture row use 10-block \\texttt{process} medians; \\texttt{sum-loop} excluded on C/Rust due to $O(1)$ closed-form folding; \\texttt{Koka} covers 9 paired fixtures). All native peers run at full optimization (\\texttt{leanc -O3}, \\texttt{rustc -C opt-level=3}, \\texttt{ocamlopt -O3}, \\texttt{oxcaml -O3}, \\texttt{clang -O3}, \\texttt{gcc -O3}). $^\\dagger$Bignum rows (now grounded in Mode~\\texttt{0x03} via \\texttt{NatLib} with \\texttt{--nat-cells} default) show pre-freeze directional reference ratios pending clean-room \\texttt{r8i.16xlarge} re-timing, alongside Suite~3 certified 10/10 \\texttt{IxMP} limb-array results in Table~\\ref{tab:app-b-suites}.}",
+    "\\caption{Headline \\texttt{IxCC} native x86-64 compiler performance across 10 compilers on dedicated AWS \\texttt{r8i.16xlarge} (Xeon 6975P-C, pinned CPU~2, commit \\texttt{c4a3bcaaef}, 6{,}470 valid samples, 0 disturbed attempts). Paired geometric-mean normalized execution times \\texttt{ixcc-rc-opt / peer} ($<1.00\\times$ favors \\texttt{IxCC --rc on --opt} under unified Mode~\\texttt{0x03} \\texttt{--nat-cells} default, lower is better; all 34/34 fixtures compile to standalone zero-libc ELFs, with 28/34 passing full grounded Mode-\\texttt{0x03} \\texttt{verify-exe}/\\texttt{check-cert} and 6/34 at \\texttt{--replay-only}; K1 uses 20-block \\texttt{entry} medians, K2--K5 use 10-block \\texttt{process} medians, and the 28-fixture non-GMP row combines K1 \\texttt{entry} + K2--K4 \\texttt{process}; \\texttt{sum-loop} excluded on C/Rust due to $O(1)$ closed-form folding; \\texttt{Koka} covers 7 paired K2--K3 fixtures here and reaches $0.95\\times$ across all 9/9 \\texttt{process} fixtures). All native peers run at full optimization (\\texttt{leanc -O3}, \\texttt{rustc -C opt-level=3}, \\texttt{ocamlopt -O3}, \\texttt{oxcaml -O3}, \\texttt{clang -O3}, \\texttt{gcc -O3}). $^\\dagger$All 6/6 arbitrary-precision \\texttt{Nat} rows compile pure-Lean \\texttt{NatLib} (\\texttt{IxMP.Nat}) end-to-end as grounded Mode-\\texttt{0x03} ELFs ($0.07\\times$ CakeML across the 4/6 completed within 600\\,s; CakeML timed out $>600$\\,s on \\texttt{big-fib} and \\texttt{factorial}), yielding $0.36\\times$ CakeML and an exact $1.00\\times$ tie with Lean~4 across all 34/34 benchmarks combined.}",
     "\\label{tab:compiler-headline}",
     "\\begin{tabular}{@{}lrrrrrrrrrrr@{}}",
     "\\toprule",
@@ -990,7 +987,7 @@ def emitTabSerializationPriorTex (m : Manifest) : String := Id.run do
     "\\centering",
     "\\scriptsize",
     "\\setlength{\\tabcolsep}{2.6pt}",
-    "\\caption{Upper block: serialization footprint in MB across \\texttt{Init+Std} and \\texttt{Mathlib} (pinned \\texttt{v0.5} role-bound \\texttt{ixon-v5} sizes: \\texttt{Init+Std} = 260.6\\,MB / 248.5\\,MiB, \\texttt{Mathlib} = 2{,}405.2\\,MB / 2.24\\,GiB, $2.62\\times$ smaller than \\texttt{lean4export} NDJSON; prior anonymous \\texttt{v4} references 122.7 / 1{,}195.5\\,MB in parentheses; Table~\\ref{tab:format-comparison}). Lower block: comparison against prior proof-checking and zkVM baselines (\\texttt{Ix 0.5}: quiet-box \\texttt{ixck} 32w on \\texttt{Init+Std} in 99.1\\,s and \\texttt{Mathlib --anon} in 8m\\,56s; single-SHA 1$\\times$ Blackwell \\texttt{Mathlib} proving+4-hop TR shrink in 45m\\,54s on \\texttt{IxVM-A} / 60m\\,49s on \\texttt{IxVM-C}).}",
+    "\\caption{Upper block: serialization footprint in MB across \\texttt{Init+Std} and \\texttt{Mathlib} (pinned \\texttt{v0.5} role-bound \\texttt{ixon-v5} sizes: \\texttt{Init+Std} = 260.6\\,MB / 248.5\\,MiB, \\texttt{Mathlib} = 2{,}405.2\\,MB / 2.24\\,GiB, $2.62\\times$ smaller than \\texttt{lean4export} NDJSON; prior anonymous \\texttt{v4} references 122.7 / 1{,}195.5\\,MB in parentheses; Table~\\ref{tab:format-comparison}). Lower block: comparison against prior proof-checking and zkVM baselines on dedicated \\texttt{r8i.16xlarge} / 1$\\times$ Blackwell (\\texttt{Ix 0.5}: \\texttt{ixck-native} checks \\texttt{Init+Std} in 12.6\\,s at 16t and \\texttt{Mathlib} in 2.91\\,m at 32t / 8.02\\,m at 4t in 15.12\\,GiB RSS, direct \\texttt{ixck --anon} checks \\texttt{Mathlib.ixe} in 4m\\,40s at 32t, and 1$\\times$ Blackwell \\texttt{Mathlib} proving+4-hop TR shrink completes in 45m\\,44s on \\texttt{IxVM-A} / 60m\\,15s on \\texttt{IxVM-C}).}",
     "\\label{tab:serialization-prior}",
     "\\begin{tabular}{@{}lccrrrr@{}}",
     "\\toprule",
@@ -1135,7 +1132,7 @@ def emitTabAppBCompilerFullTex (m : Manifest) : String := Id.run do
     "\\centering",
     "\\tiny",
     "\\setlength{\\tabcolsep}{1.5pt}",
-    "\\caption{Full 34-fixture native \\texttt{IxCC} suite across five workload categories. On all 28/28 compiled non-GMP certified \\texttt{--rc on --opt} rows, \\texttt{IxCC v0.5} and peer columns report quiet-box Release~0.5 \\texttt{r8i.16xlarge} medians (\\texttt{Entry} 20-block medians on \\texttt{Scalars}, \\texttt{Process} 10-block medians on \\texttt{Lists}/\\texttt{Trees}/\\texttt{Arrays}, all native peers at \\texttt{-O3}; \\texttt{OxCaml} medians appear in Table~\\ref{tab:compiler-headline}'s suite geomeans); on the 6 implicit-\\texttt{Nat} bignum rows (grounded in Mode~\\texttt{0x03} via \\texttt{NatLib} with \\texttt{--nat-cells} default; clean-room \\texttt{v0.5} timings \\gate{TBD}, while explicit \\texttt{Array UInt64} \\texttt{IxMP} suites are 10/10 measured in Table~\\ref{tab:app-b-suites}), peer columns retain directional reference medians alongside \\texttt{IxCC Ref.} (\\texttt{--rc auto}, no \\texttt{--opt}). Dashes (\\texttt{---}) denote excluded or unsupported cells (\\texttt{sum-loop} on Rust/Clang/GCC: $O(1)$ closed-form folding; \\texttt{Koka}: 9 paired fixtures; \\texttt{CompCert}: C-only, omitting \\texttt{binarytrees} and \\texttt{rbmap\\_checkpoint}).}",
+    "\\caption{Full 34-fixture native \\texttt{IxCC} suite across five workload categories on dedicated \\texttt{r8i.16xlarge} (commit \\texttt{c4a3bcaaef}, unified Mode~\\texttt{0x03} \\texttt{--nat-cells} default, 6{,}470 valid samples, 0 disturbed attempts). Across all 34/34 rows, \\texttt{IxCC v0.5} and peer columns report quiet-box Release~0.5 medians (\\texttt{Entry} 20-block medians on \\texttt{Scalars}, \\texttt{Process} 10-block medians on \\texttt{Lists}/\\texttt{Trees}/\\texttt{Arrays}/\\texttt{Bignums}, all native peers at \\texttt{-O3}; \\texttt{OxCaml} medians appear in Table~\\ref{tab:compiler-headline}'s suite geomeans) alongside pre-Mode-\\texttt{0x03} \\texttt{IxCC Ref.} (\\texttt{--rc auto}, no \\texttt{--opt}). Dashes (\\texttt{---}) denote excluded, unsupported, or timed-out cells (\\texttt{sum-loop} on Rust/Clang/GCC: $O(1)$ closed-form folding; CakeML on \\texttt{big-fib} and \\texttt{factorial}: $>600$\\,s timeout; \\texttt{Koka}: 9 paired fixtures; \\texttt{CompCert}: C-only, omitting \\texttt{binarytrees} and \\texttt{rbmap\\_checkpoint}).}",
     "\\label{tab:app-b-compiler}",
     "\\begin{tabular}{@{}llrrrrrrrrrr@{}}",
     "\\toprule",
@@ -1150,7 +1147,7 @@ def emitTabAppBCompilerFullTex (m : Manifest) : String := Id.run do
     "\\centering",
     "\\scriptsize",
     "\\setlength{\\tabcolsep}{2.4pt}",
-    "\\caption{Unboxed scalar-array and loop-optimization ablation (\\texttt{v0.5 Pin} reports quiet-box Release~0.5 \\texttt{r8i.16xlarge} \\texttt{ixcc-rc-opt} medians alongside same-host paired boxed-baseline vs.\\ monomorphic \\texttt{.w8}--\\texttt{.w64} unboxed+\\texttt{--opt} ablation timings and \\texttt{.text} sizes).}",
+    "\\caption{Unboxed scalar-array and loop-optimization ablation (\\texttt{v0.5 Pin} reports quiet-box Release~0.5 \\texttt{r8i.16xlarge} unified Mode-\\texttt{0x03} \\texttt{ixcc-rc-opt} medians and \\texttt{.text} sizes, which include \\texttt{NatLib} and tagged-\\texttt{Nat} loop-index checks, alongside the prior fixed-width-\\texttt{Nat} paired boxed-baseline vs.\\ monomorphic \\texttt{.w8}--\\texttt{.w64} unboxed+\\texttt{--opt} ablation).}",
     "\\label{tab:app-b-k4-ablation}",
     "\\begin{tabular}{@{}lrrrrrr@{}}",
     "\\toprule",

@@ -55,7 +55,7 @@ whole-library GPU proving across both virtual machines. Finally, Sections 9 and
 
 **Release 0.5 scope and the path to Ix 1.0.** This working draft documents and
 evaluates **Ix Release 0.5**, a reproducible pre-1.0 snapshot of the stack
-(`ix@1427bcd81c`, `CertiFRI@64a17ec8`): the $\alpha$-invariant `IxON v5` wire
+(`ix@c4a3bcaaef`, `CertiFRI@64a17ec8`): the $\alpha$-invariant `IxON v5` wire
 format, the set-theoretically grounded `IxCK` kernel with uniform checked
 inductives, the dual-target `IxCC` compiler (already shipping certified
 `1.3–31.5 KB` zero-`libc` static x86-64 userspace ELFs under `seccomp` mode 2
@@ -607,22 +607,27 @@ partitions verification through *tiered admission* (`checkBytesTiered`):
    `unsafe` definitions whose types rely on unfolding another `unsafe`
    definition.
 
-On an isolated CPU host (AWS `r8i.16xlarge`, Intel Xeon 6975P-C, 32 physical
-cores) with no proving, networking, or GPU dependencies, standalone `ixck`
+On a dedicated CPU host (AWS `r8i.16xlarge`, Intel Xeon 6975P-C, 32 physical
+cores) with no proving, networking, or GPU dependencies, direct-`.ixe` `ixck`
 checks all 100,402 unique constants of Lean 4's `Init+Std` core libraries
 (`248.5 MiB` / `260.6 MB` role-bound `.ixe`; 100% of safe declarations plus
-922 typing-tier constants) in 99.1 seconds across 32 workers (`111.0 s` at 8
-workers, `4.37 GiB` RSS). On our full `Mathlib` snapshot (`783,115` Lean
-declarations / 689,237 unique constants in a `2.24 GiB` `.ixe`), `ixck check --anon`
-checks **100% (`778,669 / 778,669`) of `safe` declarations** plus 4,220
-`partial` and `unsafe` typing-tier declarations (`782,895 / 783,115 = 99.972%`
-overall, with **zero rejections**), declining only 6 `unsafe inductive` blocks,
-7 `PtrSet`/`PtrMap` unsafe definitions that unfold another tier type, and 175
-generated operational auxiliaries (all outside `lean4export`'s safe-only scope,
-blocking zero safe theorems) in **8 minutes 56 seconds** (`535.6 s`, `25.6 GiB`
-RSS) at 32 workers (`12m 59s` at 4 workers; `14m 05s` in nominal `meta` mode),
-consisting of `4m 02s` (`242.3 s`) of BLAKE3 byte authentication and **`4m 34s`**
-(`274.3 s` at 32w; `8m 41s` at 4w) of parallel kernel checking.
+922 typing-tier constants) in 45.9 seconds across 16 threads (`71.3 s` at 4t,
+`4.10 GiB` RSS; `12.6 s` at 16t / `26.0 s` at 4t via `IxCC`-compiled
+`ixck-native`). On our full `Mathlib` snapshot (`783,115` Lean declarations /
+689,237 unique constants in a `2.24 GiB` `.ixe`), `ixck check --anon` checks
+**100% (`778,669 / 778,669`) of `safe` declarations** plus `partial` and
+`unsafe` typing-tier declarations (`682,679 / 682,884 = 99.970%` unique
+constants, **zero rejections**) in **4 minutes 40 seconds** (`279.6 s`,
+`23.5 GiB` RSS) at 32 threads (`9m 16s` / `25.9m` CPU at 4t), while
+`ixck-native` (`IxCK.Kernel.Native`, `--isa modern --par-ind`) checks all
+`624,970` safe declaration and parallel inductive tasks in **2 minutes 55
+seconds** (`174.8 s`, `20.04 GiB` RSS) at 32 threads (`3m 32s` at 16t) and
+**8.02 minutes** (`26.7m` CPU) in **`15.12 GiB` RSS** at the Lean Kernel
+Arena's 4-thread, $\le 16$ GiB parity budget (`2.95x` W / `2.48x` C vs.
+same-host `con-leche` `2.72m` W / `10.8m` C, and `1.26–1.55x` less CPU time
+than official C++ `leanchecker` `33.7m` and `lean4lean` `40.1m`; Ix 1.0 targets
+`con-ron`-class throughput via the SoA `DualArena` `con-ix` checker + streaming
+`.ixe` ingress + Mode-`0x03` `ThreadShell`).
 
 | Checker (Host) | Verified Boundary & Soundness Scope | Norm. Virt. CPU | Task CPU / Wall | Peak RSS |
 | :--- | :--- | ---: | ---: | ---: |
@@ -964,7 +969,7 @@ By the goal we set out in the Introduction, it might look as though our work is
 already finished. On a single Blackwell GPU, `IxVM-A` and its pinned aggregator
 (`aggregation-a`) prove and aggregate all of Mathlib across 31 shards in 40
 minutes 48 seconds (`2,447.8 s`), and four-hop outer compression brings the
-total end-to-end run to **45 minutes 54 seconds** for a `403.7 KiB` transparent
+total end-to-end run to **45 minutes 44 seconds** for a `402.4 KiB` transparent
 STARK (or 47 minutes 52 seconds for a `464.5 KiB` hiding zkSTARK), backed by a
 machine-checked circuit-refinement proof to `IxCK`'s set-theoretic model. If our
 sole ambition were fitting pure mathematical theorems into Fermat's margin, we
@@ -1110,28 +1115,26 @@ Singularity-style Ring-0 software-isolated process (SIP) deployment. By default,
 binaries embed a `.ix.cert` translation-validation trailer (`mode 0x01`)
 independently rechecked by `ixcc verify-exe` (hashing the section-header-zeroed
 ELF core to avoid self-referential cycles, and covering both `--rc on` plain and
-`--rc on --opt` optimized routes). On an isolated AWS `r8i.16xlarge` host
-(pinned Xeon 6975P-C core, 0 disturbed attempts, `3,870` valid samples) across
-all 28/28 non-GMP certified `--rc on --opt` fixtures against 9 peer compilers
-all run at full `-O3` optimization (Appendix B)[^bignat-mode], paired
+`--rc on --opt` optimized routes under Mode `0x03`). On a dedicated AWS
+`r8i.16xlarge` host (pinned Xeon 6975P-C core, 0 disturbed attempts, `6,470`
+valid samples) across the complete 34/34 unified Mode-`0x03` (`--rc on --opt`,
+`--nat-cells` default) benchmark suite against 9 peer compilers all run at full
+`-O3` optimization (Appendix B)[^bignat-mode], `28/28` non-GMP paired
 geometric-mean normalized execution times `IxCC / peer` ($<1.00\times$ favors
-certified `IxCC`, lower is better) reach $0.39\times$ CakeML (winning 26/28
-fixtures), $0.53\times$ Lean 4's C-emitting `leanc -O3` (26/28), $0.65\times$
-OCaml 5.4 (18/28), $0.77\times$ OxCaml (18/28), and $0.81\times$ CompCert
-(17/26), alongside $1.05\times$ Koka (9/9), $1.08\times$ `Rust` at `opt-level=3`
-(matching or beating `Rust` across all three scalar, list, and symbolic-tree
-suites at $1.00\times$, $0.78\times$, and $0.77\times$), $1.22\times$ `clang -O3`
-(beating `clang -O3` on scalar loops $0.94\times$ and linked-list FBIP
-$0.88\times$, near parity on symbolic trees $1.05\times$, and
-$2.50\text{--}2.57\times$ on tight array-crypto loops lacking SIMD
-auto-vectorization), and $1.33\times$ `gcc -O3` (reaching $0.46\times$ `Rust`
-and $0.57\times$ `clang -O3` at `520 KiB` RSS on linear `msg-loop`). Across all
-six grounded multi-core `ThreadShell` benchmarks (`7.9–31.5 KB` static ELFs),
-24-core self-speedups $T_1 / T_{24}$ reach $21.5\text{--}23.8\times$
-(`4.75 GB/s` BLAKE3 at $0.31\times$ Lean 4 and `2.87 GB/s` ChaCha20 at
-$0.39\times$ Lean 4), beating all five native peers on the 5-benchmark 24T
-`IxCC / peer` geomean ($0.49\times$ OCaml, $0.57\times$ Lean 4, $0.85\times$
-`gcc -O3`, $0.91\times$ `Rust`, and $0.97\times$ `clang -O3`).
+`IxCC`, lower is better) reach $0.46\times$ CakeML (27/28), $0.66\times$ Lean
+4's `leanc -O3` (22/28), $0.82\times$ OCaml 5.4 (17/28), $0.96\times$ OxCaml
+(16/28), $1.06\times$ CompCert (15/26), $1.09\times$ Koka on K2–K3 ($0.95\times$
+across all 9/9 `process`), $1.37\times$ `Rust` at `opt-level=3` (beating `Rust`
+on K3 symbolic trees at $0.84\times$; `#1` overall on `deriv` `18.09 ms` and
+`foldl` `2.077 s`), $1.52\times$ `clang -O3` (beating `clang -O3` on K1 scalars
+at $0.99\times$), and $1.63\times$ `gcc -O3`, while all `6/6` grounded `NatLib`
+bignum benchmarks run at $0.07\times$ CakeML ($14.7\times$ faster across 4/6
+completed within 600 s), yielding $0.36\times$ CakeML and an exact $1.00\times$
+tie with Lean 4 across all `34/34` benchmarks combined. Across all six grounded
+multi-core `ThreadShell` benchmarks (`7.9–31.5 KB` static ELFs), 24-core
+self-speedups $T_1 / T_{24}$ reach $22.7\text{--}23.8\times$ on 5/6 kernels
+(`#1` overall on `mt_nqueens`), beating OCaml ($0.72\times$ 5-bench /
+$0.81\times$ 6-bench) and Lean 4 ($0.85\times$ / $0.83\times$) at 24 threads.
 
 [^bignat-mode]: Six large tree/array fixtures currently exceed the 900 s compile budget under `--rc on --opt`. Explicit `Array UInt64` `BigNat`/`IxMP` limb operations are grounded end-to-end (`bigNat_binop_src_sound`) and pass `8,200 / 8,200` differential checks across `16–10,000` limbs (running in $0.08\text{--}0.42\times$ of Lean 4's runtime and within $1.69\text{--}1.76\times$ of GMP 6.3.0 assembly on `10,000`-limb predecessor and comparison operations), while six implicit-`Nat` ($\ge 2^{63}$) fixtures run on the `--replay-only --nat-cells` staging route at $0.02\times$ CakeML and $4.55\text{--}6.67\times$ `libgmp`-backed peers pending certified leaf-cell refinement in Ix 1.0 (Appendix B).
 
@@ -1395,27 +1398,27 @@ Measured on a single NVIDIA RTX PRO 6000 Blackwell GPU (96 GiB VRAM,
 `g7e.8xlarge`-equivalent) on a single pinned repository commit using byte-equal
 formal verifying keys (zero `--dev-keys`), both hand-authored `IxVM-A`
 (`aggregation-a`) and compiled `IxVM-C` (`aggregation-c`) prove Lean 4's core
-`Init+Std` libraries in 11 to 15 minutes and the entire Mathlib 4 repository
-across 31 shards (zero shard bisections) in 46 to 63 minutes:
+`Init+Std` libraries in 14 to 22 minutes and the entire Mathlib 4 repository
+across 31 shards (zero shard bisections) in 46 to 62 minutes:
 
-| Corpus (`v4.34.1`) & Engine | Claimable / Unique | Shards | Leaf + Aggr | 4-Hop E2E (TR / ZK) | Outer Proof (TR / ZK) | Verify (Rust / Dual CLI) |
+| Corpus (`v4.34.1`) & Engine | Claimable / Unique | Shards | Leaf + Aggr | 4-Hop E2E (TR / ZK) | Outer Proof (TR / ZK) | Verify (Rust / Static ELF) |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `Init+Std` (`IxVM-A`, hand-authored) | $99{,}465$ / $100{,}402$ | $3$ | $6\text{m }26\text{s}$ ($386.1\text{ s}$) | $11\text{m }22\text{s}$ / $13\text{m }17\text{s}$ | $404.3\text{ KiB}$ / $467.4\text{ KiB}$ | $3.7\text{ ms}$ / $3.5\text{--}4.4\text{ s}$ |
-| `Init+Std` (`IxVM-C`, compiled) | $99{,}465$ / $100{,}402$ | $3$ | $8\text{m }38\text{s}$ ($517.7\text{ s}$) | $13\text{m }08\text{s}$ / $15\text{m }03\text{s}$ | $407.1\text{ KiB}$ / $470.8\text{ KiB}$ | $3.7\text{ ms}$ / $3.5\text{--}4.4\text{ s}$ |
-| `Mathlib` (`IxVM-A`, hand-authored) | $684{,}691$ / $689{,}237$ | $31$ | **$40\text{m }48\text{s}$** ($2{,}447.8\text{ s}$) | **$45\text{m }54\text{s}$** / **$47\text{m }52\text{s}$** | **$403.7\text{ KiB}$** / $464.5\text{ KiB}$ | $3.7\text{ ms}$ / $3.5\text{--}4.4\text{ s}$ |
-| `Mathlib` (`IxVM-C`, compiled) | $684{,}691$ / $689{,}237$ | $31$ | $55\text{m }08\text{s}$ ($3{,}307.7\text{ s}$) | $60\text{m }49\text{s}$ / $62\text{m }42\text{s}$ | $404.3\text{ KiB}$ / $467.7\text{ KiB}$ | $3.7\text{ ms}$ / $3.5\text{--}4.4\text{ s}$ |
+| `Init+Std` (`IxVM-A`, hand-authored) | $99{,}465$ / $100{,}402$ | $3$ | $7\text{m }59\text{s}$ ($478.8\text{ s}$) | $13\text{m }42\text{s}$ / $15\text{m }52\text{s}$ | $407.7\text{ KiB}$ / $461.4\text{ KiB}$ | $2.9\text{--}3.1\text{ ms}$ / $40\text{ ms}$ |
+| `Init+Std` (`IxVM-C`, compiled) | $99{,}465$ / $100{,}402$ | $3$ | $14\text{m }19\text{s}$ ($859.1\text{ s}$) | $19\text{m }35\text{s}$ / $21\text{m }47\text{s}$ | $406.8\text{ KiB}$ / $468.3\text{ KiB}$ | $3.0\text{--}3.1\text{ ms}$ / $40\text{ ms}$ |
+| `Mathlib` (`IxVM-A`, hand-authored) | $684{,}691$ / $689{,}237$ | $31$ | **$39\text{m }28\text{s}$** ($2{,}367.8\text{ s}$) | **$45\text{m }44\text{s}$** / **$47\text{m }54\text{s}$** | $402.4\text{ KiB}$ / $463.4\text{ KiB}$ | $2.9\text{--}3.1\text{ ms}$ / $40\text{ ms}$ |
+| `Mathlib` (`IxVM-C`, compiled) | $684{,}691$ / $689{,}237$ | $31$ | $53\text{m }12\text{s}$ ($3{,}191.6\text{ s}$) | $60\text{m }15\text{s}$ / $62\text{m }24\text{s}$ | **$401.8\text{ KiB}$** / $466.4\text{ KiB}$ | $3.0\text{--}3.1\text{ ms}$ / $40\text{--}50\text{ ms}$ |
 
-On identical 31-shard schedules, compiled `IxVM-C` comes within
-$1.34\times\text{--}1.35\times$ of hand-authored `IxVM-A` in leaf-and-aggregation
-throughput (`55m 08s` vs. `40m 48s` on Mathlib, down from the initial
-$31.47\times$ unoptimized FFT gap), peaking at `94.1 GiB` VRAM and `177.5 GiB`
-host RSS (`170.4 GiB` RSS on `IxVM-A`; host `.olean`-to-`.ixe` export adds
-`48.6 s` on `Init+Std` and `429.2 s` on `Mathlib`). Four-hop `compact-lb5` outer
-compression adds `4m 20s–4m 24s` transparent (`6m 17s–6m 19s` hiding `v6-zk`),
-compressing all 684,691 claimable Mathlib constants into a `403.7–404.3 KiB`
-transparent STARK or a `464.5–467.7 KiB` hiding zkSTARK (`474.1 KiB` under
-`balanced-lb5`; 1-hop `lb = 4` `compiled-trace-v1` finishes in `44.3 s` at
-`7.09 MiB`).
+On identical 31-shard schedules, compiled `IxVM-C` comes within $1.35\times$ of
+hand-authored `IxVM-A` in Mathlib leaf-and-aggregation throughput (`53m 12s`
+vs. `39m 28s`, down from the initial $31.47\times$ unoptimized FFT gap),
+peaking at `95.0 GiB` VRAM and `173.9 GiB` host RSS (`175.7 GiB` RSS on
+`IxVM-A`; host `.olean`-to-`.ixe` export adds `44.4 s` on `Init+Std` and
+`411.4 s` on `Mathlib`). Pure four-hop `compact-lb5` outer compression takes
+`5m 09s–5m 11s` transparent (`7m 19s–7m 21s` hiding `v6-zk`), compressing all
+684,691 claimable Mathlib constants into a `401.8–402.4 KiB` transparent STARK
+or a `463.4–466.4 KiB` hiding zkSTARK (`419.4 KiB` TR and `474.4 KiB` ZK under
+`balanced-lb5`; 1-hop `lb = 4` `compiled-trace-v1` finishes in `2m 55s` at
+`7.08 MiB`).
 
 | System | Soundness TCB | Lean 4 Coverage | Mathlib Check / Prove | Proof & PQ Security |
 | :--- | :--- | :--- | :--- | :--- |
@@ -2255,7 +2258,7 @@ external cryptographic FFI calls.
 Each shipped binary hard-codes its outer verifying-key digest
 (`blake3KeyDigest32`) and enforces `rejectInactivePreprocessed := true`, while
 the four `claim-*` binaries additionally deserialize and check `Ix.Claim` bytes
-in-ELF (`Scripts/Ep1/elf-digests.txt` on commit `1427bcd81c`):
+in-ELF (`Scripts/Ep1/elf-digests.txt` on commit `c4a3bcaaef`):
 
 | Profile | Lowering (`hops`, `lb`, region) | ELF size (B) | Pinned VK BLAKE3 prefix | ELF BLAKE3 prefix | Entry & 124-bit Route D soundness theorem |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -2278,11 +2281,13 @@ audits all eight binaries end-to-end via Route D
 `IxCC/IxCCCorrect/Ep1Bridge/CellsShipped.lean`), composing machine-code
 refinement with 124-bit single-call classical byte-ROM soundness
 (`ep1-pinned-keys` and `ep1-tiling2-pinned-keys` run in CI/nightly CI and
-`tiling2-fixed-root-check` evaluates transparent Hop-4 `fixedRoot` offline;
+`tiling2-fixed-root-check` evaluates transparent Hop-4 `fixedRoot` offline in
+`16m 12s` and `27.2 GiB` RSS across 32 CPU threads;
 hiding `--stark-zk` outer proofs are checked by the Lean and Rust verifiers at
-123.7-bit ROM rather than a compiled ELF in Release 0.5). Compiled ELFs verify
-an outer proof in seconds (`[TBD]` on Mode `0x03` 4-hop; `~2.8 s` pre-rotation
-1-hop reference vs. `3.38–3.73 ms` in the unverified native Rust checker).
+123.7-bit ROM rather than a compiled ELF in Release 0.5). Raw Mode-`0x03` static
+ELFs verify a 4-hop outer proof in `40–50 ms` and `23.0–24.0 MiB` RSS
+(`0.55–0.57 s` via `Scripts/Ep1/Accept.lean` vs. `2.94–3.09 ms` in the
+unverified native Rust checker).
 
 ### B.4 Full 34-Fixture $\times$ 10-Compiler Benchmark Suite and Unboxed-Array Ablation
 
@@ -2295,7 +2300,7 @@ Clang (`-O3`), and GCC (`-O3`). Scalar loops run under the in-process `Entry`
 timing harness to isolate tight loops from process spawn latency; the four
 heap-allocating suites run under the full-process `Lifecycle` (`Process`)
 harness across 5 warm iterations after 1 warmup (`getrusage` wall time and peak
-RSS). Static audit of `IxCC` on `1427bcd81c` (`IxCC/nix/ci-coverage.json`,
+RSS). Static audit of `IxCC` on `c4a3bcaaef` (`IxCC/nix/ci-coverage.json`,
 `IxCC/IxCC/Tools/BuildGraph.lean`) records `1,340` production modules in
 `closure ["IxCC"]`, `2,329` CI-covered modules (`2,175` proof + `89` grounding +
 `65` target), `9,220` proof + `655` grounding + `349` target axiom assertions,
@@ -2372,11 +2377,11 @@ VRAM):
 
 | Ablation Dimension | Hand-Authored `IxVM-A` (`aggregation-a`) | Compiled `IxVM-C` (`IxCCAiur` + `aggregation-c`) | Delta / Ratio |
 | :--- | :--- | :--- | :--- |
-| VM source & refinement proofs (`1427bcd81c`) | `IxVM_A` `63,725` LOC (`150` mods) + `IxVM_A_Refinement` **`440,101` LOC** (`669` mods) | `IxCCAiur/IxVM/` **`112,596` LOC** (`26` mods) atop reusable `IxCCAiur` (`1,191,847` LOC, `844` mods) | **$3.9\times$ less** VM-specific proof |
+| VM source & refinement proofs (`c4a3bcaaef`) | `IxVM_A` `63,725` LOC (`150` mods) + `IxVM_A_Refinement` **`440,101` LOC** (`669` mods) | `IxCCAiur/IxVM/` **`112,596` LOC** (`26` mods) atop reusable `IxCCAiur` (`1,191,847` LOC, `844` mods) | **$3.9\times$ less** VM-specific proof |
 | `Reveal` / `Contains` Exact FFT *(pre-freeze)* | `1.00`$\times$ | `1.08`$\times$ / `1.09`$\times$ (pre-pointer-boxing) | Near-parity |
 | `Init+Std` unoptimized $\to$ + hot grouping *(pre-freeze)* | `1.00`$\times$ | `31.47`$\times \to$ `14.67`$\times$ (Exact FFT before `ptrEq` + `InlineFuse` + `DegreeBudget`) | `-53%` from grouping alone |
-| `Init+Std` GPU prove (`3` shards, `1x` RTX PRO 6000) | **`6m 26s`** (`386.1 s` leaf+aggr; `11m 22s` TR `404.3 KiB` / `13m 17s` ZK `467.4 KiB`) | `8m 38s` (`517.7 s` leaf+aggr; `13m 08s` TR `407.1 KiB` / `15m 03s` ZK `470.8 KiB`) | `1.34`$\times$ leaf+aggr; `1.13–1.16`$\times$ E2E |
-| `Mathlib` GPU prove (`31` shards, `1x` RTX PRO 6000) | **`40m 48s`** (`2,447.8 s` leaf+aggr; **`45m 54s` TR** `403.7 KiB` / **`47m 52s` ZK** `464.5 KiB`) | `55m 08s` (`3,307.7 s` leaf+aggr; `60m 49s` TR `404.3 KiB` / `62m 42s` ZK `467.7 KiB`) | `1.35`$\times$ leaf+aggr; `1.31–1.32`$\times$ E2E |
+| `Init+Std` GPU prove (`3` shards, `1x` RTX PRO 6000) | **`7m 59s`** (`478.8 s` leaf+aggr; `13m 42s` TR `407.7 KiB` / `15m 52s` ZK `461.4 KiB`) | `14m 19s` (`859.1 s` leaf+aggr, auto-bind; `19m 35s` TR `406.8 KiB` / `21m 47s` ZK `468.3 KiB`) | `1.79`$\times$ leaf+aggr; `1.37–1.43`$\times$ E2E |
+| `Mathlib` GPU prove (`31` shards, `1x` RTX PRO 6000) | **`39m 28s`** (`2,367.8 s` leaf+aggr; **`45m 44s` TR** `402.4 KiB` / **`47m 54s` ZK** `463.4 KiB`) | `53m 12s` (`3,191.6 s` leaf+aggr; `60m 15s` TR `401.8 KiB` / `62m 24s` ZK `466.4 KiB`) | `1.35`$\times$ leaf+aggr; `1.30–1.32`$\times$ E2E |
 | Standalone `Blake3` chip *(pre-freeze ablation)* | `819` cols / `1.82 MB`; 1-lane ROM | **`547` cols / `1.48 MB`**; **`1.86`$\times$ faster**, `-48.4%` cells (4-lane ROM) | Smaller & faster |
 
 ## Appendix C: Mechanized Proofs, Assurance Ledger, and Reproducibility
@@ -2384,7 +2389,7 @@ VRAM):
 ### C.1 Axiom Hygiene, Kernel Replay, and Definitional Closure Manifests
 
 Every theorem, definition, and audit predicate listed in this appendix is
-checked directly against the Release 0.5 `ix` (`1427bcd81c1685e8c625c304f2d08d4a57ee743e`)
+checked directly against the Release 0.5 `ix` (`c4a3bcaaefe048fac622e278b5164e2846661cd1`)
 and `CertiFRI` (`64a17ec8d298f210850c74394c3092d85d00b8f4`) Lean 4
 source trees. Continuous integration enforces three orthogonal checks across all
 mechanized proofs:

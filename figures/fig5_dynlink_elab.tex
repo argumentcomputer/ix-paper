@@ -1,4 +1,4 @@
-% Figure 3 (in §5.2): Dynamic Circuit Linking (ix_aggr Shapes 17-18, EvalAbi) & Experimental Elaboration
+% Figure 4 (in §8.2): Dynamic Circuit Linking (ix_aggr Shapes 17-18, EvalAbi) & Certified Statement Elaboration
 % Modular TikZ/PGF fragment for \input{figures/fig5_dynlink_elab.tex}.
 % Preamble requirements:
 %   \usepackage{amsmath,amssymb,graphicx,xcolor,tikz}
@@ -94,8 +94,8 @@
 
   \node[cbox=ixGreenEdge, fill=ixGreenFill, text width=5.15cm, below=0.54cm of fvk] (allow) {%
     \textbf{Consumer Policy \& Linkage Gate}\\
-    {\scriptsize Default-deny (\texttt{--allow-dynamic-circuit})}\\
-    {\scriptsize Paired \texttt{--elab-proof} (\texttt{outputAddr} match)}
+    {\scriptsize Default-deny (\texttt{ix dev verify --allow-dynamic-circuit})}\\
+    {\scriptsize Paired \texttt{ix dev verify --elab-proof} (\texttt{outputAddr} match)}
   };
 
   \node[cbox=ixGreenEdge, fill=ixGreenFill, text width=5.15cm, below=0.64cm of allow] (out) {%
@@ -133,7 +133,7 @@
 
   % Certified ElabClaim (9-arg VerifyParams, 4 pinned frontend-* VKs, paired via --elab-proof at consumer)
   \coordinate (underAggr) at ($(grpAggr.south)-(0,0.28)$);
-  \draw[arr] (elab.south) |- node[lbl, pos=0.73, fill=white, inner sep=1.5pt] {paired \texttt{--elab-proof} (\texttt{0xF8 0x02}, 4 pinned \texttt{frontend-*} VKs)} (corridorR |- underAggr) |- ($(allow.west)-(0,0.16)$);
+  \draw[arr] (elab.south) |- node[lbl, pos=0.73, fill=white, inner sep=1.5pt] {paired \texttt{ix dev verify --elab-proof} (\texttt{0xF8 0x02}, 4 pinned \texttt{frontend-*} VKs)} (corridorR |- underAggr) |- ($(allow.west)-(0,0.16)$);
 
   % Base IxVM-C & Shape 17 -> Shape 18
   \draw[arr] (sh17.south) -- (sh18.north);

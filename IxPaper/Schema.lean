@@ -1249,12 +1249,12 @@ def validateDomainInvariants (m : Manifest) : List String := Id.run do
     if fx.status == .measured && fx.v05Cleanroom.ixccMs.isNone then
       errs := errs.concat s!"ixcc_benchmarks.fixtures.{fx.id}: measured fixture missing v05_cleanroom.ixcc_ms"
   let oc := ixcc.outerCompiledVerifier
-  if oc.certMode != "0x01" then
-    errs := errs.concat s!"ixcc_benchmarks.outer_compiled_verifier.cert_mode: expected '0x01', got '{oc.certMode}'"
+  if oc.certMode != "0x03" then
+    errs := errs.concat s!"ixcc_benchmarks.outer_compiled_verifier.cert_mode: expected '0x03', got '{oc.certMode}'"
   if oc.zkElfSupported then
     errs := errs.concat "ixcc_benchmarks.outer_compiled_verifier.zk_elf_supported must be false"
-  if oc.shippedProfiles.length != 4 then
-    errs := errs.concat s!"ixcc_benchmarks.outer_compiled_verifier.shipped_profiles: expected len 4, got {oc.shippedProfiles.length}"
+  if oc.shippedProfiles.length != 8 then
+    errs := errs.concat s!"ixcc_benchmarks.outer_compiled_verifier.shipped_profiles: expected len 8, got {oc.shippedProfiles.length}"
   for sp in oc.shippedProfiles do
     if sp.hops < 1 then errs := errs.concat s!"ixcc.oc.{sp.profile}.hops < 1"
     if sp.logBlowup < 1 then errs := errs.concat s!"ixcc.oc.{sp.profile}.log_blowup < 1"

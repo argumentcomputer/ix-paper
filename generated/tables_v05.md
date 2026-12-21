@@ -19,7 +19,7 @@
 
 ## Table 5: Flagship Frontier Proofs (`g7e.24xlarge` Only)
 
-_`Margin` shows the depth-8 demonstration path (`257 B`, 256-theorem table `<= 262 B`); practical Merkle paths over unlimited environments (`d=32..64`) are `1--2 KiB`. `ElabFLT` is certified end-to-end via the 4 `VerifyParams`-ABI frontend circuits (`0xE8 0x0B` / `0xF8 0x02`). `ELF Verify` applies to transparent `--stark` proofs only._
+_`Margin` shows the depth-8 demonstration path (`257 B`, 256-theorem table `<= 262 B`); practical Merkle paths over unlimited environments (`d=32..64`) are `1--2 KiB`. `ElabFLT` (`IxonLite`) is certified over link-gate certificates across the 4 `VerifyParams`-ABI frontend circuits (`0xE8 0x0B` / `0xF8 0x02`, `ix dev verify --elab-proof`). `ELF Verify` applies to transparent `--stark` proofs only._
 
 | Workload | Toolchain | Source Scale | IxON Consts | IxCK 32c | Leaf+Aggr | 4-Hop | STARK / ZK | ELF Verify | Margin |
 |---|---|---|---:|---:|---:|---:|---|---:|---:|
@@ -38,8 +38,8 @@ _`Margin` shows the depth-8 demonstration path (`257 B`, 256-theorem table `<= 2
 | Trees & symbolic rewriting | 8 | 749.25 ms | 1.09x | 0.87x | 0.68x | 1.00x | 1.16x | 1.34x | 0.77x | 1.05x | 1.20x |
 | Unboxed arrays, crypto & verifier | 6 | 156.61 ms | 0.52x | 1.25x | 0.19x | 0.90x | 0.93x | — | 2.50x | 2.57x | 2.36x |
 | All certified RC workloads combined | 28 | 163.68 ms | 0.53x | 0.81x | 0.39x | 0.65x | 0.77x | 1.05x | 1.08x | 1.22x | 1.33x |
-| Pure bignums (--nat-cells vs. pure CakeML; staging) | 6 | [TBD: v0.5] | — | — | 0.02x | — | — | — | — | — | — |
-| Pure bignums (--nat-cells vs. GMP assembly peers; staging) | 6 | [TBD: v0.5] | 4.55x | 6.25x | — | 5.26x | — | — | 6.67x | 6.67x | 6.67x |
+| Pure bignums (Mode 0x03 --nat-cells vs. pure CakeML; directional ref.) | 6 | [TBD: v0.5] | — | — | 0.02x | — | — | — | — | — | — |
+| Pure bignums (Mode 0x03 --nat-cells vs. GMP assembly peers; directional ref.) | 6 | [TBD: v0.5] | 4.55x | 6.25x | — | 5.26x | — | — | 6.67x | 6.67x | 6.67x |
 
 ## Table 7 / Appendix A: IxON Serialization & Hashing Formats
 

@@ -15,14 +15,15 @@ Start with [paper.tex](paper.tex), [outline.md](outline.md), and
 
 ## Release 0.5 Pin Status
 
-- **Pinned repositories:** `ix` @ `eb7dcc1339`,
-  `CertiFRI` @ `784c2b89` (including consolidated `multi-stark/`),
+- **Pinned repositories:** `ix` @ `1427bcd81c`,
+  `CertiFRI` @ `64a17ec8` (including consolidated `multi-stark/`),
   `Blake3.lean` @ `3f8b8056`, and `soundcalc` @ `aa65454`.
 - **Assurance manifests:** All 10 SHA-256 definitional closure manifests in
-  `ix@eb7dcc1339` match their pinned Lean digests bit-for-bit with zero
+  `ix@1427bcd81c` match their pinned Lean digests bit-for-bit with zero
   `sorry`, zero `Lean.ofReduceBool`/`Lean.trustCompiler`, and zero custom
   axioms (`[propext, Classical.choice, Quot.sound]` only;
-  `CompiledIxVMClosureManifest`: 466 roots / 60,012 constants).
+  `CompiledIxVMClosureManifest`: 466 roots / 61,429 constants, SHA-256 prefix
+  `7f092388e653`).
 - **Measurements & scope:** Completed 1× RTX PRO 6000 Blackwell (96 GiB VRAM)
   4-hop blowup-32 (`lb=5`) runs for `Init+Std` and `Mathlib` (`IxVM-A` and
   `IxVM-C`), quiet-box `r8i.16xlarge` Lean Kernel Arena and complete 28/28
@@ -38,7 +39,7 @@ Start with [paper.tex](paper.tex), [outline.md](outline.md), and
 |---|---|
 | [paper.tex](paper.tex) | Complete Release 0.5 manuscript: abstract, Page-1 margin QR, sections, references, and Appendices A–C |
 | [outline.md](outline.md) | Authoritative Release 0.5 outline, section budgets, and drafting plan |
-| [claims.md](claims.md) | Claim-to-evidence ledger (`C01`–`C17`) anchored to `ix@eb7dcc1339`, `CertiFRI@784c2b89`, and `IxPaper/Manifest.lean` |
+| [claims.md](claims.md) | Claim-to-evidence ledger (`C01`–`C17`) anchored to `ix@1427bcd81c`, `CertiFRI@64a17ec8`, and `IxPaper/Manifest.lean` |
 | [IxPaper/Schema.lean](IxPaper/Schema.lean), [IxPaper/Manifest.lean](IxPaper/Manifest.lean) | Strongly typed Lean 4.34.1 measurement/QR schema, compile-time invariant guards, and manifest data (`IxPaper/Data/*.lean`) |
 | [generated/](generated/) | Deterministic LaTeX macros (`numbers_v05.tex`), tables (`tab_*.tex`), and vector QR codes (`qr_*.pdf`) |
 | [figures/](figures/README.md) | Vector TikZ/PGF architectural and proof-stack figures |

@@ -83,7 +83,7 @@
   \node[zk, text width=2.92cm, below=0.55cm of aiur.south west, anchor=north west] (ixvm) {%
     \textbf{\texttt{IxVM-C} {\scriptsize (\& \texttt{IxVM-A})}}\\
     {\scriptsize Universal Lean zkVM}\\
-    {\scriptsize fixed VKs ($20.9$\,MB \texttt{.ixa})}
+    {\scriptsize fixed VKs ($\VZeroFiveIxvmCPackageMB{}$\,MB \texttt{.ixa}, $\VZeroFiveIxvmCCircuits{}$ circ.)}
   };
   \node[zk, text width=2.84cm, right=0.22cm of ixvm] (dyn) {%
     \textbf{Dynamic Linked}\\
@@ -93,7 +93,7 @@
   \node[zk, text width=2.76cm, right=0.22cm of dyn] (elab) {%
     \textbf{\texttt{ElabClaim}}\\
     {\scriptsize UTF-8 stmt $\to$ \texttt{IxON}}\\
-    {\scriptsize 4 \texttt{frontend-*} (\texttt{0xF8 0x02})}
+    {\scriptsize 4 \texttt{frontend-*} (\texttt{0xF8 0x02}, \texttt{dev})}
   };
 
   \node[zk, text width=9.40cm, below=0.62cm of $(ixvm.south)!0.5!(elab.south)$] (aggr) {%
@@ -119,19 +119,19 @@
   \node[native, text width=5.65cm, anchor=north west] (x86) at (13.35, 0 |- aiur.north) {%
     \textbf{\texttt{IxCC} Native x86-64 Compiler}\\[1pt]
     {\scriptsize Ownership/FBIP, unboxed arrays, SSA}\\
-    {\scriptsize Static zero-libc ELF64 + \texttt{.ix.cert} \texttt{0x01}}\\
-    {\scriptsize Native replay: \texttt{verifySoundShipped}}
+    {\scriptsize Static zero-libc ELF64 + \texttt{.ix.cert} \texttt{0x03}}\\
+    {\scriptsize Grounded partial-corr.\ replay: \texttt{CellsGrounded}}
   };
   \node[grphdr=ixAmberEdge, above=0.14cm of x86.north west, anchor=south west] (hdrNat) {%
     Native x86-64 Backend (Forward-Refined)
   };
 
   \node[native, text width=5.65cm] (ver) at (x86.center |- shrink.center) {%
-    \textbf{Key-Pinning Verifier ELFs}\\[1pt]
-    {\scriptsize \texttt{OuterCompiledPinned} (1-hop $\texttt{lb}{=}4$) \&}\\
-    {\scriptsize \texttt{OuterTiling2CompiledPinned} (4-hop $\texttt{lb}{=}5$)}\\
-    {\scriptsize \textbf{Transparent-only} (\texttt{Ep1Bridge.verify\_sound})}\\
-    {\scriptsize ($\text{ELF exit }0 \iff \text{pinned spec accepts}$)}
+    \textbf{Key- \& Claim-Pinning Verifier ELFs}\\[1pt]
+    {\scriptsize 8 Mode~\texttt{0x03} ELFs: \texttt{OuterCompiledPinned},}\\
+    {\scriptsize \texttt{OuterTiling2*} \& 4 \texttt{claim-*} (\texttt{OuterClaim*})}\\
+    {\scriptsize \textbf{Transparent-only} (\texttt{Ep1Bridge.Cells.verify\_sound})}\\
+    {\scriptsize ($\text{in-ELF claim bind + claim-digest wrapper}$)}
   };
 
   % Compact self-contained legend cleanly below grpNat, aligned with margin box
@@ -211,7 +211,7 @@
 
   \draw[arr] (ixvm.south) -- (aggr.north -| ixvm.south);
   \draw[arr] (dyn.south) -- (aggr.north -| dyn.south);
-  \draw[arr] (elab.south) -- node[font=\tiny\itshape, text=linkblue, right=1.5pt] {paired} (aggr.north -| elab.south);
+  \draw[arr] (elab.south) -- node[font=\tiny\itshape, text=linkblue, right=1.5pt] {paired (\texttt{dev})} (aggr.north -| elab.south);
   \draw[darr] (aggr.south) -- node[dlbl, right=3pt] {PCD \& 4-hop link (conditional)} (shrink.north);
   \draw[darr] (shrink.south) -- node[dlbl, right=3pt] {Merkle binding (hash CR)} (margin.north);
 

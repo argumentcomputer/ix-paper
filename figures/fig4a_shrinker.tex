@@ -1,4 +1,4 @@
-% Figure 2 (in §5.2): 4-Hop Pure Formal Aiur Shrinker Ladder (lean-tiling2-v1, lb=5)
+% Figure 5 (in §8.3): 4-Hop Pure Formal Aiur Shrinker Ladder (lean-tiling2-v1, lb=5)
 % Modular TikZ/PGF fragment for \input{figures/fig4a_shrinker.tex}.
 {%
 \definecolor{linkblue}{RGB}{28,66,120}%
@@ -42,18 +42,18 @@
   \node[pbox=ixTealEdge, fill=ixTealFill, minimum width=2.05cm, right=0.20cm of h1] (h2) {%
     \textbf{Hop 2}\\
     {\scriptsize \texttt{FixedHop} $W{=}12$}\\
-    {\scriptsize $63$ circuits}\\
+    {\scriptsize $64$ tiled chips ($317$ circ.)}\\
     {\scriptsize 8-ary $\texttt{lb}{=}4,\; q{=}55$}
   };
   \node[pbox=ixTealEdge, fill=ixTealFill, minimum width=2.05cm, right=0.20cm of h2] (h3) {%
     \textbf{Hop 3}\\
     {\scriptsize \texttt{FixedHop} $W{=}12$}\\
-    {\scriptsize $14$ circuits}\\
+    {\scriptsize $14$ tiled chips ($309$ circ.)}\\
     {\scriptsize 8-ary $\texttt{lb}{=}4,\; q{=}55$}
   };
   \node[pbox=ixTealEdge, fill=ixTealFill, line width=0.95pt, minimum width=2.45cm, right=0.20cm of h3] (h4) {%
     \textbf{Hop 4 (Outer, $\texttt{lb}{=}5$)}\\
-    {\scriptsize \texttt{FixedHop} $W{=}20$, $4$ circ.}\\
+    {\scriptsize \texttt{FixedHop} $W{=}20$, $4$ chips ($316$ c.)}\\
     {\scriptsize Blowup-32 ($\rho{=}1/32$), 8-ary}\\
     {\scriptsize $q{=}44$ comp.\ / $q{=}45$ bal.}
   };

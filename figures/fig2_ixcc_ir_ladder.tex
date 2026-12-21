@@ -112,13 +112,13 @@
   };
   \node[zk, below=0.40cm of air] (cert) {%
     \textbf{\texttt{CompiledCert} (\texttt{.ixa} Package)}\\
-    {\scriptsize Shipped: \texttt{IxVM-C} ($20.9$\,MB, $560$ circuits,}\\
+    {\scriptsize Shipped: \texttt{IxVM-C} ($21.16$\,MB, $315$ circuits,}\\
     {\scriptsize $31$ allowlisted bindings) \& \texttt{FibCert} DLC}
   };
   \node[zk, below=0.40cm of cert] (elab) {%
     \textbf{Certified Frontend Circuits (\texttt{ElabClaim}, \texttt{0xF8 0x02})}\\
     {\scriptsize 4 \texttt{VerifyParams}-ABI \texttt{frontend-*} \texttt{.ixa}s (\texttt{FrontendLinkGateSound})}\\
-    {\scriptsize 124\,b byte-ROM; paired \texttt{ix verify --elab-proof} linkage}
+    {\scriptsize 124\,b byte-ROM; paired \texttt{ix dev verify --elab-proof} linkage}
   };
 
   % ---- Bottom Right (matching Figure 1!): Native x86-64 Backend ----
@@ -132,7 +132,7 @@
   \node[native, below=0.40cm of own] (cfg) {%
     \textbf{\texttt{Cfg} (Control-Flow Graph)}\\
     {\scriptsize Unboxed scalar arrays (\texttt{.w8}--\texttt{.w64}), 71-class RC allocator}\\
-    {\tiny \texttt{IxMP --bignat}: partial-replay / uncertified (\texttt{lowerRepBig} unproved)}
+    {\tiny Grounded \texttt{NatLib}/\texttt{IxMP} arbitrary-precision \texttt{Nat} (\texttt{natLib\_binop\_src\_sound})}
   };
   \node[native, below=0.40cm of cfg] (lir) {%
     \textbf{\texttt{Lir} / \texttt{Opt} (Validated SSA)}\\
@@ -140,11 +140,11 @@
   };
   \node[native, below=0.40cm of lir] (xv) {%
     \textbf{\texttt{Xv} (13--14 GPR IRC) $\to$ Static X86-64 ELF64}\\
-    {\scriptsize \texttt{PT\_LOAD} + 5 syscalls; \texttt{.ix.cert} \texttt{0x01} (\texttt{verifyBytesRc}: \texttt{.plain}/\texttt{.opt})}
+    {\scriptsize \texttt{PT\_LOAD} + 5 syscalls; \texttt{.ix.cert} \texttt{0x03} (\texttt{cellsGrounded\_shipped\_sound\_unconditional})}
   };
   \node[native, below=0.40cm of xv] (ep1) {%
-    \textbf{Key-Pinning Transparent Verifier ELFs (\texttt{Ep1Bridge})}\\
-    {\scriptsize \texttt{OuterCompiledPinned} (1-hop $\texttt{lb}{=}4$) \& \texttt{OuterTiling2CompiledPinned} (4-hop $\texttt{lb}{=}5$)}
+    \textbf{8 Key- \& Claim-Pinning Verifier ELFs (\texttt{Ep1Bridge.Cells})}\\
+    {\scriptsize \texttt{OuterCompiledPinned}, \texttt{OuterTiling2*} \& \texttt{OuterClaim*Pinned} (1-hop $\texttt{lb}{=}4$, 4-hop $\texttt{lb}{=}5$)}
   };
 
   % ---- Background Containers ----

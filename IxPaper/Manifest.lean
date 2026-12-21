@@ -34,7 +34,7 @@ def v05Manifest : Manifest :=
 #guard v05Manifest.ixccBenchmarks.fixtures.length == 34
 #guard v05Manifest.ixccBenchmarks.summarySuites.length == 7
 #guard v05Manifest.ixccBenchmarks.unboxedArrayAblation.length == 6
-#guard v05Manifest.ixccBenchmarks.outerCompiledVerifier.shippedProfiles.length == 4
+#guard v05Manifest.ixccBenchmarks.outerCompiledVerifier.shippedProfiles.length == 8
 #guard v05Manifest.ixonSerialization.formats.length == 5
 #guard v05Manifest.ixonSerialization.priorSystems.length == 4
 #guard (v05Manifest.truthlibCompleteness.tiers.foldl (fun acc t => acc + t.libraries.length) 0) == 29

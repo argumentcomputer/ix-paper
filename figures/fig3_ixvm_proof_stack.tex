@@ -1,4 +1,4 @@
-% Figure 5 (in §6): End-to-End IxVM Consistency Proof Stack (No-False Chain)
+% Figure 6 (in §9.3): End-to-End IxVM Consistency Proof Stack (No-False Chain)
 % Modular TikZ/PGF fragment for \input{figures/fig3_ixvm_proof_stack.tex}.
 % Preamble requirements:
 %   \usepackage{amsmath,amssymb,graphicx,xcolor,tikz}
@@ -48,58 +48,58 @@
 
   \node[layer=ixBlueEdge, fill=ixBlueFill, above=0.48cm of L0] (L1) {%
     \textbf{Layer 1: Certified Kernel \& Export (\texttt{IxCK} on Lean Source \& \texttt{IxON})}\\
-    {\scriptsize \texttt{checkSource} / $\mathrm{checkBytes}(E)\implies \exists\,\mathcal{M}\models E \;\land\; E\nvdash\bot$\; (\texttt{checkBytes\_no\_proof\_of\_False}, \texttt{ReaderStreamsTrace.compileCorrect})}
+    {\scriptsize $\mathrm{checkBytes}(E)\implies \exists\,\mathcal{M}\models E \;\land\; E\nvdash\bot$ under \texttt{[SetTheory V]}\; (\texttt{UniformFast}, \texttt{ReaderStreamsTrace.compileCorrect}, \texttt{CompileWritten})}
   };
 
   \node[layer=ixTealEdge, fill=ixTealFill, above=0.48cm of L1] (L2) {%
     \textbf{Layer 2: Compiler-to-AIR Refinement (\texttt{IxCK} $\to$ \texttt{IxCC} $\to$ \texttt{IxCCAiur} $\to$ \texttt{IxVM-C})}\\
-    {\scriptsize $\mathrm{AIR}_{\mathrm{IxVM}}\text{ sat}\implies \mathrm{Fir}\text{ eval}\implies E\nvdash\bot$\; (\texttt{CompiledDriverBridge}, \texttt{CompiledIxVM128}: \VZeroFiveCompiledIxvmSingleBits{}\,b 1-run / \VZeroFiveCompiledIxvmTwoRunBits{}\,b 2-run work)}
+    {\scriptsize $\mathrm{AIR}_{\mathrm{IxVM}}\text{ sat}\implies \mathrm{Fir}\text{ eval}\implies E\nvdash\bot$\; (\texttt{CompiledDriverBridge}, \texttt{CompiledIxVM128}: \VZeroFiveCompiledIxvmSingleBits{}\,b 1-run / \VZeroFiveCompiledIxvmTwoRunBits{}\,b 2-run hashing work)}
   };
 
   \node[layer=ixTealEdge, fill=ixTealFill, above=0.50cm of L2] (L3) {%
     \textbf{Layer 3: \texttt{CertiFRI} Protocol Soundness on $\mathbb{F}_{p^3}=\mathbb{F}_p[X]/(X^3-X-1)$}\\
-    {\scriptsize $\mathrm{verify}(\pi)\implies\mathrm{AIR}\text{ sat}$:\; \VZeroFiveCertiFriRbrBits{}\,b full-cap RBR (\VZeroFiveCertiFriGuardedRbrBits{}\,b guarded $\le 2^{23}/\texttt{lb}{=}4$); \VZeroFiveQromFullCapBits{}\,b full-cap QRO (\VZeroFiveQromConcreteBits{}\,b direct \texttt{IxVM-C} $\le 2^{23}$); \texttt{v6-zk} Lean-model HVZK (32\,B salts)}
+    {\scriptsize $\mathrm{verify}(\pi)\implies\mathrm{AIR}\text{ sat}$:\; \VZeroFiveCertiFriRbrBits{}\,b full-cap RBR (\VZeroFiveCertiFriGuardedRbrBits{}\,b guarded IOP); \VZeroFiveQromFullCapBits{}\,b full-cap QRO (\VZeroFiveQromConcreteBits{}\,b direct \texttt{--qrom64} \texttt{IxVM-C} only, binds fixed traces); Lean-model HVZK}
   };
 
   \node[layer=ixTealEdge, fill=ixTealFill, above=0.62cm of L3] (L4) {%
     \textbf{Layer 4: \VZeroFiveAggrShapes{}-Shape Recursive Aggregation \& Dynamic Linking (\texttt{ix\_aggr}, hand-authored \texttt{Aiur})}\\
-    {\scriptsize $\mathrm{DAG}\text{ sound}\land\text{shard-DAG acyclic}\land\texttt{EvalAbi}\text{ valid}$\; (\texttt{RecursionPcdDepth} \VZeroFiveCompiledIxvmTwoRunBits{}\,b under \texttt{ChildKnowledgeAfter}, \texttt{HashAcyclicity}, \texttt{FibCert} + 4 \texttt{frontend-*} VKs)}
+    {\scriptsize $\mathrm{DAG}\text{ sound}\land\texttt{TreeOrderDischarged}\land\texttt{EvalAbi}\text{ valid}$\; (\texttt{RelativizedAfter} generic / \texttt{ChildKnowledgeAfter} manifest \VZeroFiveCompiledIxvmTwoRunBits{}\,b, \texttt{FibCert} + 4 \texttt{frontend-*} VKs)}
   };
 
   \node[layer=ixGreenEdge, fill=ixGreenFill, above=0.62cm of L4] (L5) {%
     \textbf{Layer 5: \VZeroFiveShrinkerHops{}-Hop Outer Shrinker (\texttt{lean-tiling2-v1}, $\texttt{lb}{=}5$) \& Merkle Inclusion (\texttt{Ix.Margin})}\\
-    {\scriptsize Terminal outer STARK ($<500$\,KiB) mechanized: \VZeroFiveCompiledIxvmSingleBits{}\,b TR / \VZeroFiveOuterZkRomBits{}\,b ZK ROM; \VZeroFiveQromFullCapBits{}\,b QRO (\texttt{OuterSound}, \texttt{OuterZkSound});\; multi-hop \texttt{OuterTiling2MixedLink} \& hop-4 \texttt{fixedRoot} open;\; +\,1--2\,KiB (\VZeroFiveMarginProofBytes{}\,B demo) path}
+    {\scriptsize Terminal 1-call outer STARK ($<500$\,KiB): \VZeroFiveCompiledIxvmSingleBits{}\,b TR / \VZeroFiveOuterZkRomBits{}\,b ZK ROM; \VZeroFiveQromFullCapBits{}\,b QRO (\texttt{OuterSound}, \texttt{OuterZkSound});\; hop-4 TR \texttt{fixedRoot} checked offline;\; +\,1--2\,KiB (\VZeroFiveMarginProofBytes{}\,B demo) path}
   };
 
   \node[layer=ixAmberEdge, fill=ixAmberFill, above=0.56cm of L5] (L6) {%
-    \textbf{Layer 6: Self-Compiled Key-Pinning Verifier ELFs (\texttt{OuterCompiledPinned})}\\
-    {\scriptsize Transparent-only ELF64 exit $0 \iff$ pinned spec accepts (\texttt{OuterCompiledPinned}, \texttt{OuterTiling2CompiledPinned}, \texttt{Ep1Bridge.verify\_sound})}
+    \textbf{Layer 6: 8 Mode~\texttt{0x03} Key- \& Claim-Pinning Verifier ELFs (\texttt{OuterCompiled} / \texttt{OuterClaim*})}\\
+    {\scriptsize Transparent-only partial-corr.\ ELF64 (\texttt{\#1} on exit $0$) + claim-digest wrapper (\texttt{OuterCompiledPinned}, \texttt{OuterClaim*Pinned}, \texttt{Ep1Bridge.Cells.verify\_sound})}
   };
 
   % ---- Right Rail: Key Trust Boundaries & Open Hypotheses ----
   \node[trust, right=0.82cm of L0] (BF) {%
-    \textbf{Metatheory \& Conversion Scope}\\
-    $\mathsf{ZFC}{+}\omega$ inaccessibles; \texttt{IxCK} includes closed ($d{=}0$) eq.\ reflection; \texttt{Check} target provenance covers singletons \& \texttt{D7} ${<}128$
+    \textbf{Metatheory, Host Shims \& Scope}\\
+    $\mathsf{ZFC}{+}\omega$ inaccessibles; closed ($d{=}0$) eq.\ refl.; \texttt{Check} \texttt{no-False} covers singletons \& all \texttt{D7} (\texttt{D4}--\texttt{D6} open); host \texttt{ixck} 4 shims
   };
   \node[trust, right=0.82cm of L2] (B0) {%
-    \textbf{Out-of-Circuit VK \& Offline Gates}\\
-    Deterministic $\mathrm{vk}_{\mathrm{IxVM}}$ re-derivation (G\"odel boundary); \texttt{ix verify} checks STARK while CI replays compiler/pin closure gates
+    \textbf{Out-of-Circuit VK \& CLI Ledger}\\
+    Deterministic $\mathrm{vk}_{\mathrm{IxVM}}$ (G\"odel boundary); \texttt{AcceptPaths} 84-route CLI ledger (\texttt{--require-theorem} fails closed on offline CI/recursion gates)
   };
   \node[trust, right=0.82cm of L3] (B3) {%
     \textbf{Idealized Hash \& Hiding Models}\\
-    Byte-ROM (total work) \& ideal-sponge QRO for BLAKE3; HVZK covers Lean \texttt{v6-zk} model only (not Rust prover)
+    Byte-ROM (work $T$) \& ideal-sponge QRO (61.5\,b inner fixed cols.\ free); Lean-model HVZK ($2^{-109}{+}\varepsilon_L$; Rust prover uncert.\ in 0.5)
   };
   \node[trust, right=0.82cm of L4] (B2) {%
-    \textbf{Recursive PCD \& Frontend Linkage}\\
-    \texttt{ChildKnowledgeAfter} + fixed-key child dispatch extraction; \texttt{ElabClaim} (\texttt{0xF8 0x02}) paired via \texttt{--elab-proof} (\texttt{outputAddr} match)
+    \textbf{Recursive PCD \& \texttt{.dev} Frontend}\\
+    \texttt{RelativizedAfter} (3 \texttt{v6} gates + \texttt{hExec} + 6 decode/arity guards); \texttt{IxonLite} \texttt{ElabClaim} gated under \texttt{ix dev verify --elab-proof}
   };
   \node[trust, right=0.82cm of L5] (B1) {%
-    \textbf{4-Hop Link \& Margin Binding}\\
-    Uninstantiated \texttt{OuterTiling2MixedLink} \& un-evaluated hop-4 \texttt{FixedKeygen} root; textbook Merkle CR (\texttt{TruthLib} DA)
+    \textbf{4-Hop Offline Checks \& Margin DA}\\
+    Empty-export \texttt{OuterTiling2*Link} non-vacuity; offline hop run checks \& TR hop-4 \texttt{fixedRoot} (\texttt{fixedRootZk} open); Merkle CR (\texttt{TruthLib} DA)
   };
   \node[trust, right=0.82cm of L6] (B4) {%
-    \textbf{Execution \& Transparent-Only ELFs}\\
-    288-instr x86-64 model silicon-tested (80{,}408 checks, not Sail-proved); transparent \texttt{--stark} ELFs only; external stdin claim binding
+    \textbf{ISA, Partial Corr.\ \& Wrapper}\\
+    345-row x86-64 (288 community-Sail/\texttt{LNSym} mapped, 57 unmapped; 80{,}408 hw tests); \texttt{compact}/\texttt{balanced} TR ELFs only; caller policy/header check
   };
 
   % Place BOTH top headers aligned above the higher of L6.north and B4.north
@@ -127,16 +127,16 @@
         inner xsep=10pt, inner ysep=3.5pt, font=\scriptsize, anchor=north] (legend)
         at ([yshift=-0.24cm]botMid) {%
     \tikz[baseline=-0.5ex]\draw[arr] (0,0)--(0.60,0); Mechanized unconditional link \qquad\quad
-    \tikz[baseline=-0.5ex]\draw[carr] (0,0)--(0.60,0); Mechanized conditional on explicit / open hypothesis \qquad\quad
+    \tikz[baseline=-0.5ex]\draw[carr] (0,0)--(0.60,0); Mechanized conditional on explicit / offline hypothesis \qquad\quad
     \tikz[baseline=-0.5ex]\draw[tarr] (0,0)--(0.60,0); Trust boundary / scope assumption
   };
 
   % ---- Bottom-up Spine Arrows ----
   \draw[arr] (L0.north) -- (L1.south);
-  \draw[arr] (L1.north) -- (L2.south);
+  \draw[carr] (L1.north) -- node[clbl, right=3pt] {cond.\ on offline CI driver/link \& pin gates (\texttt{Blake3BindingOn})} (L2.south);
   \draw[arr] (L2.north) -- (L3.south);
-  \draw[carr] (L3.north) -- node[clbl, right=3pt] {cond.\ on \texttt{ChildKnowledgeAfter} \& child dispatches} (L4.south);
-  \draw[carr] (L4.north) -- node[clbl, right=3pt] {cond.\ on \texttt{OuterTiling2MixedLink} \& hop-4 \texttt{fixedRoot} (open)} (L5.south);
+  \draw[carr] (L3.north) -- node[clbl, right=3pt] {cond.\ on \texttt{ChildKnowledgeAfter} (manifest) or \texttt{OracleGateExtract} + \texttt{hExec}} (L4.south);
+  \draw[carr] (L4.north) -- node[clbl, right=3pt] {cond.\ on offline \texttt{OuterTiling2*Link} run checks \& hop-4 \texttt{fixedRoot}} (L5.south);
   \draw[arr] (L5.north) -- node[clbl, right=3pt, text=linkblue] {transparent \texttt{--stark} ELFs} (L6.south);
 
   % ---- Boundary Connectors ----

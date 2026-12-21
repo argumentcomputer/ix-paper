@@ -19,7 +19,7 @@ def ixonSerialization : IxonSerialization :=
           v05Pin :=
             { initStdRawMb := some 260.6
               mathlibRawMb := some 2405.2
-              notes := some "Role-bound v5 .ixe artifacts on eb7dcc1339: Init+Std = 260,567,743 B (248.5 MiB / 260.6 MB, 100,402 unique constants); Mathlib = 2.24 GiB (2,405.2 MB, 689,237 unique constants, 2.62x smaller than lean4export NDJSON; prior 122.7 / 1,195.5 MB references were anonymous v4)." }
+              notes := some "Role-bound v5 .ixe artifacts on 1427bcd81c: Init+Std = 260,567,743 B (248.5 MiB / 260.6 MB, 100,402 unique constants); Mathlib = 2.24 GiB (2,405.2 MB, 689,237 unique constants, 2.62x smaller than lean4export NDJSON; prior 122.7 / 1,195.5 MB references were anonymous v4)." }
           priorReference :=
             { initStdRawMb := some 122.7
               initStdZstd3Mb := some 54.4

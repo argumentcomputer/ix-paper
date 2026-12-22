@@ -9,7 +9,7 @@ namespace IxPaper.Data
 
 def pins : ManifestPins :=
   { status := .partial_
-    ixCommit := "c4a3bcaaefe048fac622e278b5164e2846661cd1"
+    ixCommit := "f3530f17a7a6baadac639eac3e01c5d884bc6245"
     certifriCommit := "64a17ec8d298f210850c74394c3092d85d00b8f4"
     soundcalcCommit := "aa65454"
     blake3Commit := some "3f8b805614a0bae1c033469ff893a8f0ee85f601"
@@ -80,10 +80,10 @@ def pins : ManifestPins :=
         truthlibCatalog :=
           { repo := "https://github.com/argumentcomputer/ix"
             toolchain := "leanprover/lean4:v4.34.1"
-            commit := "c4a3bcaaefe048fac622e278b5164e2846661cd1"
+            commit := "f3530f17a7a6baadac639eac3e01c5d884bc6245"
             status := .partial_
             unrefereed := false
-            notes := some "Prototype TruthLib ecosystem catalog (ix-corpus-v4 on c4a3bcaaef: 120 candidate git packages, 4 excluded, 78 native member drivers; 29-library paper cohort for the companion TruthLib paper)." } } }
+            notes := some "Prototype TruthLib ecosystem catalog (ix-corpus-v4 on f3530f17a7: 120 candidate git packages, 4 excluded, 77 native member drivers; 29-library paper cohort for the companion TruthLib paper)." } } }
 
 def securityProfile : SecurityProfile :=
   { protocolVersion := "v6"
@@ -193,7 +193,7 @@ def securityProfile : SecurityProfile :=
     ix10Roadmap :=
       { targetWindow := "Early 2027"
         protocolVersion := "v7"
-        extensionField := "Goldilocks F_{p^5}"
+        extensionField := "Goldilocks F_{p^5} = F_p[X]/(X^5 - 3)"
         hashFunction := "BLAKE2b-512 (RFC 7693, 64-byte digest)"
         pcsScheme := "Akita transparent Module-SIS PCS (ePrint 2026/1983)"
         targetRomBits := 256

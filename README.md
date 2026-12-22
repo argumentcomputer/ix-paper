@@ -15,11 +15,11 @@ Start with [paper.tex](paper.tex), [outline.md](outline.md), and
 
 ## Release 0.5 Pin Status
 
-- **Pinned repositories:** `ix` @ `c4a3bcaaef`,
+- **Pinned repositories:** `ix` @ `f3530f17a7` (identical runtime, kernel, compiler, circuit, key, ELF, and closure-manifest tree to benchmark snapshot `c4a3bcaaef`),
   `CertiFRI` @ `64a17ec8` (including consolidated `multi-stark/`),
   `Blake3.lean` @ `3f8b8056`, and `soundcalc` @ `aa65454`.
 - **Assurance manifests:** All 10 SHA-256 definitional closure manifests in
-  `ix@c4a3bcaaef` match their pinned Lean digests bit-for-bit with zero
+  `ix@f3530f17a7` match their pinned Lean digests bit-for-bit with zero
   `sorry`, zero `Lean.ofReduceBool`/`Lean.trustCompiler`, and zero custom
   axioms (`[propext, Classical.choice, Quot.sound]` only;
   `CompiledIxVMClosureManifest`: 466 roots / 61,429 constants, SHA-256 prefix
@@ -41,7 +41,7 @@ Start with [paper.tex](paper.tex), [outline.md](outline.md), and
 |---|---|
 | [paper.tex](paper.tex) | Complete Release 0.5 manuscript: abstract, Page-1 margin QR, sections, references, and Appendices A–C |
 | [outline.md](outline.md) | Authoritative Release 0.5 outline, section budgets, and drafting plan |
-| [claims.md](claims.md) | Claim-to-evidence ledger (`C01`–`C17`) anchored to `ix@c4a3bcaaef`, `CertiFRI@64a17ec8`, and `IxPaper/Manifest.lean` |
+| [claims.md](claims.md) | Claim-to-evidence ledger (`C01`–`C17`) anchored to `ix@f3530f17a7`, `CertiFRI@64a17ec8`, and `IxPaper/Manifest.lean` |
 | [IxPaper/Schema.lean](IxPaper/Schema.lean), [IxPaper/Manifest.lean](IxPaper/Manifest.lean) | Strongly typed Lean 4.34.1 measurement/QR schema, compile-time invariant guards, and manifest data (`IxPaper/Data/*.lean`) |
 | [generated/](generated/) | Deterministic LaTeX macros (`numbers_v05.tex`), tables (`tab_*.tex`), and vector QR codes (`qr_*.pdf`) |
 | [figures/](figures/README.md) | Vector TikZ/PGF architectural and proof-stack figures |

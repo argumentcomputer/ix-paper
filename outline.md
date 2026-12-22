@@ -55,7 +55,7 @@ whole-library GPU proving across both virtual machines. Finally, Sections 9 and
 
 **Release 0.5 scope and the path to Ix 1.0.** This working draft documents and
 evaluates **Ix Release 0.5**, a reproducible pre-1.0 snapshot of the stack
-(`ix@c4a3bcaaef`, `CertiFRI@64a17ec8`): the $\alpha$-invariant `IxON v5` wire
+(`ix@f3530f17a7`, `CertiFRI@64a17ec8`): the $\alpha$-invariant `IxON v5` wire
 format, the set-theoretically grounded `IxCK` kernel with uniform checked
 inductives, the dual-target `IxCC` compiler (already shipping certified
 `1.3–31.5 KB` zero-`libc` static x86-64 userspace ELFs under `seccomp` mode 2
@@ -1555,7 +1555,7 @@ concrete infrastructure primitives (developed further across our companion
    root (`E8 00`). Aggregating formal mathematics (`Mathlib`, `AnthropicFLT`,
    and frontier formalizations) alongside verified software specifications into
    one recursively proved cross-toolchain omnilib, **`TruthLib`** (prototyped in
-   Release 0.5 across a 120-package ecosystem catalog with 78 native drivers;
+   Release 0.5 across a 120-package ecosystem catalog with 77 native drivers;
    Appendix C), replaces per-theorem sub-500 KiB STARKs with **1–2 kB
    (`1,028–2,056 B`) post-quantum BLAKE3 Merkle inclusion paths** over
    $2^{32}\text{--}2^{64}$ declarations (§9). Unlike a standalone STARK, which
@@ -1774,7 +1774,7 @@ post-quantum assumptions:
 | Certificate Regime | Per-Claim Size | Setup & Key Provenance | Security (Post-Quantum / Classical) | Inputs, Verification & Coordination |
 | :--- | :--- | :--- | :--- | :--- |
 | Pairing SNARK (Groth16 / BLS12-381 PLONK) | $128\text{--}256\text{ B}$ (G16) / ${\sim}400\text{--}800\text{ B}$ | Multi-MB to multi-GB SRS ceremony; 1-of-$N$ toxic waste | $0\text{ b}$ PQ / $95.4\text{--}113.44\text{ b}$ classical | Dynamic inputs; ms pairings; global SRS trust (`ix legacy`) |
-| Standalone Ix zkSTARK (`CertiFRI` `v6` / `v6-zk`) | $404\text{--}474\text{ KiB}$ ($<100\text{ KiB}$ 1.0) | Deterministic from source (0 ceremony, 0 toxic waste) | $61.5\text{ b}$ QROM / $123.7\text{--}124\text{ b}$ ROM | Dynamic inputs; $3.4\text{--}3.7\text{ ms}$ Rust; zero shared state |
+| Standalone Ix zkSTARK (`CertiFRI` `v6` / `v6-zk`) | $402\text{--}474\text{ KiB}$ ($<100\text{ KiB}$ 1.0) | Deterministic from source (0 ceremony, 0 toxic waste) | $61.5\text{ b}$ QROM / $123.7\text{--}124\text{ b}$ ROM | Dynamic inputs; $2.9\text{--}3.1\text{ ms}$ Rust; zero shared state |
 | Coordinated STARK root + Merkle path (`Ix.Margin`) | **$257\text{ B}$** ($256$ thms) / **$2{,}056\text{ B}$** ($2^{64}$ thms) | Deterministic STARK VK + public 32-B root $R$ | Post-quantum BLAKE3 + outer STARK QROM | **Static batch**; $\mu$s ($8\text{--}64$ B3 hashes); shared root $R$ & DA |
 
 The two mechanisms are *not* equivalent for general stateful or interactive
@@ -1783,7 +1783,7 @@ can generate succinct proofs for *new, dynamically chosen inputs* against the
 fixed SRS, whereas a STARK-certified Merkle root $R$ is *static* once published,
 committing only to the fixed finite batch of claims aggregated in that epoch
 (proving a computation on fresh inputs requires a new standalone
-$404\text{--}474$ KiB zkSTARK today, or $<100$ KiB under Ix 1.0's `Akita`
+$402\text{--}474$ KiB zkSTARK today, or $<100$ KiB under Ix 1.0's `Akita`
 lattice compression; §4.3). Mathematical theorems, however, have no dynamic
 runtime inputs: once proved inside an epoch catalog, a theorem's statement and
 truth value are fixed permanently. Where a pairing verifier agrees out of band
@@ -2094,7 +2094,7 @@ The table below compares `ixon-v5` across `Init+Std` and `Mathlib` against Lean
 4's native `.olean` region dumps, `lean4export` NDJSON 3.1 (used by
 `nanoda_lib`, `Comparator`, and `con-leche`), and `HashMath` (Schlesinger,
 2026) in both full-shattering (Mode A) and shared-DAG-only (Mode B) regimes.
-Measured `v0.5` serialization footprints on Lean `v4.34.1` at `c4a3bcaaef`
+Measured `v0.5` serialization footprints on Lean `v4.34.1` at `f3530f17a7`
 (`bytes / 1e6`; `IxON` v5 reports full role-bound `.ixe` containers across
 Segments 0–7 alongside anonymous Segment 0–3 checking prefix sizes in
 parentheses)[^format-notes]:
@@ -2258,7 +2258,7 @@ external cryptographic FFI calls.
 Each shipped binary hard-codes its outer verifying-key digest
 (`blake3KeyDigest32`) and enforces `rejectInactivePreprocessed := true`, while
 the four `claim-*` binaries additionally deserialize and check `Ix.Claim` bytes
-in-ELF (`Scripts/Ep1/elf-digests.txt` on commit `c4a3bcaaef`):
+in-ELF (`Scripts/Ep1/elf-digests.txt` on commit `f3530f17a7`):
 
 | Profile | Lowering (`hops`, `lb`, region) | ELF size (B) | Pinned VK BLAKE3 prefix | ELF BLAKE3 prefix | Entry & 124-bit Route D soundness theorem |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -2300,7 +2300,7 @@ Clang (`-O3`), and GCC (`-O3`). Scalar loops run under the in-process `Entry`
 timing harness to isolate tight loops from process spawn latency; the four
 heap-allocating suites run under the full-process `Lifecycle` (`Process`)
 harness across 5 warm iterations after 1 warmup (`getrusage` wall time and peak
-RSS). Static audit of `IxCC` on `c4a3bcaaef` (`IxCC/nix/ci-coverage.json`,
+RSS). Static audit of `IxCC` on `f3530f17a7` (`IxCC/nix/ci-coverage.json`,
 `IxCC/IxCC/Tools/BuildGraph.lean`) records `1,340` production modules in
 `closure ["IxCC"]`, `2,329` CI-covered modules (`2,175` proof + `89` grounding +
 `65` target), `9,220` proof + `655` grounding + `349` target axiom assertions,
@@ -2371,13 +2371,13 @@ package (`315` circuits, `31` allowlisted bindings, $2^{39}$ row cap,
 $2^{62} - 1$ fuel-erasure minimum, `chosen_max_degree = 4`, package BLAKE3
 `1bce568f5a16...`) cuts VM-specific refinement proof volume by $3.9\times$ while
 closing the initial $31.47\times$ unoptimized FFT gap to within
-$1.31\times\text{--}1.35\times$ of hand-authored `IxVM-A` on identical
+$1.35\times$ in leaf-and-aggregation proving ($1.30\text{--}1.32\times$ 4-hop E2E) of hand-authored `IxVM-A` on identical
 single-SHA 31-shard schedules on a single NVIDIA RTX PRO 6000 Blackwell (96 GiB
 VRAM):
 
 | Ablation Dimension | Hand-Authored `IxVM-A` (`aggregation-a`) | Compiled `IxVM-C` (`IxCCAiur` + `aggregation-c`) | Delta / Ratio |
 | :--- | :--- | :--- | :--- |
-| VM source & refinement proofs (`c4a3bcaaef`) | `IxVM_A` `63,725` LOC (`150` mods) + `IxVM_A_Refinement` **`440,101` LOC** (`669` mods) | `IxCCAiur/IxVM/` **`112,596` LOC** (`26` mods) atop reusable `IxCCAiur` (`1,191,847` LOC, `844` mods) | **$3.9\times$ less** VM-specific proof |
+| VM source & refinement proofs (`f3530f17a7`) | `IxVM_A` `63,725` LOC (`150` mods) + `IxVM_A_Refinement` **`440,101` LOC** (`669` mods) | `IxCCAiur/IxVM/` **`112,596` LOC** (`26` mods) atop reusable `IxCCAiur` (`1,191,847` LOC, `844` mods) | **$3.9\times$ less** VM-specific proof |
 | `Reveal` / `Contains` Exact FFT *(pre-freeze)* | `1.00`$\times$ | `1.08`$\times$ / `1.09`$\times$ (pre-pointer-boxing) | Near-parity |
 | `Init+Std` unoptimized $\to$ + hot grouping *(pre-freeze)* | `1.00`$\times$ | `31.47`$\times \to$ `14.67`$\times$ (Exact FFT before `ptrEq` + `InlineFuse` + `DegreeBudget`) | `-53%` from grouping alone |
 | `Init+Std` GPU prove (`3` shards, `1x` RTX PRO 6000) | **`7m 59s`** (`478.8 s` leaf+aggr; `13m 42s` TR `407.7 KiB` / `15m 52s` ZK `461.4 KiB`) | `14m 19s` (`859.1 s` leaf+aggr, auto-bind; `19m 35s` TR `406.8 KiB` / `21m 47s` ZK `468.3 KiB`) | `1.79`$\times$ leaf+aggr; `1.37–1.43`$\times$ E2E |
@@ -2389,7 +2389,7 @@ VRAM):
 ### C.1 Axiom Hygiene, Kernel Replay, and Definitional Closure Manifests
 
 Every theorem, definition, and audit predicate listed in this appendix is
-checked directly against the Release 0.5 `ix` (`c4a3bcaaefe048fac622e278b5164e2846661cd1`)
+checked directly against the Release 0.5 `ix` (`f3530f17a7a6baadac639eac3e01c5d884bc6245`)
 and `CertiFRI` (`64a17ec8d298f210850c74394c3092d85d00b8f4`) Lean 4
 source trees. Continuous integration enforces three orthogonal checks across all
 mechanized proofs:

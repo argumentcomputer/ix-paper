@@ -151,14 +151,14 @@ def ixonSerialization : IxonSerialization :=
           status := .measured
           unitOrInitStd := "12.6 s native / 45.9 s ixck (16t)"
           mathlibScope := "99.97% / 100% safe"
-          runtimeRef := "2.91 m CPU / 45m 44s--60m 15s GPU"
+          runtimeRef := "2.91 m 32t W / 45m 44s--60m 15s GPU"
           peakRamRef := "15.1--23.5 GiB / 95.0 GiB GPU" } ] }
 
 def truthlibCompleteness : TruthLibCompleteness :=
   { catalogRevision := "ix-corpus-v4"
     catalogPackages := 120
     excludedPackages := 4
-    nativeDrivers := 78
+    nativeDrivers := 77
     paperCohortCount := 29
     status := .partial_
     tiers :=

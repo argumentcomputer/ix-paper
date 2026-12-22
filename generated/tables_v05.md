@@ -8,12 +8,12 @@
 
 | Corpus | EC2 Instance | GPU Slice | Shards | Leaf+Aggr | 4-Hop TR / ZK | Total Wall TR / ZK | STARK / ZK (KiB) | Verify (Rust ms / Dual s) | Cost ($) |
 |---|---|---|---:|---:|---|---|---|---:|---:|
-| Init+Std | `g7e.8xlarge` | 1x RTX PRO 6000 Blackwell (96 GB) | 3 | 859.1 s | 309.5 s / 440.8 s | 1,175.0 s / 1,307.0 s | 406.8 KiB / 468.3 KiB | 3.07 ms / 2.9 s | [TBD: v0.5 pin] |
+| Init+Std | `g7e.8xlarge` | 1x RTX PRO 6000 Blackwell (96 GB) | 3 | 859.1 s | 309.5 s / 440.8 s | 1,175.0 s / 1,307.0 s | 406.8 KiB / 468.3 KiB | 3.07 ms / 2.9 s | 1.72 |
 | Init+Std | `g7e.24xlarge` | 4x RTX PRO 6000 Blackwell (384 GB) | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] / [TBD: v0.5 pin] | [TBD: v0.5 pin] / [TBD: v0.5 pin] | [TBD: v0.5 pin] |
 | Init+Std | `p5en.48xlarge` | 1x H200 (141 GB, 1/8 p5en.48xlarge) | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] / [TBD: v0.5 pin] | [TBD: v0.5 pin] / [TBD: v0.5 pin] | [TBD: v0.5 pin] |
 | Init+Std | `p5en.48xlarge` | 4x H200 (564 GB, 4/8 p5en.48xlarge) | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] / [TBD: v0.5 pin] | [TBD: v0.5 pin] / [TBD: v0.5 pin] | [TBD: v0.5 pin] |
 | Init+Std | `r8i.16xlarge` | CPU-only (64 vCPU) | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] / [TBD: v0.5 pin] | [TBD: v0.5 pin] / [TBD: v0.5 pin] | [TBD: v0.5 pin] |
-| Mathlib | `g7e.8xlarge` | 1x RTX PRO 6000 Blackwell (96 GB) | 31 | 3,191.6 s | 310.7 s / 439.9 s | 3,615.0 s / 3,744.0 s | 401.8 KiB / 466.4 KiB | 3.09 ms / 2.8 s | [TBD: v0.5 pin] |
+| Mathlib | `g7e.8xlarge` | 1x RTX PRO 6000 Blackwell (96 GB) | 31 | 3,191.6 s | 310.7 s / 439.9 s | 3,615.0 s / 3,744.0 s | 401.8 KiB / 466.4 KiB | 3.09 ms / 2.8 s | 5.29 |
 | Mathlib | `g7e.24xlarge` | 4x RTX PRO 6000 Blackwell (384 GB) | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] / [TBD: v0.5 pin] | [TBD: v0.5 pin] / [TBD: v0.5 pin] | [TBD: v0.5 pin] |
 | Mathlib | `p5en.48xlarge` | 8x H200 (1.13 TB, full p5en.48xlarge) | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] / [TBD: v0.5 pin] | [TBD: v0.5 pin] / [TBD: v0.5 pin] | [TBD: v0.5 pin] |
 
@@ -24,10 +24,10 @@ _`Margin` shows the depth-8 demonstration path (`257 B`, 256-theorem table `<= 2
 | Workload | Toolchain | Source Scale | IxON Consts | IxCK 32c | Leaf+Aggr | 4-Hop | STARK / ZK | ELF Verify | Margin |
 |---|---|---|---:|---:|---:|---:|---|---:|---:|
 | Anthropic Fermat's Last Theorem | Lean v4.33.1 | 60,474 mods / 49.7 GB .olean | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] / [TBD: v0.5 pin] | [TBD: v0.5 pin] | 257 B |
-| Statement Elaboration (ElabFLT) | Lean v4.33.1 | 252 B UTF-8 stmt -> 232 B IxON | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] / [TBD: v0.5 pin] | [TBD: v0.5 pin] | 257 B |
+| Statement Elaboration (ElabFLT) | Lean v4.33.1 | 252 B UTF-8 stmt -> 232 B IxON | 138 | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] / [TBD: v0.5 pin] | [TBD: v0.5 pin] | 257 B |
 | OpenAI NavierStokesAndEuler* | Lean v4.34.0-rc2 | 2,659 files / 58,510 LOC | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] / [TBD: v0.5 pin] | [TBD: v0.5 pin] | 257 B |
 | Full Alpoge Riemann (grh-lean)* | Lean v4.35.0 | 1,601 files / 590,005 LOC | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] / [TBD: v0.5 pin] | [TBD: v0.5 pin] | 257 B |
-| Minified GRH Closure* | Lean v4.35.0 | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] / [TBD: v0.5 pin] | [TBD: v0.5 pin] | 257 B |
+| Compact GRH (grh-compact)* | Lean v4.35.0 | 796 files / 112,854 LOC | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] / [TBD: v0.5 pin] | [TBD: v0.5 pin] | 257 B |
 
 ## Table 6: Headline `IxCC` Compiler Performance (`ixcc-rc-opt / peer`, `< 1.00x` = faster, lower is better)
 
@@ -45,8 +45,8 @@ _`Margin` shows the depth-8 demonstration path (`257 B`, 256-theorem table `<= 2
 
 | Format | Alpha-Inv | Verified | Init+Std Raw (v0.5 / ref) | Init+Std zstd-19 (v0.5 / ref) | Mathlib Raw (v0.5 / ref) | Mathlib zstd-19 (v0.5 / ref) |
 |---|:-:|:-:|---|---|---|---|
-| IxON (.ixe v5) | Yes | Yes | 260.6 MB (ref: 122.7 MB) | [TBD] (ref: 38.1 MB) | 2,405.2 MB (ref: 1,195.5 MB) | [TBD] (ref: 443.7 MB) |
-| Lean 4 .olean | No | No | [TBD] (ref: —) | [TBD] (ref: 139.6 MB) | [TBD] (ref: —) | [TBD] (ref: 929.8 MB) |
-| lean4export (NDJSON 3.1) | No | No | [TBD] (ref: 622.4 MB) | [TBD] (ref: 69.5 MB) | [TBD] (ref: 6,342.7 MB) | [TBD] (ref: 675.0 MB) |
-| HashMath Mode A (Full Shatter >33 B) | Yes | No | [TBD] (ref: 958.7 MB) | [TBD] (ref: 832.7 MB) | [TBD] (ref: 9,280.1 MB) | [TBD] (ref: —) |
-| HashMath Mode B (DAG Shatter >33 B) | Yes | No | [TBD] (ref: 451.4 MB) | [TBD] (ref: 161.1 MB) | [TBD] (ref: 4,262.7 MB) | [TBD] (ref: 1,999.1 MB) |
+| IxON (.ixe v5) | Yes | Yes | 260.6 MB (ref: 122.7 MB) | 111.8 MB (ref: 38.1 MB) | 2,410.1 MB (ref: 1,195.5 MB) | 1,160.1 MB (ref: 443.7 MB) |
+| Lean 4 .olean | No | No | 677.9 MB (ref: —) | 167.1 MB (ref: 139.6 MB) | 5,624.7 MB (ref: —) | 1,437.1 MB (ref: 929.8 MB) |
+| lean4export (NDJSON 3.1) | No | No | 596.7 MB (ref: 622.4 MB) | 66.4 MB (ref: 69.5 MB) | 6,184.4 MB (ref: 6,342.7 MB) | 655.9 MB (ref: 675.0 MB) |
+| HashMath Mode A (Full Shatter >33 B) | Yes | No | 942.8 MB (ref: 958.7 MB) | 820.6 MB (ref: 832.7 MB) | 9,232.5 MB (ref: 9,280.1 MB) | 8,427.6 MB (ref: —) |
+| HashMath Mode B (DAG Shatter >33 B) | Yes | No | 443.1 MB (ref: 451.4 MB) | 178.3 MB (ref: 161.1 MB) | 4,283.2 MB (ref: 4,262.7 MB) | 2,075.9 MB (ref: 1,999.1 MB) |

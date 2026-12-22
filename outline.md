@@ -259,9 +259,9 @@ identical IxON constants, regardless of the naming of source-level variables,
 universes, modules, or aliases. On our pinned Mathlib 4 snapshot (`v4.34.1`,
 commit `d13f23b7`; 783,115 Lean declarations expanding to 790,175 named constant
 entries), $\alpha$-invariance collapses 12.8% of the library (more than 100,900
-aliased or duplicate lemmas) into 689,237 unique anonymous constants (`2.24 GiB`
-as a role-bound `.ixe` bundle, $2.62\times$ smaller than `lean4export`'s
-`5.9 GiB` NDJSON stream), directly saving work in the kernel and zero-knowledge
+aliased or duplicate lemmas) into 689,237 unique anonymous constants (`2,410.1 MB` / `2.24 GiB`
+as a role-bound `.ixe` bundle, $2.57\times$ smaller than `lean4export`'s
+`6,184.4 MB` / `5.76 GiB` NDJSON stream and $4.92\times$ smaller on its `1,256.2 MB` anonymous checking prefix), directly saving work in the kernel and zero-knowledge
 proving protocol.
 
 However, Ix does not discard name-relevant and other display metadata, but
@@ -2094,10 +2094,10 @@ The table below compares `ixon-v5` across `Init+Std` and `Mathlib` against Lean
 4's native `.olean` region dumps, `lean4export` NDJSON 3.1 (used by
 `nanoda_lib`, `Comparator`, and `con-leche`), and `HashMath` (Schlesinger,
 2026) in both full-shattering (Mode A) and shared-DAG-only (Mode B) regimes.
-Pinned `v0.5` re-measurement slots (including the measured `260.6 MB` role-bound
-`ixon-v5` `Init+Std` `.ixe`, versus `122.7 MB` in anonymous `v4` prior to inline
-`PropWhen`/`AllMode` binder tables and bound role metadata) appear alongside
-prior reference corpus measurements in parentheses[^format-notes]:
+Measured `v0.5` serialization footprints on Lean `v4.34.1` at `c4a3bcaaef`
+(`bytes / 1e6`; `IxON` v5 reports full role-bound `.ixe` containers across
+Segments 0–7 alongside anonymous Segment 0–3 checking prefix sizes in
+parentheses)[^format-notes]:
 
 | Dimension | `.olean` | `lean4export` | `HashMath` Mode A | `HashMath` Mode B | `IxON` v5 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -2105,17 +2105,17 @@ prior reference corpus measurements in parentheses[^format-notes]:
 | $\alpha$-invariant ID | No (nominal) | No (seq. IDs) | Yes (SHA-256) | Yes (SHA-256) | **Yes (BLAKE3)** |
 | Subterm sharing | Heap pointers | Exporter `ie` | Global DHT ($>33$ B) | DAG DHT ($>33$ B) | **Certified 3-phase** |
 | Verified codec | No | No | No | No | **Yes (`IxCK`)** |
-| `Init+Std` raw (MB) | -- | `[TBD]` (622.4) | `[TBD]` (958.7) | `[TBD]` (451.4) | **260.6** (122.7 v4) |
-| `Init+Std` `zstd -3` (MB) | -- | `[TBD]` (106.9) | `[TBD]` (904.3) | `[TBD]` (212.7) | `[TBD]` (**54.4**) |
-| `Init+Std` `zstd -19` (MB) | `[TBD]` (139.6) | `[TBD]` (69.5) | `[TBD]` (832.7) | `[TBD]` (161.1) | `[TBD]` (**38.1**) |
-| `Mathlib` raw (MB) | -- | `[TBD]` (6,342.7) | `[TBD]` (9,280.1) | `[TBD]` (4,262.7) | **2,405.2** (1,195.5 v4) |
-| `Mathlib` `zstd -3` (MB) | `[TBD]` (1,038.6) | `[TBD]` (1,043.8) | `[TBD]` (9,073.4) | `[TBD]` (2,413.8) | `[TBD]` (**621.4**) |
-| `Mathlib` `zstd -19` (MB) | `[TBD]` (929.8) | `[TBD]` (675.0) | `[TBD]` (--) | `[TBD]` (1,999.1) | `[TBD]` (**443.7**) |
-| `Mathlib` bodies raw (MB) | -- | -- | `[TBD]` (5,910.1) | -- | `[TBD]` (**882.2**) |
-| `Mathlib` bodies `zstd -19` (MB) | -- | -- | `[TBD]` (5,263.7) | -- | `[TBD]` (**194.2**) |
+| `Init+Std` raw (MB) | 677.9 | 596.7 | 942.8 | 443.1 | **260.6** (129.6 anon) |
+| `Init+Std` `zstd -3` (MB) | 201.2 | 102.2 | 889.0 | 224.6 | **146.0** (56.4 anon) |
+| `Init+Std` `zstd -19` (MB) | 167.1 | 66.4 | 820.6 | 178.3 | **111.8** (39.6 anon) |
+| `Mathlib` raw (MB) | 5,624.7 | 6,184.4 | 9,232.5 | 4,283.2 | **2,410.1** (1,256.2 anon) |
+| `Mathlib` `zstd -3` (MB) | 1,718.1 | 1,014.5 | 9,022.0 | 2,429.7 | **1,465.5** (636.6 anon) |
+| `Mathlib` `zstd -19` (MB) | 1,437.1 | 655.9 | 8,427.6 | 2,075.9 | **1,160.1** (456.0 anon) |
+| `Mathlib` bodies raw (MB) | -- | -- | 5,880.6 | -- | **1,204.0** (480.7 hash-free) |
+| `Mathlib` bodies `zstd -19` (MB) | -- | -- | 5,249.6 | -- | **415.5** (259.5 hash-free) |
 | Round-trip fidelity | Exact (Lean) | Lossy `ie` | Partial | Partial | **Exact (Segments 4–5)** |
 
-[^format-notes]: Stock `lean4export` omits `isInternal` roots (`13,630` declarations in `Init+Std` and `64,538` in `Mathlib`) and keys its `ie` sharing table on `Expr.eqv`, overwriting binder names across $\alpha$-equivalent subterms. Unmodified `HashMath` covers `64.9%`/`67.8%` of `Init+Std`/`Mathlib`, and an unshattered-tree bug in its `Subterm.lean` inflates unpatched output to `4.09 TB` / `46.58 PB`; the table reports patched `HashMath`, where Mode A shatters every node $>33$ B into a global hash table (`10.26M` / `101.11M` entries) and Mode B shatters only shared DAG nodes $>33$ B (`1.11M` / `11.03M` entries).
+[^format-notes]: Stock `lean4export` omits `isInternal` roots (`13,630` declarations in `Init+Std` and `64,538` in `Mathlib`) and keys its `ie` sharing table on `Expr.eqv`, overwriting binder names across $\alpha$-equivalent subterms. Unmodified `HashMath` covers `64.9%`/`67.8%` of `Init+Std`/`Mathlib`, and an unshattered-tree bug in its `Subterm.lean` inflates unpatched output to `4.09 TB` / `46.58 PB`; the table reports patched `HashMath`, where Mode A shatters every node $>33$ B into a global hash table (`10.24M` / `101.57M` entries) and Mode B shatters only per-declaration shared DAG nodes $>33$ B (`1.36M` / `12.90M` entries).
 
 Three architectural differences drive the compression and verification gaps
 above:
@@ -2124,11 +2124,11 @@ above:
    cryptographic hash pointers (`HashMath`'s 33-byte `href` nodes) cannot
    profitably share any subterm of 33 bytes or less and inject high-entropy
    32-byte digests directly into expression spines, defeating downstream LZ/entropy
-   coding (`1,999.1 MB` even after `zstd -19` in Mode B). Isolating 32-byte
-   digests into per-constant `refs` tables while sharing subterms down to 2 bytes
-   via 1–2 byte `TagN(4)` `Share` indices yields a $4.5\times$ smaller
-   `zstd -19` footprint than `HashMath` Mode B and $2.1\times$ smaller than
-   compressed `.olean` files.
+   coding (`2,075.9 MB` even after `zstd -19` in Mode B, and `5,249.6 MB` on Mode A bodies). Isolating 32-byte
+   digests into per-constant `refs` tables (`638.5 MB` raw compressing `6.5×` to `97.9 MB` under `zstd -19`) while sharing subterms down to 2 bytes
+   via 1–2 byte `TagN(4)` `Share` indices yields a $1.79\times$ smaller
+   `zstd -19` footprint than `HashMath` Mode B and $1.24\times$ smaller than
+   compressed `.olean` files even with `1,153.9 MB` of display metadata included, and $4.55\times$ and $3.15\times$ smaller (`456.0 MB`) on the anonymous checking prefix.
 2. **$\alpha$-quotienting without metadata loss or text-parsing overhead.**
    Collapsing $\alpha$-equivalent proof terms into a single Segment-2 entry
    deduplicates boilerplate proofs while preserving exact source binder names

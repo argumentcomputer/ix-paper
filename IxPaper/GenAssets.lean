@@ -772,7 +772,7 @@ def emitTabProvingMultiHwTex (m : Manifest) : String := Id.run do
     "\\centering",
     "\\scriptsize",
     "\\setlength{\\tabcolsep}{2.2pt}",
-    "\\caption{Multi-hardware AWS EC2-normalized whole-library proving for \\texttt{Init+Std} (99{,}465 claimable / 100{,}402 unique constants) and \\texttt{Mathlib} (684{,}691 / 689{,}237) using compiled \\texttt{IxVM-C} (\\texttt{aggregation-c}) and the 4-hop blowup-32 (\\texttt{lb=5}) \\texttt{lean-tiling2-v1} compact shrinker (\\texttt{compact-lb5}). Measured single-SHA (\\texttt{c4a3bcaaef}) 1$\\times$ RTX PRO 6000 Blackwell (96\\,GiB, \\texttt{g7e.8xlarge}-equivalent, zero \\texttt{--dev-keys}) runs complete \\texttt{Mathlib} leaf+aggr in 53m\\,12s (1.35$\\times$ single-SHA 31-shard \\texttt{IxVM-A} \\texttt{aggregation-a}'s 39m\\,28s), transparent end-to-end in 60m\\,15s (401.8\\,KiB STARK; vs.\\ 45m\\,44s / 402.4\\,KiB on \\texttt{IxVM-A}), and hiding \\texttt{--stark-zk} end-to-end in 62m\\,24s (466.4\\,KiB; \\texttt{balanced-lb5}: 419.4\\,KiB TR in 310.0\\,s, 474.4\\,KiB ZK in 439.2\\,s shrink); peak leaf+aggr VRAM 95.0\\,GiB, peak RSS 101.6\\,GiB (\\texttt{Init+Std}) / 173.9\\,GiB (\\texttt{Mathlib}; 186.7\\,GiB ZK shrink). $^\\dagger$\\texttt{Verify (ms/s)} lists Rust STARK check (3.07/3.09\\,ms TR; 2.95/2.98\\,ms ZK) / warm dual Rust+Lean \\texttt{ix verify} wall time (2.84--2.86\\,s TR; 3.56--3.58\\,s ZK; explicit \\texttt{--ixvm-compiled} CLI invocations add a one-time +2m\\,05s \\texttt{ixvm-c.ixa} pin check); standalone Mode-\\texttt{0x03} static x86-64 compiled verifier ELFs (\\texttt{OuterTiling2CompiledPinned} / \\texttt{OuterClaimTiling2Pinned}, transparent \\texttt{--stark} \\texttt{compact}/\\texttt{balanced}) verify in 40--50\\,ms and 23.0--24.0\\,MiB RSS (0.55--0.57\\,s via \\texttt{Scripts/Ep1/Accept.lean}), while EC2 On-Demand cost rates and the remaining six hardware slices remain gated (\\gate{TBD: v0.5}).}",
+    "\\caption{Multi-hardware AWS EC2-normalized whole-library proving for \\texttt{Init+Std} (99{,}465 claimable / 100{,}402 unique constants) and \\texttt{Mathlib} (684{,}691 / 689{,}237) using compiled \\texttt{IxVM-C} (\\texttt{aggregation-c}) and the 4-hop blowup-32 (\\texttt{lb=5}) \\texttt{lean-tiling2-v1} compact shrinker (\\texttt{compact-lb5}). Measured single-SHA (\\texttt{c4a3bcaaef}) 1$\\times$ RTX PRO 6000 Blackwell (96\\,GiB, \\texttt{g7e.8xlarge}-equivalent at \\$5.27/hr US-East On-Demand, zero \\texttt{--dev-keys}) runs complete \\texttt{Mathlib} leaf+aggr in 53m\\,12s (1.35$\\times$ single-SHA 31-shard \\texttt{IxVM-A} \\texttt{aggregation-a}'s 39m\\,28s), transparent end-to-end in 60m\\,15s (\\$5.29 On-Demand, 401.8\\,KiB STARK; vs.\\ 45m\\,44s / \\$4.02 / 402.4\\,KiB on \\texttt{IxVM-A}), and hiding \\texttt{--stark-zk} end-to-end in 62m\\,24s (\\$5.48 On-Demand, 466.4\\,KiB; \\texttt{Init+Std}: \\$1.72 TR / \\$1.91 ZK, vs.\\ \\$1.20 TR on \\texttt{IxVM-A}; \\texttt{balanced-lb5}: 419.4\\,KiB TR in 310.0\\,s, 474.4\\,KiB ZK in 439.2\\,s shrink); peak leaf+aggr VRAM 95.0\\,GiB, peak RSS 101.6\\,GiB (\\texttt{Init+Std}) / 173.9\\,GiB (\\texttt{Mathlib}; 186.7\\,GiB ZK shrink). $^\\dagger$\\texttt{Verify (ms/s)} lists Rust STARK check (3.07/3.09\\,ms TR; 2.95/2.98\\,ms ZK) / warm dual Rust+Lean \\texttt{ix verify} wall time (2.84--2.86\\,s TR; 3.56--3.58\\,s ZK; explicit \\texttt{--ixvm-compiled} CLI invocations add a one-time +2m\\,05s \\texttt{ixvm-c.ixa} pin check); standalone Mode-\\texttt{0x03} static x86-64 compiled verifier ELFs (\\texttt{OuterTiling2CompiledPinned} / \\texttt{OuterClaimTiling2Pinned}, transparent \\texttt{--stark} \\texttt{compact}/\\texttt{balanced}) verify in 40--50\\,ms and 23.0--24.0\\,MiB RSS (0.55--0.57\\,s via \\texttt{Scripts/Ep1/Accept.lean}), while the remaining six multi-GPU and CPU-only hardware slices remain gated (\\gate{TBD: v0.5}).}",
     "\\label{tab:proving-multi-hw}",
     "\\begin{tabular}{@{}llrrrrrrr@{}}",
     "\\toprule",
@@ -795,7 +795,7 @@ private def flagshipShortName : FlagshipId → String
   | .elabFLT              => "ElabFLT Stmt. (\\texttt{v4.33.1})"
   | .navierStokesAndEuler => "NavierStokes$^*$ (\\texttt{v4.34-rc2})"
   | .alpogeRiemannFull    => "Alpoge Riemann$^*$ (\\texttt{v4.35.0})"
-  | .minifiedGRH          => "Minified GRH$^*$ (\\texttt{v4.35.0})"
+  | .minifiedGRH          => "Compact GRH$^*$ (\\texttt{v4.35.0})"
 
 private def formatFlagshipScale (raw : String) : String :=
   if raw.startsWith "[TBD" then
@@ -807,6 +807,7 @@ private def formatFlagshipScale (raw : String) : String :=
       "\\textbf{\\VZeroFiveElabFltSourceBytes{}\\,B $\\to$ \\VZeroFiveElabFltIxonBytes{}\\,B IxON}"
     | "2,659 files / 58,510 LOC" => "2{,}659 files / 58.5k LOC"
     | "1,601 files / 590,005 LOC" => "1{,}601 files / 590k LOC"
+    | "796 files / 112,854 LOC" => "796 files / 112.9k LOC"
     | _ => texEscape raw
 
 /-- Emit `generated/tab_proving_flagships.tex` (Table 5: g7e.24xlarge flagships). -/
@@ -898,10 +899,13 @@ def emitTabCompilerHeadlineTex (m : Manifest) : String := Id.run do
     | some v => fmtFloatTex v "ms"
     | none => "\\gate{TBD} (s-scale)"
 
+  let ocCert := oc.certMode01Kib.orElse fun _ => oc.certMode02Kib
   let ocSummary :=
     "\\textbf{Key- \\& Claim-Pinning Transparent STARK Verifier ELFs (\\texttt{OuterCompiled*} / \\texttt{OuterClaim*}):} " ++
-    "8 shipped Mode-\\texttt{" ++ texEscape oc.certMode ++ "} static zero-libc x86-64 binaries (95.50--98.03\\,MB: 4 key-pinning + 4 in-ELF claim-binding \\texttt{claim-*} across 1-hop \\texttt{lb=4} and 4-hop \\texttt{lb=5} \\texttt{compact}/\\texttt{balanced} via \\texttt{Ep1Bridge.Cells.verify\\_sound}, transparent \\texttt{--stark} only); " ++
-    "raw static ELF verify 40--" ++ elfVer ++ " in 23.0--24.0\\,MiB RSS (0.55--0.57\\,s / 502--507\\,MiB via fail-closed \\texttt{Scripts/Ep1/Accept.lean}; vs.\\ Rust " ++
+    "8 shipped Mode-\\texttt{" ++ texEscape oc.certMode ++ "} static zero-libc x86-64 binaries (95.50--98.03\\,MB: 4 key-pinning + 4 in-ELF claim-binding \\texttt{claim-*} across 1-hop \\texttt{lb=4} and 4-hop \\texttt{lb=5} \\texttt{compact}/\\texttt{balanced} via \\texttt{Ep1Bridge.Cells.verify\\_sound}, transparent \\texttt{--stark} only; \\texttt{claim-tiling2-compact.elf}: " ++
+    fmtOptFloatTex oc.textKib "KiB" 1 ++ " \\texttt{.text}, " ++ fmtOptFloatTex ocCert "KiB" 1 ++ " \\texttt{.ix.cert}, \\texttt{verify-exe} " ++
+    fmtOptFloatTex oc.verifyExeS "s" 2 ++ "); raw static ELF verify 40--" ++ elfVer ++ " in 23.0--24.0\\,MiB RSS (57--72$\\times$ faster than " ++
+    fmtOptFloatTex oc.verifyOuterLeanMs "ms" 1 ++ " in-process compiled Lean \\texttt{outerAcceptsStrict}; 0.55--0.57\\,s via \\texttt{Scripts/Ep1/Accept.lean}; vs.\\ Rust " ++
     fmtOptFloatTex oc.verifyOuterRustMs "ms" 2 ++ ")."
 
   let body := String.intercalate "\n" rowsTex
@@ -987,7 +991,7 @@ def emitTabSerializationPriorTex (m : Manifest) : String := Id.run do
     "\\centering",
     "\\scriptsize",
     "\\setlength{\\tabcolsep}{2.6pt}",
-    "\\caption{Upper block: serialization footprint in MB across \\texttt{Init+Std} and \\texttt{Mathlib} (pinned \\texttt{v0.5} role-bound \\texttt{ixon-v5} sizes: \\texttt{Init+Std} = 260.6\\,MB / 248.5\\,MiB, \\texttt{Mathlib} = 2{,}405.2\\,MB / 2.24\\,GiB, $2.62\\times$ smaller than \\texttt{lean4export} NDJSON; prior anonymous \\texttt{v4} references 122.7 / 1{,}195.5\\,MB in parentheses; Table~\\ref{tab:format-comparison}). Lower block: comparison against prior proof-checking and zkVM baselines on dedicated \\texttt{r8i.16xlarge} / 1$\\times$ Blackwell (\\texttt{Ix 0.5}: \\texttt{ixck-native} checks \\texttt{Init+Std} in 12.6\\,s at 16t and \\texttt{Mathlib} in 2.91\\,m at 32t / 8.02\\,m at 4t in 15.12\\,GiB RSS, direct \\texttt{ixck --anon} checks \\texttt{Mathlib.ixe} in 4m\\,40s at 32t, and 1$\\times$ Blackwell \\texttt{Mathlib} proving+4-hop TR shrink completes in 45m\\,44s on \\texttt{IxVM-A} / 60m\\,15s on \\texttt{IxVM-C}).}",
+    "\\caption{Upper block: serialization footprint in decimal MB ($10^6$\\,B) across \\texttt{Init+Std} and \\texttt{Mathlib} on Lean \\texttt{v4.34.1} (pinned \\texttt{v0.5} role-bound \\texttt{ixon-v5} sizes: \\texttt{Init+Std} = 260.6\\,MB raw / 111.8\\,MB \\texttt{zstd -19}, \\texttt{Mathlib} = 2{,}410.1\\,MB raw / 1{,}160.1\\,MB \\texttt{zstd -19}, $2.57\\times$ smaller raw than 6{,}184.4\\,MB \\texttt{lean4export} NDJSON; anonymous Segment~0--3 checking prefix = 129.6 / 39.6\\,MB and 1{,}256.2 / 456.0\\,MB; Table~\\ref{tab:format-comparison}). Lower block: comparison against prior proof-checking and zkVM baselines on dedicated \\texttt{r8i.16xlarge} / 1$\\times$ Blackwell (\\texttt{Ix 0.5}: \\texttt{ixck-native} checks \\texttt{Init+Std} in 12.6\\,s at 16t and \\texttt{Mathlib} in 2.91\\,m at 32t / 8.02\\,m at 4t in 15.12\\,GiB RSS, direct \\texttt{ixck --anon} checks \\texttt{Mathlib.ixe} in 4m\\,40s at 32t, and 1$\\times$ Blackwell \\texttt{Mathlib} proving+4-hop TR shrink completes in 45m\\,44s on \\texttt{IxVM-A} / 60m\\,15s on \\texttt{IxVM-C}).}",
     "\\label{tab:serialization-prior}",
     "\\begin{tabular}{@{}lccrrrr@{}}",
     "\\toprule",
@@ -1033,10 +1037,10 @@ def emitTabAppAFormatsTex (m : Manifest) : String :=
     ["$\\alpha$-invariant ID", "No (nominal)", "No (seq.\\ IDs)", "Yes (SHA-256)", "Yes (SHA-256)", "\\textbf{Yes (BLAKE3)}"],
     ["Subterm sharing", "Heap ptrs", "Exporter \\texttt{ie}", "DHT all $>$33\\,B", "DHT DAG $>$33\\,B", "\\textbf{Cert.\\ 3-phase}"],
     ["Verified codec", "No", "No", "No", "No", "\\textbf{Yes (\\texttt{IxCK})}"],
-    ["Init+Std raw (MB)", "---", cell .lean4exportNdjson31 (·.initStdRawMb), cell .hashmathModeA (·.initStdRawMb), cell .hashmathModeB (·.initStdRawMb), cell .ixonV5 (·.initStdRawMb)],
-    ["Init+Std zstd-3", "---", cell .lean4exportNdjson31 (·.initStdZstd3Mb), cell .hashmathModeA (·.initStdZstd3Mb), cell .hashmathModeB (·.initStdZstd3Mb), cell .ixonV5 (·.initStdZstd3Mb)],
+    ["Init+Std raw (MB)", cell .olean (·.initStdRawMb), cell .lean4exportNdjson31 (·.initStdRawMb), cell .hashmathModeA (·.initStdRawMb), cell .hashmathModeB (·.initStdRawMb), cell .ixonV5 (·.initStdRawMb)],
+    ["Init+Std zstd-3", cell .olean (·.initStdZstd3Mb), cell .lean4exportNdjson31 (·.initStdZstd3Mb), cell .hashmathModeA (·.initStdZstd3Mb), cell .hashmathModeB (·.initStdZstd3Mb), cell .ixonV5 (·.initStdZstd3Mb)],
     ["Init+Std zstd-19", cell .olean (·.initStdZstd19Mb), cell .lean4exportNdjson31 (·.initStdZstd19Mb), cell .hashmathModeA (·.initStdZstd19Mb), cell .hashmathModeB (·.initStdZstd19Mb), cell .ixonV5 (·.initStdZstd19Mb)],
-    ["Mathlib raw (MB)", "---", cell .lean4exportNdjson31 (·.mathlibRawMb), cell .hashmathModeA (·.mathlibRawMb), cell .hashmathModeB (·.mathlibRawMb), cell .ixonV5 (·.mathlibRawMb)],
+    ["Mathlib raw (MB)", cell .olean (·.mathlibRawMb), cell .lean4exportNdjson31 (·.mathlibRawMb), cell .hashmathModeA (·.mathlibRawMb), cell .hashmathModeB (·.mathlibRawMb), cell .ixonV5 (·.mathlibRawMb)],
     ["Mathlib zstd-3", cell .olean (·.mathlibZstd3Mb), cell .lean4exportNdjson31 (·.mathlibZstd3Mb), cell .hashmathModeA (·.mathlibZstd3Mb), cell .hashmathModeB (·.mathlibZstd3Mb), cell .ixonV5 (·.mathlibZstd3Mb)],
     ["Mathlib zstd-19", cell .olean (·.mathlibZstd19Mb), cell .lean4exportNdjson31 (·.mathlibZstd19Mb), cell .hashmathModeA (·.mathlibZstd19Mb), cell .hashmathModeB (·.mathlibZstd19Mb), cell .ixonV5 (·.mathlibZstd19Mb)],
     ["Mathlib bodies raw", "---", "---", bodyCell .hashmathModeA (·.mathlibBodyRawMb), "---", bodyCell .ixonV5 (·.mathlibBodyRawMb)],
@@ -1050,7 +1054,7 @@ def emitTabAppAFormatsTex (m : Manifest) : String :=
     "\\centering",
     "\\scriptsize",
     "\\setlength{\\tabcolsep}{2.6pt}",
-    "\\caption{Deep serialization and content-addressing comparison across \\texttt{Init+Std} and \\texttt{Mathlib} (all sizes in MB; pinned role-bound \\texttt{ixon-v5} raw sizes: \\texttt{Init+Std} = 260.6\\,MB / 248.5\\,MiB and \\texttt{Mathlib} = 2{,}405.2\\,MB / 2.24\\,GiB vs.\\ prior anonymous \\texttt{v4} Segment~1--3 baselines 122.7 / 1{,}195.5\\,MB; unmeasured \\texttt{v5} \\texttt{zstd} slots show \\texttt{v4} references in parentheses). $^a$Stock \\texttt{lean4export} drops \\texttt{isInternal} roots (13{,}630 \\texttt{Init+Std} / 64{,}538 \\texttt{Mathlib} decls) and overwrites binder names across $\\alpha$-equivalent \\texttt{ie} entries. $^b$Unmodified \\texttt{HashMath} covers 64.9\\%/67.8\\% of \\texttt{Init+Std}/\\texttt{Mathlib} and a bug in its \\texttt{Subterm.lean} explodes unshattered trees to 4.09\\,TB/46.58\\,PB. $^c$Patched \\texttt{HashMath}: Mode~A shatters all nodes $>33$\\,B (10.26M/101.11M entries); Mode~B shatters shared DAG nodes $>33$\\,B only (1.11M/11.03M entries).}",
+    "\\caption{Deep serialization and content-addressing comparison across \\texttt{Init+Std} and \\texttt{Mathlib} on Lean \\texttt{v4.34.1} at \\texttt{c4a3bcaaef} (all sizes in decimal MB = bytes/$10^6$; \\texttt{.olean} spans \\texttt{*.olean\\{,.private,.server\\}}; \\texttt{IxON} v5 reports the full role-bound \\texttt{.ixe} container across Segments~0--7 including 131.0 / 1{,}153.9\\,MB of unhashed display metadata, while the anonymous Segment~0--3 checking prefix is 129.6 / 56.4 / 39.6\\,MB on \\texttt{Init+Std} and 1{,}256.2 / 636.6 / 456.0\\,MB on \\texttt{Mathlib}, and hash-free Segment-2 \\texttt{info+sharing} bodies occupy 480.7\\,MB raw / 259.5\\,MB \\texttt{zstd -19}). $^a$Stock \\texttt{lean4export} drops \\texttt{isInternal} roots (13{,}630 \\texttt{Init+Std} / 64{,}538 \\texttt{Mathlib} decls) and overwrites binder names across $\\alpha$-equivalent \\texttt{ie} entries. $^b$Unmodified \\texttt{HashMath} covers 64.9\\%/67.8\\% of \\texttt{Init+Std}/\\texttt{Mathlib} and a bug in its \\texttt{Subterm.lean} explodes unshattered trees to 4.09\\,TB/46.58\\,PB. $^c$Patched \\texttt{HashMath}: Mode~A shatters all nodes $>33$\\,B (10.24M/101.57M entries); Mode~B shatters per-declaration shared DAG nodes $>33$\\,B only (1.36M/12.90M entries).}",
     "\\label{tab:format-comparison}",
     "\\begin{tabular}{@{}llllll@{}}",
     "\\toprule",
@@ -1167,13 +1171,13 @@ def emitTabAppBCompilerFullTex (m : Manifest) : String := Id.run do
 private def truthlibTierNote (tier : String) : String :=
   match tier with
   | "Core Spine" =>
-    "\\texttt{100\\%} safe coverage (\\texttt{99.995\\%}/\\texttt{99.999\\%} non-internal, excl.\\ 5 sentinels); full \\texttt{IxCK} + \\texttt{IxVM} slots"
+    "2/2 checked \\& GPU-proved (\\texttt{100\\%} safe coverage, 0 rejections, 401.8--474.4\\,KiB STARKs)"
   | "Mathlib Spine & Tactic Infrastructure" =>
-    "Zero blocked safe theorems, 108-role binding hash, round-trip parity"
+    "7/7 checked (690{,}374/690{,}770 = 99.94\\% passed, \\textbf{0 rejections}, 0 kernel \\texttt{sorryAx}, 108/108 roles; \\texttt{Cli} 100\\%)"
   | "Frontier Mathematics" =>
-    "Upstream \\texttt{sorry} counts tracked separately from \\texttt{IxCK} acceptance"
+    "8 admitted drivers staged on \\texttt{v4.34.1} + 2 catalog candidates; \\texttt{IxCK} sweep \\gate{TBD: v0.5}"
   | "CS, Verification, Crypto & Standalone" =>
-    "Zero-Mathlib packages, FFI wrappers, and \\texttt{ix-corpus-v4} native fidelity drivers"
+    "5/10 checked + 1 audited (\\textbf{0 rejections}, 0 \\texttt{sorryAx}; \\texttt{LeanSha256}/\\texttt{MD4Lean} 100\\%; \\texttt{Quantum4Lean} 20 \\texttt{native\\_decide} declined; 5 \\gate{TBD: v0.5})"
   | _ => "\\gate{TBD: v0.5}"
 
 private def ec2RoleTex (hw : Ec2Hardware) : String :=
@@ -1214,11 +1218,15 @@ def emitTabAppCTruthlibTex (m : Manifest) : String := Id.run do
 
   let mut ec2Rows : List String := []
   for hw in m.ec2Hardware do
+    let rateCell :=
+      match hw.onDemandUsdPerHr with
+      | some r => "\\$" ++ fmtFloat r 2 ++ "/hr"
+      | none => "\\gate{TBD: v0.5}"
     let cells : List String := [
       "\\texttt{" ++ texEscape hw.instanceType ++ "}",
       ec2AccelShortTex hw,
       toString hw.vcpu ++ " / " ++ fmtIntTex hw.ramGib ++ "\\,GiB",
-      fmtOptFloatTex hw.onDemandUsdPerHr "/hr" 2 "TBD: v0.5",
+      rateCell,
       ec2RoleTex hw
     ]
     ec2Rows := ec2Rows.concat (String.intercalate " & " cells ++ " \\\\")

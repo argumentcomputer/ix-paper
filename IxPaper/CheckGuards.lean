@@ -1888,8 +1888,19 @@ private def expectedMacrosFromManifest (m : Manifest) : List (String × String) 
     pairs := pairs.push ("VZeroFiveIxvmCPackageMB", fmtFixed 2 (Float.ofNat p.packageBytes / 1000000.0))
     pairs := pairs.push ("VZeroFiveIxvmCCircuits", toString p.circuits)
     pairs := pairs.push ("VZeroFiveIxvmCBindings", toString p.allowlistedBindings)
+  if let some kb := oc.textKib then
+    pairs := pairs.push ("VZeroFiveOuterCompiledTextKiB", fmtFixed 1 kb true ++ "\\,KiB")
+  if let some kb := oc.certMode01Kib.orElse fun _ => oc.certMode02Kib then
+    pairs := pairs.push ("VZeroFiveOuterCompiledCertKiB", fmtFixed 1 kb true ++ "\\,KiB")
+  if let some ms := oc.verifyOuterLeanMs then
+    pairs := pairs.push ("VZeroFiveOuterCompiledLeanVerifyMs", fmtFixed 1 ms true ++ "\\,ms")
   if let some ms := oc.verifyOuterRustMs then
     pairs := pairs.push ("VZeroFiveOuterCompiledRustVerifyMs", fmtFixed 2 ms ++ "\\,ms")
+  if let some s := oc.verifyExeS then
+    pairs := pairs.push ("VZeroFiveOuterCompiledVerifyExeS", fmtFixed 2 s true ++ "\\,s")
+  if let some fmt := m.findFormat .ixonV5 then
+    if let some mb := fmt.v05Pin.mathlibRawMb then
+      pairs := pairs.push ("VZeroFiveMathlibIxeMB", fmtFixed 1 mb true)
   if let some b := m.pins.corpora.initStd.ixeBytes then
     pairs := pairs.push ("VZeroFiveInitStdIxeMB", fmtFixed 1 (Float.ofNat b / 1000000.0))
   if let some s := m.pins.corpora.initStd.ixck8wS then

@@ -9,10 +9,10 @@
 \toprule
 \textbf{Cohort Tier (N)} & \textbf{Pinned Representative Libraries (29 Total)} & \textbf{Manifest Metrics (\gate{TBD: v0.5})} \\
 \midrule
-\textbf{Core Spine} (2) & \texttt{Init+Std}, \texttt{Mathlib} & \texttt{100\%} safe coverage (\texttt{99.995\%}/\texttt{99.999\%} non-internal, excl.\ 5 sentinels); full \texttt{IxCK} + \texttt{IxVM} slots \\
-\textbf{Mathlib Spine \& Tactic Infrastructure} (7) & \texttt{Batteries}, \texttt{Aesop}, \texttt{Qq}, \texttt{Plausible}, \texttt{ImportGraph}, \texttt{ProofWidgets}, \texttt{Cli} & Zero blocked safe theorems, 108-role binding hash, round-trip parity \\
-\textbf{Frontier Mathematics} (10) & \texttt{FLT}, \texttt{Carleson}, \texttt{PrimeNumberTheoremAnd}, \texttt{PrimeGapsLib}, \texttt{Toric}, \texttt{Apportionmentlib}, \texttt{GibbsMeasure}, \texttt{Statlib}, \texttt{LeanCert}, \texttt{LeanMachineLearning} & Upstream \texttt{sorry} counts tracked separately from \texttt{IxCK} acceptance \\
-\textbf{CS, Verification, Crypto \& Standalone} (10) & \texttt{LeanSha256}, \texttt{Quantum4Lean}, \texttt{Pacioli}, \texttt{Parser}, \texttt{MD4Lean}, \texttt{LSpec}, \texttt{LeanSearchClient}, \texttt{YulSemantics}, \texttt{VerilLean}, \texttt{SQLite} & Zero-Mathlib packages, FFI wrappers, and \texttt{ix-corpus-v4} native fidelity drivers \\
+\textbf{Core Spine} (2) & \texttt{Init+Std}, \texttt{Mathlib} & 2/2 checked \& GPU-proved (\texttt{100\%} safe coverage, 0 rejections, 401.8--474.4\,KiB STARKs) \\
+\textbf{Mathlib Spine \& Tactic Infrastructure} (7) & \texttt{Batteries}, \texttt{Aesop}, \texttt{Qq}, \texttt{Plausible}, \texttt{ImportGraph}, \texttt{ProofWidgets}, \texttt{Cli} & 7/7 checked (690{,}374/690{,}770 = 99.94\% passed, \textbf{0 rejections}, 0 kernel \texttt{sorryAx}, 108/108 roles; \texttt{Cli} 100\%) \\
+\textbf{Frontier Mathematics} (10) & \texttt{FLT}, \texttt{Carleson}, \texttt{PrimeNumberTheoremAnd}, \texttt{PrimeGapsLib}, \texttt{Toric}, \texttt{Apportionmentlib}, \texttt{GibbsMeasure}, \texttt{Statlib}, \texttt{LeanCert}, \texttt{LeanMachineLearning} & 8 admitted drivers staged on \texttt{v4.34.1} + 2 catalog candidates; \texttt{IxCK} sweep \gate{TBD: v0.5} \\
+\textbf{CS, Verification, Crypto \& Standalone} (10) & \texttt{LeanSha256}, \texttt{Quantum4Lean}, \texttt{Pacioli}, \texttt{Parser}, \texttt{MD4Lean}, \texttt{LSpec}, \texttt{LeanSearchClient}, \texttt{YulSemantics}, \texttt{VerilLean}, \texttt{SQLite} & 5/10 checked + 1 audited (\textbf{0 rejections}, 0 \texttt{sorryAx}; \texttt{LeanSha256}/\texttt{MD4Lean} 100\%; \texttt{Quantum4Lean} 20 \texttt{native\_decide} declined; 5 \gate{TBD: v0.5}) \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -27,10 +27,10 @@
 \toprule
 \textbf{Instance Type} & \textbf{Accelerator / VRAM} & \textbf{vCPU / RAM} & \textbf{Rate (\$)} & \textbf{Benchmark Role} \\
 \midrule
-\texttt{g7e.8xlarge} & 1$\times$ RTX PRO 6000, 96\,GiB & 32 / 256\,GiB & \gate{TBD: v0.5} & 1-GPU Blackwell whole-library proving (\texttt{IxVM-A} \& \texttt{IxVM-C}) \\
-\texttt{g7e.24xlarge} & 4$\times$ RTX PRO 6000, 384\,GiB & 96 / 1{,}024\,GiB & \gate{TBD: v0.5} & 4-GPU Blackwell multi-GPU \& flagship frontier proving \\
-\texttt{p5en.48xlarge} & 8$\times$ H200, 1.13\,TB HBM3e & 192 / 2{,}048\,GiB & \gate{TBD: v0.5} & Data-center HBM3e multi-GPU scaling target \\
-\texttt{r8i.16xlarge} & CPU-only, Xeon 6975P-C & 64 / 512\,GiB & \gate{TBD: v0.5} & Quiet-box CPU \texttt{IxCK} Arena \& 10-compiler \texttt{IxCC} suites \\
+\texttt{g7e.8xlarge} & 1$\times$ RTX PRO 6000, 96\,GiB & 32 / 256\,GiB & \$5.27/hr & 1-GPU Blackwell whole-library proving (\texttt{IxVM-A} \& \texttt{IxVM-C}) \\
+\texttt{g7e.24xlarge} & 4$\times$ RTX PRO 6000, 384\,GiB & 96 / 1{,}024\,GiB & \$16.57/hr & 4-GPU Blackwell multi-GPU \& flagship frontier proving \\
+\texttt{p5en.48xlarge} & 8$\times$ H200, 1.13\,TB HBM3e & 192 / 2{,}048\,GiB & \$63.30/hr & Data-center HBM3e multi-GPU scaling target \\
+\texttt{r8i.16xlarge} & CPU-only, Xeon 6975P-C & 64 / 512\,GiB & \$4.45/hr & Quiet-box CPU \texttt{IxCK} Arena \& 10-compiler \texttt{IxCC} suites \\
 \bottomrule
 \end{tabular}
 \end{table}

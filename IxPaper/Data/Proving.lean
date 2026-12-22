@@ -56,8 +56,8 @@ def provingMultihardware : ProvingMultihardware :=
           peakRssGib := some 101.6
           peakRssTrGib := some 159.4
           peakRssZkGib := some 186.7
-          ec2CostUsd := none
-          notes := some "Measured Dec 21, 2026 on 1x RTX PRO 6000 Blackwell (96 GiB VRAM) at single-SHA c4a3bcaaef (zero --dev-keys, 100% byte-equal formal keys) with compiled 315-circuit IxVM-C (aggregation-c, auto-binding across 3 shards: 14m 19.1s leaf+aggr) and 4-hop lb=5 lean-tiling2-v1 compact-lb5 (19m 35s TR / 21m 47s ZK E2E, 40 ms static Mode 0x03 ELF verify; vs. 3-shard IxVM-A aggregation-a 7m 58.8s leaf+aggr, 13m 42s TR / 15m 52s ZK E2E)." },
+          ec2CostUsd := some 1.72
+          notes := some "Measured Dec 21, 2026 on 1x RTX PRO 6000 Blackwell (96 GiB VRAM) at single-SHA c4a3bcaaef (zero --dev-keys, 100% byte-equal formal keys) with compiled 315-circuit IxVM-C (aggregation-c, auto-binding across 3 shards: 14m 19.1s leaf+aggr) and 4-hop lb=5 lean-tiling2-v1 compact-lb5 (19m 35s TR / 21m 47s ZK E2E, $1.72 TR / $1.91 ZK On-Demand on g7e.8xlarge, 40 ms static Mode 0x03 ELF verify; vs. 3-shard IxVM-A aggregation-a 7m 58.8s leaf+aggr, 13m 42s TR [$1.20] / 15m 52s ZK E2E)." },
         { corpus := .initStd
           instanceType := "g7e.24xlarge"
           gpuSlice := "4x RTX PRO 6000 Blackwell (384 GB)"
@@ -123,8 +123,8 @@ def provingMultihardware : ProvingMultihardware :=
           peakRssGib := some 173.9
           peakRssTrGib := some 159.4
           peakRssZkGib := some 186.7
-          ec2CostUsd := none
-          notes := some "Measured Dec 21, 2026 on 1x RTX PRO 6000 Blackwell (96 GiB VRAM) at single-SHA c4a3bcaaef (zero --dev-keys, 100% byte-equal formal keys) with compiled 315-circuit IxVM-C (aggregation-c, 31 shards, 0 bisections: 53m 11.6s leaf+aggr, 1.35x hand-authored IxVM-A aggregation-a 39m 27.8s) and 4-hop lb=5 lean-tiling2-v1 shrinker (60m 15s TR compact E2E incl. 68.2s binding + 44.3s sharding, 401.8 KiB, 3.09 ms Rust / 40-50 ms static Mode 0x03 ELF; 62m 24s ZK compact E2E, 466.4 KiB; balanced-lb5: TR 419.4 KiB in 310.0 s, ZK 474.4 KiB in 439.2 s)." },
+          ec2CostUsd := some 5.29
+          notes := some "Measured Dec 21, 2026 on 1x RTX PRO 6000 Blackwell (96 GiB VRAM) at single-SHA c4a3bcaaef (zero --dev-keys, 100% byte-equal formal keys) with compiled 315-circuit IxVM-C (aggregation-c, 31 shards, 0 bisections: 53m 11.6s leaf+aggr, 1.35x hand-authored IxVM-A aggregation-a 39m 27.8s) and 4-hop lb=5 lean-tiling2-v1 shrinker (60m 15s TR compact E2E incl. 68.2s binding + 44.3s sharding, $5.29 TR / $5.48 ZK On-Demand on g7e.8xlarge vs. $4.02 TR on IxVM-A, 401.8 KiB, 3.09 ms Rust / 40-50 ms static Mode 0x03 ELF; 62m 24s ZK compact E2E, 466.4 KiB; balanced-lb5: TR 419.4 KiB in 310.0 s, ZK 474.4 KiB in 439.2 s)." },
         { corpus := .mathlib
           instanceType := "g7e.24xlarge"
           gpuSlice := "4x RTX PRO 6000 Blackwell (384 GB)"
@@ -161,7 +161,7 @@ def provingMultihardware : ProvingMultihardware :=
 
 def provingFlagshipsG7e24 : ProvingFlagshipsG7e24 :=
   { instanceType := "g7e.24xlarge"
-    status := .placeholder
+    status := .partial_
     rows :=
       [ { id := .anthropicFLT
           workload := "Anthropic Fermat's Last Theorem"
@@ -176,11 +176,12 @@ def provingFlagshipsG7e24 : ProvingFlagshipsG7e24 :=
           toolchain := "Lean v4.33.1"
           unrefereed := false
           experimental := false
-          status := .placeholder
+          status := .partial_
           sourceScale := "252 B UTF-8 stmt -> 232 B IxON"
+          ixonConsts := some 138
           elfTransparentOnly := some true
           marginProofBytes := 257
-          notes := some "Certified across all four VerifyParams-ABI IxonLite frontend circuits (frontend-parse, frontend-elab-stx, frontend-elab, frontend-ixon-lite) over link-gate certificates (FrontendLinkGateSound, 4/4 byte-equal formal pins), gated at the CLI under ix dev verify --elab-proof pending in-tree CertifiedFrontendLinked construction." },
+          notes := some "Certified across all four VerifyParams-ABI IxonLite frontend circuits (frontend-parse, frontend-elab-stx, frontend-elab, frontend-ixon-lite) over link-gate certificates (FrontendLinkGateSound, 4/4 byte-equal formal pins; CPU ix elab --lite --kind ixon = 2.03 s / 594.2 MiB RSS -> 26,077 B ElabFLT.ixe with 138 constants incl. Ix core prelude, 70 B ElabFLT.claim, sourceAddr = 8bb7a173...), gated at the CLI under ix dev verify --elab-proof pending in-tree CertifiedFrontendLinked construction." },
         { id := .navierStokesAndEuler
           workload := "OpenAI NavierStokesAndEuler*"
           toolchain := "Lean v4.34.0-rc2"
@@ -198,12 +199,12 @@ def provingFlagshipsG7e24 : ProvingFlagshipsG7e24 :=
           marginProofBytes := 257
           notes := some "Unrefereed full RH/GRH formalization (lsernau/grh-lean @ 72fead1)." },
         { id := .minifiedGRH
-          workload := "Minified GRH Closure*"
+          workload := "Compact GRH (grh-compact)*"
           toolchain := "Lean v4.35.0"
           unrefereed := true
           status := .placeholder
-          sourceScale := "[TBD: v0.5 pin]"
+          sourceScale := "796 files / 112,854 LOC"
           marginProofBytes := 257
-          notes := some "Extracted minimal dependency closure for GRH statement from Alpoge Riemann artifact." } ] }
+          notes := some "Streamlined grh-compact/ edition inside lsernau/grh-lean @ 72fead1 (796 files / 112,854 LOC; unrefereed)." } ] }
 
 end IxPaper.Data

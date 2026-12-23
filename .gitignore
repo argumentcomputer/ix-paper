@@ -17,6 +17,8 @@
 # Local drafting notes and backups
 plans/
 *.bak
+/outline_*.md
+/ixde.md
 
 # Local archive of the superseded book/whitepaper project
 /archive/

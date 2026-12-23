@@ -6,7 +6,7 @@
 J.C. Burnham, G.A. Barreto, A.L. Paulino, S.B. Burnham
 
 This repository is the drafting home for the Release 0.5 Ix research paper
-(archival preprint and companion paper outlines). Numeric macros, tables, and
+(archival preprint). Numeric macros, tables, and
 scannable margin QR codes are generated deterministically from typed Lean 4 data
 in [IxPaper/Manifest.lean](IxPaper/Manifest.lean).
 
@@ -49,7 +49,6 @@ Start with [paper.tex](paper.tex), [outline.md](outline.md), and
 | [literature.md](literature.md) | Claim-to-citation map, prior-work positioning, and attribution guardrails |
 | [scripts/GenPaperAssets.lean](scripts/GenPaperAssets.lean) | Pure Lean 4 manifest validator, BLAKE3/QR PDF generator, and LaTeX table/macro emitter (`lake exe gen-paper-assets`) |
 | [scripts/CheckPaperGuards.lean](scripts/CheckPaperGuards.lean) | Pure Lean 4 consistency, Appendix C theorem-grounding, BibTeX, claims, and privacy checker (`lake exe check-paper-guards`) |
-| `outline_*.md`, [ixde.md](ixde.md) | Companion paper outlines (`IxCK`, `IxCC`, `CertiFRI`, `IxPL`, `TruthLib`, `Valus`) and `IxDE` spec |
 
 ## Building
 

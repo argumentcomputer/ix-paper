@@ -2770,9 +2770,10 @@ hiding) four-hop compression (\$7.21 \texttt{[lanes]}$+$4-hop / \$9.80
 full-wall$+$4-hop On-Demand) and a $17.85$\,s Shape-15 GPU fold uniting
 \texttt{Init+Std} and \texttt{Mathlib} into a single Tier-1 \texttt{.ixc}
 catalog STARK ($404.7$\,KiB TR / $468.3$\,KiB ZK). Under the same single fixed
-\texttt{IxVM-C} verifying key, \texttt{g7e.24xlarge} proves \textbf{all 12
-frontier and core libraries spanning five Lean toolchains}
-(\texttt{v4.32.0}--\texttt{v4.35.0}): \texttt{Init+Std}, \texttt{Mathlib}, all
+\texttt{IxVM-C} verifying key, \texttt{g7e.24xlarge} proves \textbf{11
+cold-timed frontier and core libraries spanning five Lean toolchains}
+(\texttt{v4.32.0}--\texttt{v4.35.0}; Figure~\ref{fig:truthlib-proving} and
+Table~\ref{tab:app-c-truthlib-gpu}): \texttt{Init+Std}, \texttt{Mathlib}, all
 four whole-library frontier repositories in Table~\ref{tab:proving-flagships}
 (\textbf{\texttt{AnthropicFLT}} on \texttt{v4.33.1}, $16.84$\,GiB \texttt{.ixe}
 and $1{,}324{,}453$ claimable constants across $278$~shards after isolating a
@@ -2782,9 +2783,9 @@ declarations into singletons, proved in \textbf{$3$h\,$53$m\,$35$s}
 into a $404.9$\,KiB TR / $467.0$\,KiB ZK STARK verified in $52.55$\,ms by the
 static Mode-\texttt{0x03} ELF; plus \texttt{NavierStokesAndEuler},
 \texttt{grh-lean}, and \texttt{grh-compact} with zero dynamic shard splits),
-and six additional 2026 formalizations (\texttt{AlpogeJacobian} on
+and five additional 2026 formalizations (\texttt{AlpogeJacobian} on
 \texttt{v4.32.0}, $671{,}394$ claimable constants in $20$m\,$13$s
-\texttt{[lanes]}; \texttt{AnthropicVPneVNP}, \texttt{AnthropicETH}, and
+\texttt{[lanes]}; \texttt{AnthropicVPneVNP} and
 \texttt{AlpogeExoticS4} up to $765{,}952$ claimable constants across $45$~shards
 in $32$m\,$46$s \texttt{[lanes]} on \texttt{v4.33.1}; and \texttt{AnthropicISP}
 plus \texttt{AlpogeAnonAbc} at $756{,}878$ constants in $29$m\,$43$s
@@ -2793,10 +2794,11 @@ $401.3\text{--}407.8$\,KiB ($410.9\text{--}417.6$\,kB) transparent and
 $460.2\text{--}467.7$\,KiB ($471.3\text{--}478.9$\,kB) hiding STARKs and passing
 both release \texttt{ix verify} and the zero-\texttt{libc} Mode-\texttt{0x03}
 static verifier ELF in $51.6\text{--}52.6$\,ms ($29.54$\,MiB RSS). Assembling
-all 12 proved corpora ($8{,}649{,}460$ unique \texttt{.ixe} constants across
-\texttt{v4.32.0}--\texttt{v4.35.0}) into one multi-toolchain \texttt{TruthLib}
-\texttt{.ixc} catalog ($2$m\,$03$s \texttt{ix catalog assemble}) and folding all
-12 member roots on one Blackwell GPU via ten Shape-15 cross-binding joins and
+our multi-toolchain \texttt{TruthLib} \texttt{.ixc} catalog ($8{,}649{,}460$
+unique \texttt{.ixe} constants across 12 proved environments spanning
+\texttt{v4.32.0}--\texttt{v4.35.0}, additionally including \texttt{AnthropicETH}
+on \texttt{v4.33.1}; $2$m\,$03$s \texttt{ix catalog assemble}) and folding all
+member roots on one Blackwell GPU via ten Shape-15 cross-binding joins and
 one Shape-16 \texttt{catalogJoin} takes \textbf{$4$m\,$02$s} ($242.3$\,s GPU
 fold wall, $54.5$\,GiB peak RSS, $72.9$\,GiB VRAM) to produce the unified
 \texttt{Catalog} root \VZeroFiveUniversalRootShort{}, which four-hop compresses
@@ -2811,6 +2813,13 @@ paired with section-validated loose-variable bitmask annotation and streaming
 accelerate \texttt{grh-compact}'s $9.54$\,GiB ($10.24$\,GB) NDJSON export
 compilation $3.57\times$ ($66$m\,$57$s $\to$ \textbf{$18$m\,$44$s}) while
 cutting peak RAM $3.62\times$ ($213.8$ $\to$ \textbf{$59.05$\,GiB}).
+
+\begin{figure}[tbp]
+\centering
+\input{figures/fig4c_truthlib_proving.tex}
+\caption{Multi-toolchain \texttt{TruthLib} whole-library proving, catalog folding, and ecosystem admission (\VZeroFiveIxCommit{}, benchmark snapshot \texttt{c4a3bcaaef}, zero \texttt{--dev-keys}; full per-library metrics in Tables~\ref{tab:app-c-truthlib-gpu}--\ref{tab:app-c-truthlib}). \textbf{(a)}~Active 4-GPU \texttt{[lanes]} leaf-and-aggregation proving plus 4-hop \texttt{compact-lb5} transparent compression on AWS \texttt{g7e.24xlarge} ($4\times$ RTX PRO 6000 Blackwell) across 11 cold-timed corpora spanning Lean \texttt{v4.32.0}--\texttt{v4.35.0} under one fixed \texttt{IxVM-C} verifying key, followed by the $4$m\,$02$s $1\times$-GPU Shape-15/16 fold uniting our $8{,}649{,}460$-constant \texttt{TruthLib} \texttt{.ixc} catalog into one $409.3$\,KiB TR ($466.5$\,KiB ZK) STARK verified in $51.89$\,ms by the zero-\texttt{libc} Mode-\texttt{0x03} ELF. \textbf{(b)}~Per-tier 32-thread \texttt{IxCK} admission across the 29-package \texttt{v4.34.1} \texttt{TruthLib} cohort ($27/29$ compiled, $0$ kernel rejections, $6/27$ whole-artifact $100\%$) and logarithmic byte reduction from the $47.5$\,GB \texttt{.ixc} archive to Figure~\ref{fig:universal-qr}'s $2{,}032$\,B \texttt{CatalogPath64} QR proof.}
+\label{fig:truthlib-proving}
+\end{figure}
 
 \input{generated/tab_proving_flagships.tex}
 
@@ -3319,7 +3328,7 @@ tongue-in-cheek historical specialization sized for Fermat's copy of
     {\scriptsize
     \setlength{\tabcolsep}{3pt}%
     \begin{tabular}{@{} >{\bfseries}p{0.78in} >{\raggedright\arraybackslash}p{1.98in} @{}}
-      Target leaf & \texttt{riemannHypothesis} (\texttt{grh-lean}$^*$~\cite{grhlean2026})\\
+      Target leaf & \texttt{riemannHypothesis} (\texttt{grh-lean}~\cite{grhlean2026})\\
                   & \VZeroFiveUniversalLeafShort\\
       Wire layout & $16$\,B \texttt{E8\,00} hdr $+$ $63\times 32$\,B slots ($=\VZeroFiveUniversalProofBytes{}$\,B)\\
       Leaf index  & \VZeroFiveUniversalIndexHex{} ($d_{\mathrm{const}}{=}11$, $d_{\mathrm{cat}}{=}1$)\\
@@ -3330,7 +3339,7 @@ tongue-in-cheek historical specialization sized for Fermat's copy of
     \end{tabular}}
   \end{minipage}
 \end{minipage}}
-\caption{Scannable RFC~9285 Base45 QR code encoding the \VZeroFiveUniversalProofBytes{}-byte (${<}2$\,KiB) two-stage \texttt{TruthLib} \texttt{CatalogPath64} BLAKE3 Merkle inclusion proof of \texttt{riemannHypothesis} ($^*$unrefereed \texttt{grh-lean}~\cite{grhlean2026} formalization, Lean \texttt{v4.35.0}) into the 12-library, 5-toolchain \texttt{TruthLib} \texttt{.ixc} catalog zkSTARK root \VZeroFiveUniversalRootShort{} (\VZeroFiveMarginQrProvenance).}
+\caption{Scannable RFC~9285 Base45 QR code encoding the \VZeroFiveUniversalProofBytes{}-byte (${<}2$\,KiB) two-stage \texttt{TruthLib} \texttt{CatalogPath64} BLAKE3 Merkle inclusion proof of \texttt{riemannHypothesis} (\texttt{grh-lean}~\cite{grhlean2026}, Lean \texttt{v4.35.0}) into the 12-library, 5-toolchain \texttt{TruthLib} \texttt{.ixc} catalog zkSTARK root \VZeroFiveUniversalRootShort{} (\VZeroFiveMarginQrProvenance).}
 \label{fig:universal-qr}
 \end{figure}
   \item \textbf{Fermat's 262-byte margin ($256$ theorems in 257~bytes):} Pushing
@@ -4728,8 +4737,11 @@ To evaluate safe kernel and prover completeness across diverse Lean~4 packages
 beyond \texttt{Init+Std} and \texttt{Mathlib}, Ix maintains the pinned
 \texttt{ix-corpus-v4} prototype \texttt{TruthLib} catalog ($\VZeroFiveTruthLibCatalogPackages{}$ active git
 packages, $\VZeroFiveTruthLibExcludedPackages{}$ excluded, and $\VZeroFiveTruthLibNativeDrivers{}$ native member fidelity drivers on
-\VZeroFiveLeanToolchain{}; Tables~\ref{tab:app-c-truthlib}
-and~\ref{tab:app-c-ec2}). Across the $\VZeroFiveTruthLibPaperCohort{}$-library paper cohort, $27/29$
+\VZeroFiveLeanToolchain{}; Tables~\ref{tab:app-c-truthlib-gpu}--\ref{tab:app-c-ec2}). Table~\ref{tab:app-c-truthlib-gpu}
+tabulates all 11 cold-timed multi-toolchain GPU-proved corpora alongside the unified
+\texttt{TruthLib} \texttt{.ixc} catalog fold (\S\ref{sec:aggr-proving}),
+and Table~\ref{tab:app-c-truthlib} reports the per-package \texttt{IxCK} audit
+across the $\VZeroFiveTruthLibPaperCohort{}$-library \texttt{v4.34.1} paper cohort, where $27/29$
 repositories compile cleanly on \texttt{v4.34.1} ($2/2$ Tier~1 core spine,
 $7/7$ Tier~2 Mathlib-spine and tactic packages, $8/10$ Tier~3 frontier
 mathematics libraries, and $10/10$ Tier~4 verification and cryptography

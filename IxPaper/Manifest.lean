@@ -38,6 +38,8 @@ def v05Manifest : Manifest :=
 #guard v05Manifest.ixonSerialization.formats.length == 5
 #guard v05Manifest.ixonSerialization.priorSystems.length == 4
 #guard (v05Manifest.truthlibCompleteness.tiers.foldl (fun acc t => acc + t.libraries.length) 0) == 29
+#guard v05Manifest.truthlibCompleteness.packages.length == 29
+#guard v05Manifest.truthlibCompleteness.gpuMultiToolchain.length == 12
 #guard v05Manifest.marginQr.statementUtf8.toUTF8.size == 252
 
 end IxPaper

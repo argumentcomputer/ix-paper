@@ -686,6 +686,42 @@ structure TruthLibTier where
   status : ManifestStatus
   deriving BEq, Repr, Inhabited
 
+structure TruthLibPackageRow where
+  tierShort : String
+  library : String
+  revision : String
+  compiled : Bool
+  totalConsts : Option Nat := none
+  ixeBytes : Option Nat := none
+  ixckPassed : Option Nat := none
+  ixckTargets : Option Nat := none
+  wholeArtifact100 : Bool := false
+  sorryAxCount : Option Nat := none
+  nonStdAxioms : Option Nat := none
+  note : Option String := none
+  deriving BEq, Repr, Inhabited
+
+structure TruthLibGpuLibraryRow where
+  library : String
+  toolchain : String
+  unrefereed : Bool := false
+  resumedLeaves : Bool := false
+  singletonTail : Bool := false
+  isCatalogFold : Bool := false
+  sizeDesc : String
+  shardsDesc : String
+  constsCount : Nat
+  ixck32tS : Option Float := none
+  lanesProveS : Float
+  fullProveS : Option Float := none
+  shrinkTrS : Float
+  shrinkZkS : Float
+  starkTrKib : Float
+  starkZkKib : Float
+  elfVerifyMs : Float
+  costLanesTrUsd : Option Float := none
+  deriving BEq, Repr, Inhabited
+
 structure TruthLibCompleteness where
   catalogRevision : String
   catalogPackages : Nat
@@ -694,6 +730,8 @@ structure TruthLibCompleteness where
   paperCohortCount : Nat
   status : ManifestStatus
   tiers : List TruthLibTier
+  packages : List TruthLibPackageRow := []
+  gpuMultiToolchain : List TruthLibGpuLibraryRow := []
   deriving BEq, Repr, Inhabited
 
 -- ============================================================================
@@ -1014,6 +1052,16 @@ private def collectManifestStrings (m : Manifest) : List (String × String) :=
     [ ("truthlib.catalog_revision", m.truthlibCompleteness.catalogRevision) ]
     ++ m.truthlibCompleteness.tiers.flatMap (fun t =>
       (s!"truthlib.tier.{t.tier}", t.tier) :: t.libraries.map fun lib => (s!"truthlib.lib.{lib}", lib))
+    ++ m.truthlibCompleteness.packages.flatMap (fun p =>
+      [ (s!"truthlib.pkg.{p.library}.tier", p.tierShort),
+        (s!"truthlib.pkg.{p.library}.library", p.library),
+        (s!"truthlib.pkg.{p.library}.revision", p.revision) ]
+      ++ collectOptStr s!"truthlib.pkg.{p.library}.note" p.note)
+    ++ m.truthlibCompleteness.gpuMultiToolchain.flatMap (fun g =>
+      [ (s!"truthlib.gpu.{g.library}.library", g.library),
+        (s!"truthlib.gpu.{g.library}.toolchain", g.toolchain),
+        (s!"truthlib.gpu.{g.library}.size", g.sizeDesc),
+        (s!"truthlib.gpu.{g.library}.shards", g.shardsDesc) ])
   let mq := m.marginQr
   let mqStrs :=
     [ ("margin_qr.verifier_base_url", mq.verifierBaseUrl),
@@ -1320,6 +1368,13 @@ def validateDomainInvariants (m : Manifest) : List String := Id.run do
     errs := errs.concat "truthlib_completeness: status is 'measured' but some tiers are not 'measured'"
   if tm.status == .placeholder && tm.tiers.any (fun t => t.status.isMeasured) then
     errs := errs.concat "truthlib_completeness: status is 'placeholder' but a tier is 'measured'"
+  if !tm.packages.isEmpty then
+    if tm.packages.length != tm.paperCohortCount then
+      errs := errs.concat s!"truthlib_completeness.packages: expected {tm.paperCohortCount}, got {tm.packages.length}"
+    if !sameStringSet (tm.packages.map (·.library)) (tm.tiers.flatMap (·.libraries)) then
+      errs := errs.concat "truthlib_completeness.packages library names do not match tiers"
+  if !tm.gpuMultiToolchain.isEmpty && tm.gpuMultiToolchain.length != 12 then
+    errs := errs.concat s!"truthlib_completeness.gpuMultiToolchain: expected 12 rows (11 libs + catalog), got {tm.gpuMultiToolchain.length}"
 
   -- 12. Margin & universal QR invariants
   let mq := m.marginQr

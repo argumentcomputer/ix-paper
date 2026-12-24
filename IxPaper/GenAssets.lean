@@ -830,7 +830,7 @@ def emitTabProvingMultiHwTex (m : Manifest) : String := Id.run do
 private def flagshipShortName : FlagshipId → String
   | .anthropicFLT         => "Anthropic FLT$^\\S$ (\\texttt{v4.33.1})"
   | .elabFLT              => "ElabFLT Stmt.$^\\ddagger$ (\\texttt{v4.33.1})"
-  | .navierStokesAndEuler => "NavierStokes$^*$ (\\texttt{v4.34-rc2})"
+  | .navierStokesAndEuler => "NavierStokes (\\texttt{v4.34-rc2})"
   | .alpogeRiemannFull    => "Alpoge Riemann$^*$ (\\texttt{v4.35.0})"
   | .minifiedGRH          => "Compact GRH$^*$ (\\texttt{v4.35.0})"
 
@@ -906,7 +906,7 @@ def emitTabProvingFlagshipsTex (m : Manifest) : String := Id.run do
     "\\centering",
     "\\scriptsize",
     "\\setlength{\\tabcolsep}{2.2pt}",
-    "\\caption{Flagship frontier proofs on AWS \\texttt{g7e.24xlarge} (4$\\times$ RTX PRO 6000 Blackwell, \\$16.57/hr). \\texttt{Consts} reports \\texttt{CheckEnv} claimable constants; \\texttt{IxCK} (32-thread \\texttt{ixck --anon}), \\texttt{Prove} (full \\texttt{prove} CLI wall on \\texttt{NavierStokes}/\\texttt{AlpogeRiemann}/\\texttt{Compact GRH}, where active 4-GPU \\texttt{[lanes]} times are 26m\\,42s, 40m\\,50s, and 38m\\,15s), \\texttt{4-Hop} (TR/ZK \\texttt{[shrink]} s), and \\texttt{ELF} (static Mode-\\texttt{0x03} transparent verifier ELF median, 29.54\\,MiB RSS) report wall time; \\texttt{STARK/ZK} reports standalone outer proof size in decimal kB ($10^3$\\,B); \\texttt{Margin} reports the 257\\,B depth-8 demonstration path ($1$--$2$\\,KiB at $d{=}32..64$). $^\\S$\\texttt{AnthropicFLT} (\\texttt{6e837e75}, 16.84\\,GiB \\texttt{.ixe}, 1{,}930{,}038 total / 1{,}324{,}453 claimable constants across 278 shards after shard-180 singleton isolation; 99.984\\% \\texttt{IxCK} pass rate, 0 rejections, 0 \\texttt{sorryAx}) reports productive 4-GPU compute (3h\\,53m\\,35s, \\$65.75 TR / \\$66.21 ZK On-Demand, 404.9\\,KiB TR / 467.0\\,KiB ZK) and anchors the frozen Page-1 and Figure~\\ref{fig:universal-qr} \\texttt{FLT.fermatLastTheorem} Margin QR proofs ($R_8 = \\texttt{5bec5c13\\ldots}$). $^\\ddagger$\\texttt{ElabFLT} reports \\texttt{--kind ixon} prelude+statement constants (138 = 1 target + 137 stub prelude), \\texttt{ix elab --lite --kind single} (2.70\\,s) in \\texttt{IxCK}, 1$\\times$ GPU \\texttt{ix prove elab --kind single} (135.7\\,s $\\to$ 255.7\\,MiB \\texttt{ElabClaim} proof), and \\texttt{ix dev verify --allow-elab-claim} (408.8\\,s, unshrunk) in \\texttt{ELF}. $^*$Unrefereed 2026 research formalizations proved as scale stress tests (\\texttt{v4.35.0} runs use the 5-record inert sentinel shim).}",
+    "\\caption{Flagship frontier proofs on AWS \\texttt{g7e.24xlarge} (4$\\times$ RTX PRO 6000 Blackwell, \\$16.57/hr). \\texttt{Consts} reports \\texttt{CheckEnv} claimable constants; \\texttt{IxCK} (32-thread \\texttt{ixck --anon}), \\texttt{Prove} (full \\texttt{prove} CLI wall on \\texttt{NavierStokes}/\\texttt{AlpogeRiemann}/\\texttt{Compact GRH}, where active 4-GPU \\texttt{[lanes]} times are 26m\\,42s, 40m\\,50s, and 38m\\,15s), \\texttt{4-Hop} (TR/ZK \\texttt{[shrink]} s), and \\texttt{ELF} (static Mode-\\texttt{0x03} transparent verifier ELF median, 29.54\\,MiB RSS) report wall time; \\texttt{STARK/ZK} reports standalone outer proof size in decimal kB ($10^3$\\,B); \\texttt{Margin} reports the 257\\,B depth-8 demonstration path ($1$--$2$\\,KiB at $d{=}32..64$). $^\\S$\\texttt{AnthropicFLT} (\\texttt{6e837e75}, 16.84\\,GiB \\texttt{.ixe}, 1{,}930{,}038 total / 1{,}324{,}453 claimable constants across 278 shards after shard-180 singleton isolation; 99.984\\% \\texttt{IxCK} pass rate, 0 rejections, 0 \\texttt{sorryAx}) reports productive 4-GPU compute (3h\\,53m\\,35s, \\$65.75 TR / \\$66.21 ZK On-Demand, 404.9\\,KiB TR / 467.0\\,KiB ZK) and anchors the frozen Page-1 \\texttt{FLT.fermatLastTheorem} Margin QR proof ($R_8 = \\texttt{5bec5c13\\ldots}$). $^\\ddagger$\\texttt{ElabFLT} reports \\texttt{--kind ixon} prelude+statement constants (138 = 1 target + 137 stub prelude), \\texttt{ix elab --lite --kind single} (2.70\\,s) in \\texttt{IxCK}, 1$\\times$ GPU \\texttt{ix prove elab --kind single} (135.7\\,s $\\to$ 255.7\\,MiB \\texttt{ElabClaim} proof), and \\texttt{ix dev verify --allow-elab-claim} (408.8\\,s, unshrunk) in \\texttt{ELF}. $^*$Lean \\texttt{v4.35.0} runs use the 5-record inert sentinel shim (Table~\\ref{tab:toolchains}).}",
     "\\label{tab:proving-flagships}",
     "\\resizebox{\\linewidth}{!}{%",
     "\\begin{tabular}{@{} >{\\raggedright\\arraybackslash}p{1.32in} >{\\raggedright\\arraybackslash}p{1.08in} rrrrrrr @{}}",
@@ -1231,20 +1231,8 @@ def emitTabAppBCompilerFullTex (m : Manifest) : String := Id.run do
   ]
 
 -- ============================================================================
--- Emitter 8: `tab_app_c_truthlib.tex` (Appendix C)
+-- Emitter 8: `tab_app_c_truthlib.tex` (Appendix C.4)
 -- ============================================================================
-
-private def truthlibTierNote (tier : String) : String :=
-  match tier with
-  | "Core Spine" =>
-    "2/2 checked \\& GPU-proved (\\texttt{100\\%} safe coverage, \\textbf{0 rejections}, 0 \\texttt{sorryAx}, 401.8--469.5\\,KiB STARKs; \\texttt{Init+Std} whole-artifact 100\\%)"
-  | "Mathlib Spine & Tactic Infrastructure" =>
-    "7/7 checked (690{,}374/690{,}770 = 99.94\\% passed, \\textbf{0 rejections}, 0 kernel \\texttt{sorryAx}, 108/108 roles; \\texttt{Cli} 100.00\\%)"
-  | "Frontier Mathematics" =>
-    "8/10 compiled \\& checked on \\texttt{v4.34.1} (\\textbf{0 rejections}, 108/108 roles; 5/8 zero \\texttt{sorryAx}; WIP \\texttt{FLT}/\\texttt{GibbsMeasure}/\\texttt{Toric} \\texttt{sorryAx} declined; \\texttt{Carleson}/\\texttt{PrimeGapsLib} skipped on \\texttt{v4.35-rc4}/\\texttt{v4.33-rc1})"
-  | "CS, Verification, Crypto & Standalone" =>
-    "10/10 compiled \\& checked (\\textbf{0 rejections}, 0 kernel \\texttt{sorryAx}, 108/108 roles; \\textbf{4/10 at 100.00\\%}: \\texttt{LeanSha256}, \\texttt{MD4Lean}, \\texttt{YulSemantics}, \\texttt{VerilLean}; \\texttt{Quantum4Lean} \\texttt{native\\_decide} declined)"
-  | _ => "\\gate{TBD: v0.5}"
 
 private def ec2RoleTex (hw : Ec2Hardware) : String :=
   match hw.instanceType with
@@ -1262,26 +1250,123 @@ private def ec2AccelShortTex (hw : Ec2Hardware) : String :=
   | "r8i.16xlarge"  => "CPU-only, Xeon 6975P-C"
   | _               => texEscape hw.accelerator
 
-/-- Emit `generated/tab_app_c_truthlib.tex` (Appendix C: TruthLib cohort + EC2 hardware). -/
+/-- Format a duration in seconds compactly (`48.1\,s`, `21m\,34s`, or `3h\,53m`) for dense LaTeX tables. -/
+private def fmtDurationCompactTex (sec : Float) : String :=
+  if sec < 90.0 then
+    fmtFloat sec 1 ++ "\\,s"
+  else
+    let total : Nat := (sec + 0.5).toUInt64.toNat
+    if total >= 3600 then
+      let hrs : Nat := total / 3600
+      let mins : Nat := (total % 3600) / 60
+      let minStr : String := if mins < 10 then "0" ++ toString mins else toString mins
+      toString hrs ++ "h\\," ++ minStr ++ "m"
+    else
+      let mins : Nat := total / 60
+      let secs : Nat := total % 60
+      let secStr : String := if secs < 10 then "0" ++ toString secs else toString secs
+      toString mins ++ "m\\," ++ secStr ++ "s"
+
+/-- Emit `generated/tab_app_c_truthlib.tex` (Appendix C.4: full 11-lib GPU proving + catalog fold + 29-lib TruthLib cohort + EC2 hardware). -/
 def emitTabAppCTruthlibTex (m : Manifest) : String := Id.run do
   let tm := m.truthlibCompleteness
-  let mut tmRows : List String := []
-  for t in tm.tiers do
-    let libsClean := t.libraries.map fun lib =>
-      if lib.startsWith "TBD_" then "\\gate{3 pinned drivers}"
-      else "\\texttt{" ++ texEscape lib ++ "}"
-    let mut dedupLibs : List String := []
-    for item in libsClean do
-      if item.startsWith "\\gate{" && dedupLibs.contains item then
-        continue
-      dedupLibs := dedupLibs.concat item
-    let cells : List String := [
-      "\\textbf{" ++ texEscape t.tier ++ "} (" ++ toString t.count ++ ")",
-      String.intercalate ", " dedupLibs,
-      truthlibTierNote t.tier
-    ]
-    tmRows := tmRows.concat (String.intercalate " & " cells ++ " \\\\")
 
+  -- 1. Complete 11-Library, 5-Toolchain GPU Proving + Unified TruthLib .ixc Catalog Table
+  let mut gpuRows : List String := []
+  for g in tm.gpuMultiToolchain do
+    if g.isCatalogFold then
+      gpuRows := gpuRows.concat "\\midrule"
+    let shimMark := if g.toolchain == "v4.35.0" then "$^*$" else ""
+    let mark :=
+      shimMark ++
+      (if g.singletonTail then "$^\\S$" else "") ++
+      (if g.isCatalogFold then "$^\\P$" else "")
+    let libCell :=
+      if g.isCatalogFold then
+        "\\textbf{\\texttt{" ++ texEscape g.library ++ "}}" ++ mark
+      else
+        "\\texttt{" ++ texEscape g.library ++ "}" ++ mark
+    let tcCell := "\\texttt{" ++ texEscape g.toolchain ++ "}"
+    let szCell := insertUnitThinSpaces (texEscape g.sizeDesc)
+    let shCell := texEscape g.shardsDesc
+    let constCell :=
+      if g.isCatalogFold then "\\textbf{" ++ fmtIntTex g.constsCount ++ "}"
+      else fmtIntTex g.constsCount
+    let ixckCell :=
+      match g.ixck32tS with
+      | some s => fmtDurationCompactTex s
+      | none   => "2m\\,03s$^\\P$"
+    let lanesCell :=
+      let base := fmtDurationCompactTex g.lanesProveS
+      if g.isCatalogFold then "\\textbf{" ++ base ++ "}"
+      else base
+    let fullCell :=
+      match g.fullProveS with
+      | some s => fmtDurationCompactTex s
+      | none =>
+        if g.singletonTail then "3h\\,54m$^\\S$"
+        else "---"
+    let shrinkCell := fmtFloat g.shrinkTrS 0 ++ "/" ++ fmtFloat g.shrinkZkS 0 ++ "\\,s"
+    let starkCell :=
+      let base := fmtFloat g.starkTrKib 1 ++ " / " ++ fmtFloat g.starkZkKib 1
+      if g.isCatalogFold then "\\textbf{" ++ base ++ "}" else base
+    let elfCell := fmtFloat g.elfVerifyMs 2
+    let costCell :=
+      match g.costLanesTrUsd with
+      | some c => "\\$" ++ fmtFloat c 2
+      | none   => "---"
+    let cells : List String := [
+      libCell, tcCell, szCell, shCell, constCell, ixckCell,
+      lanesCell, fullCell, shrinkCell, starkCell, elfCell, costCell
+    ]
+    gpuRows := gpuRows.concat (String.intercalate " & " cells ++ " \\\\")
+
+  -- 2. Full 29-Library v4.34.1 TruthLib Ecosystem Cohort Table
+  let mut pkgRows : List String := []
+  let mut prevTier : Option String := none
+  for p in tm.packages do
+    if let some pt := prevTier then
+      if p.tierShort != pt then
+        pkgRows := pkgRows.concat "\\midrule"
+    prevTier := some p.tierShort
+    let revCell := "\\texttt{" ++ texEscape p.revision ++ "}"
+    let libCell :=
+      if p.wholeArtifact100 then "\\textbf{\\texttt{" ++ texEscape p.library ++ "}}"
+      else "\\texttt{" ++ texEscape p.library ++ "}"
+    if !p.compiled then
+      let skipNote := texEscape (p.note.getD "Non-v4.34.1 upstream toolchain")
+      let cells : List String := [
+        p.tierShort, libCell, revCell,
+        "\\multicolumn{5}{l}{\\emph{" ++ skipNote ++ "}}"
+      ]
+      pkgRows := pkgRows.concat (String.intercalate " & " cells ++ " \\\\")
+    else
+      let totCell := fmtOptNatTex p.totalConsts
+      let mbCell :=
+        match p.ixeBytes with
+        | some b => fmtFloat (b.toFloat / 1000000.0) 1 (some "{,}")
+        | none   => "---"
+      let passCell :=
+        match p.ixckPassed, p.ixckTargets with
+        | some ps, some tg =>
+          let pct := if tg > 0 then (ps.toFloat / tg.toFloat) * 100.0 else 0.0
+          let pairStr := fmtIntTex ps ++ " / " ++ fmtIntTex tg ++ " (" ++ fmtFloat pct 2 ++ "\\%)"
+          if p.library == "Init+Std" then pairStr ++ "$^a$" else pairStr
+        | _, _ => "---"
+      let waCell := if p.wholeArtifact100 then "\\textbf{Yes}" else "No"
+      let axCell :=
+        match p.sorryAxCount, p.nonStdAxioms with
+        | some s, some a =>
+          if s == 0 && a == 0 then "0 / 0"
+          else if s > 0 then "\\textbf{" ++ toString s ++ "} / " ++ toString a ++ "$^b$"
+          else toString s ++ " / \\textbf{" ++ toString a ++ "}$^c$"
+        | _, _ => "---"
+      let cells : List String := [
+        p.tierShort, libCell, revCell, totCell, mbCell, passCell, waCell, axCell
+      ]
+      pkgRows := pkgRows.concat (String.intercalate " & " cells ++ " \\\\")
+
+  -- 3. AWS EC2 Hardware Tiers Table
   let mut ec2Rows : List String := []
   for hw in m.ec2Hardware do
     let rateCell :=
@@ -1297,34 +1382,50 @@ def emitTabAppCTruthlibTex (m : Manifest) : String := Id.run do
     ]
     ec2Rows := ec2Rows.concat (String.intercalate " & " cells ++ " \\\\")
 
-  let headerCol3 :=
-    if tm.status == .measured then
-      "\\textbf{Cohort Tier (N)} & \\textbf{Pinned Representative Libraries (29 Total)} & \\textbf{Manifest Metrics} \\\\"
-    else
-      "\\textbf{Cohort Tier (N)} & \\textbf{Pinned Representative Libraries (29 Total)} & \\textbf{Manifest Metrics (\\gate{TBD: v0.5})} \\\\"
+  let gpuCaption :=
+    "\\caption{Multi-toolchain whole-library GPU proving suite (11 cold-timed corpora across 5 Lean toolchains) and unified \\texttt{TruthLib} \\texttt{.ixc} catalog fold on AWS \\texttt{g7e.24xlarge} (4$\\times$ RTX PRO 6000 Blackwell, 384\\,GiB VRAM, \\$16.57/hr On-Demand) under a single pinned \\texttt{IxVM-C} verifying key (\\VZeroFiveIxCommit{}, benchmark snapshot \\texttt{c4a3bcaaef}, zero \\texttt{--dev-keys}). \\texttt{IxCK} reports 32-thread \\texttt{ixck --anon} clear-check wall time (0 rejections across all corpora); \\texttt{[lanes]} reports active 4-GPU leaf-and-aggregation proving wall time; \\texttt{Full} reports end-to-end \\texttt{ix prove env} CLI wall including 4-context key setup and \\texttt{ixvm-c.ixa} pin validation; \\texttt{4-Hop} and \\texttt{TR / ZK} report \\texttt{compact-lb5} compression wall time and outer STARK sizes in binary KiB ($2^{10}$\\,B); \\texttt{ELF} reports quiet-box median verification latency of the zero-\\texttt{libc} Mode-\\texttt{0x03} static verifier ELF (29.54\\,MiB RSS); \\texttt{Cost} reports On-Demand \\texttt{[lanes]}$+$4-hop TR GPU cost. $^*$Lean \\texttt{v4.35.0} corpora use the 5-record inert sentinel shim of Table~\\ref{tab:toolchains}. $^\\S$\\texttt{AnthropicFLT} (\\texttt{6e837e75}) isolates shard~180's 91-block heavy tail into singletons ($178 \\to 278$~shards) and reports productive 4-GPU compute (\\$65.75 TR / \\$66.21 ZK). $^\\P$The frozen \\texttt{TruthLib} \\texttt{.ixc} catalog root (\\VZeroFiveUniversalRootShort{}) folds 12 member \\texttt{.ixe} archives (the 11 cold-timed corpora above plus \\texttt{AnthropicETH} on \\texttt{v4.33.1}, omitted as a separate timing row because its run resumed from cached leaf shards), reporting unique \\texttt{.ixe} constants across the catalog, \\texttt{ix catalog assemble} time in \\texttt{IxCK}, 1$\\times$-GPU Shape-15/16 fold time in \\texttt{[lanes]}, and \\texttt{g7e.24xlarge} fold$+$4-hop TR cost (\\$0.79 marginal on 1$\\times$-GPU \\texttt{g7e.8xlarge}).}"
 
   let tlCaption :=
-    "\\caption{Measured \\texttt{TruthLib} 29-library ecosystem completeness cohort drawn from the pinned \\texttt{" ++
+    "\\caption{Per-package \\texttt{TruthLib} 29-library ecosystem completeness audit on \\VZeroFiveLeanToolchain{} drawn from the pinned \\texttt{" ++
     texEscape tm.catalogRevision ++ "} catalog (" ++ toString tm.catalogPackages ++
     " candidate git packages, " ++ toString tm.excludedPackages ++ " excluded, " ++
     toString tm.nativeDrivers ++
-    " native member fidelity drivers on \\VZeroFiveLeanToolchain{}, \\VZeroFiveIxCommit{}): 27/29 libraries compiled and \\texttt{ixck}-verified with \\textbf{0 kernel rejections}, 108/108 bound roles admitted, 6/27 whole-artifact 100.00\\% admission (\\texttt{Init+Std} plus 5 non-core packages), and 24/27 zero kernel \\texttt{sorryAx} (with 2 Tier-3 repositories pinned to non-\\texttt{v4.34.1} upstream release candidates deferred to the 1.0 cross-toolchain sweep). A companion \\texttt{TruthLib} paper develops single-zkSTARK omnilibs, Merkle root consensus and data availability, and Pollack-gap defenses.}"
+    " native member fidelity drivers; Tiers T1 = Core Spine, T2 = Mathlib Spine \\& Tactics, T3 = Frontier Mathematics, T4 = CS, Verification \\& Crypto; \\texttt{.ixe} in decimal MB = $10^6$\\,B): 27/29 packages compile cleanly on \\texttt{v4.34.1} and pass 32-thread \\texttt{ixck --anon} with \\textbf{0 kernel rejections}, 108/108 bound roles admitted, \\textbf{6/27 whole-artifact 100.00\\% admission} (\\texttt{Whole = Yes}), and \\textbf{24/27 zero kernel \\texttt{sorryAx}}. $^a$Frozen core baseline (117{,}689 input declarations deduplicating to 100{,}399 unique and 99{,}462 claimable safe constants). $^b$Upstream work-in-progress \\texttt{sorryAx} declarations cleanly declined from mathematical truth claims. $^c$Compiler-trust \\texttt{native\\_decide} axioms declined.}"
 
   return String.intercalate "\n" [
     autoGenHeaderTex,
     "\\begin{table}[!htbp]",
     "\\centering",
     "\\scriptsize",
-    "\\setlength{\\tabcolsep}{3.0pt}",
+    "\\setlength{\\tabcolsep}{2.0pt}",
+    gpuCaption,
+    "\\label{tab:app-c-truthlib-gpu}",
+    "\\resizebox{\\linewidth}{!}{%",
+    "\\begin{tabular}{@{}llrrrrrrrrrr@{}}",
+    "\\toprule",
+    "\\textbf{Corpus} & \\textbf{Toolchain} & \\textbf{\\texttt{.ixe}} & \\textbf{Sh.} & \\textbf{Consts} & \\textbf{IxCK} & \\textbf{\\texttt{[lanes]}} & \\textbf{Full} & \\textbf{4-Hop} & \\textbf{TR / ZK (KiB)} & \\textbf{ELF (ms)} & \\textbf{Cost} \\\\",
+    "\\midrule",
+    String.intercalate "\n" gpuRows,
+    "\\bottomrule",
+    "\\end{tabular}%",
+    "}",
+    "\\end{table}",
+    "",
+    "\\begin{table}[!htbp]",
+    "\\centering",
+    "\\tiny",
+    "\\setlength{\\tabcolsep}{2.2pt}",
     tlCaption,
     "\\label{tab:app-c-truthlib}",
-    "\\begin{tabular}{@{} >{\\raggedright\\arraybackslash}p{1.25in} >{\\raggedright\\arraybackslash}p{2.45in} >{\\raggedright\\arraybackslash}p{2.05in} @{}}",
+    "\\resizebox{\\linewidth}{!}{%",
+    "\\begin{tabular}{@{}lllrrrlr@{}}",
     "\\toprule",
-    headerCol3,
+    "\\textbf{Tier} & \\textbf{Package} & \\textbf{Pinned Rev.} & \\textbf{Unique Consts} & \\textbf{\\texttt{.ixe} (MB)} & \\textbf{32t \\texttt{IxCK} Pass / Targets (\\%)} & \\textbf{Whole} & \\textbf{\\texttt{sorryAx} / Ax.} \\\\",
     "\\midrule",
-    String.intercalate "\n" tmRows,
+    String.intercalate "\n" pkgRows,
     "\\bottomrule",
-    "\\end{tabular}",
+    "\\end{tabular}%",
+    "}",
     "\\end{table}",
     "",
     "\\begin{table}[!htbp]",
@@ -1402,7 +1503,7 @@ def emitTablesMd (m : Manifest) : String := Id.run do
     "",
     "## Table 5: Flagship Frontier Proofs (`g7e.24xlarge` Only)",
     "",
-    "_`Margin` shows the depth-8 demonstration path (`257 B`, 256-theorem table `<= 262 B`; frozen over `AnthropicFLT` `FLT.fermatLastTheorem` at `R_8 = 5bec5c13...`); Figure 7 freezes a `2,032 B` (`< 2 KiB`) two-stage `TruthLib` `CatalogPath64` proof of `riemannHypothesis` (`AlpogeRiemannFull`, unrefereed) into the 12-library, 5-toolchain `.ixc` catalog root `0a9a2e01...` (practical single-tree Merkle paths at `d=32..64` are `1,028--2,056 B`). `AnthropicFLT` reports productive 4-GPU compute across 278 shards (`3h 53m 35s`, `$65.75` TR / `$66.21` ZK). `ElabFLT` (`IxonLite`) reports `138` (`1` target + `137` prelude) constants, `2.7 s` `ix elab --lite`, `135.7 s` `1x` GPU prove (`255.7 MiB` `ElabClaim`), and `408.8 s` `ix dev verify --allow-elab-claim`. `ELF Verify` applies to transparent `--stark` proofs only._",
+    "_`Margin` shows the depth-8 demonstration path (`257 B`, 256-theorem table `<= 262 B`; frozen over `AnthropicFLT` `FLT.fermatLastTheorem` at `R_8 = 5bec5c13...`); Figure 8 freezes a `2,032 B` (`< 2 KiB`) two-stage `TruthLib` `CatalogPath64` proof of `riemannHypothesis` (`AlpogeRiemannFull`, unrefereed) into the 12-library, 5-toolchain `.ixc` catalog root `0a9a2e01...` (practical single-tree Merkle paths at `d=32..64` are `1,028--2,056 B`). `AnthropicFLT` reports productive 4-GPU compute across 278 shards (`3h 53m 35s`, `$65.75` TR / `$66.21` ZK). `ElabFLT` (`IxonLite`) reports `138` (`1` target + `137` prelude) constants, `2.7 s` `ix elab --lite`, `135.7 s` `1x` GPU prove (`255.7 MiB` `ElabClaim`), and `408.8 s` `ix dev verify --allow-elab-claim`. `ELF Verify` applies to transparent `--stark` proofs only._",
     "",
     "| Workload | Toolchain | Source Scale | Consts | IxCK / Elab | Prove | 4-Hop TR / ZK | STARK / ZK | ELF / Verify | Margin |",
     "|---|---|---|---:|---:|---:|---|---|---:|---:|"
@@ -1475,6 +1576,59 @@ def emitTablesMd (m : Manifest) : String := Id.run do
       mcell pin.mathlibRawMb ref.mathlibRawMb ++ " | " ++
       mcell pin.mathlibZstd19Mb ref.mathlibZstd19Mb ++ " |"
     )
+
+  out := out ++ [
+    "",
+    "## Appendix C.4a: Multi-Toolchain GPU Proving (11 Timed Libraries) & `TruthLib` `.ixc` Catalog Fold (`g7e.24xlarge`)",
+    "",
+    "| Corpus | Toolchain | `.ixe` | Shards | Consts | 32t IxCK | `[lanes]` Prove | Full Wall | 4-Hop TR/ZK | STARK TR/ZK (KiB) | ELF (ms) | Cost ($) |",
+    "|---|---|---:|---:|---:|---:|---:|---:|---|---|---:|---:|"
+  ]
+
+  for g in m.truthlibCompleteness.gpuMultiToolchain do
+    let ixckMd := match g.ixck32tS with | some s => fmtFloatMd s "s" | none => "123.0 s (assemble)"
+    let fullMd := match g.fullProveS with | some s => fmtFloatMd s "s" | none => "—"
+    let costMd := match g.costLanesTrUsd with | some c => "$" ++ fmtFloat c 2 | none => "—"
+    out := out.concat (
+      "| " ++ g.library ++ " | `" ++
+      g.toolchain ++ "` | " ++ g.sizeDesc ++ " | " ++ g.shardsDesc ++ " | " ++
+      fmtIntMd g.constsCount ++ " | " ++ ixckMd ++ " | " ++ fmtFloatMd g.lanesProveS "s" ++ " | " ++
+      fullMd ++ " | " ++ fmtFloat g.shrinkTrS 1 ++ " / " ++ fmtFloat g.shrinkZkS 1 ++ " s | " ++
+      fmtFloat g.starkTrKib 1 ++ " / " ++ fmtFloat g.starkZkKib 1 ++ " | " ++
+      fmtFloat g.elfVerifyMs 2 ++ " | " ++ costMd ++ " |"
+    )
+
+  out := out ++ [
+    "",
+    "## Appendix C.4b: Per-Package `TruthLib` 29-Library `v4.34.1` Ecosystem Completeness Cohort",
+    "",
+    "| Tier | Package | Pinned Rev | Unique Consts | `.ixe` (MB) | 32t IxCK Pass / Targets (%) | Whole 100% | `sorryAx` / Non-Std Ax |",
+    "|---|---|---|---:|---:|---:|:-:|---:|"
+  ]
+
+  for p in m.truthlibCompleteness.packages do
+    if !p.compiled then
+      out := out.concat (
+        "| " ++ p.tierShort ++ " | " ++ p.library ++ " | `" ++ p.revision ++ "` | — | — | " ++
+        (p.note.getD "Skipped") ++ " | — | — |"
+      )
+    else
+      let mbMd := match p.ixeBytes with | some b => fmtFloat (b.toFloat / 1000000.0) 1 (some ",") | none => "—"
+      let passMd :=
+        match p.ixckPassed, p.ixckTargets with
+        | some ps, some tg =>
+          let pct := if tg > 0 then (ps.toFloat / tg.toFloat) * 100.0 else 0.0
+          fmtIntMd ps ++ " / " ++ fmtIntMd tg ++ " (" ++ fmtFloat pct 2 ++ "%)"
+        | _, _ => "—"
+      let axMd :=
+        match p.sorryAxCount, p.nonStdAxioms with
+        | some s, some a => toString s ++ " / " ++ toString a
+        | _, _ => "—"
+      out := out.concat (
+        "| " ++ p.tierShort ++ " | " ++ p.library ++ " | `" ++ p.revision ++ "` | " ++
+        fmtOptNatMd p.totalConsts ++ " | " ++ mbMd ++ " | " ++ passMd ++ " | " ++
+        (if p.wholeArtifact100 then "**Yes**" else "No") ++ " | " ++ axMd ++ " |"
+      )
 
   out := out.concat ""
   return String.intercalate "\n" out

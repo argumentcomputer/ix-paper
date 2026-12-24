@@ -1,0 +1,259 @@
+% Figure (in §8.4): Multi-Toolchain TruthLib Proving, Catalog Fold & Ecosystem Admission
+% Modular TikZ/PGF fragment for \input{figures/fig4c_truthlib_proving.tex}.
+{%
+\definecolor{linkblue}{RGB}{28,66,120}%
+\definecolor{draftblue}{RGB}{55,80,105}%
+\definecolor{boxbg}{RGB}{246,248,251}%
+\definecolor{boxborder}{RGB}{185,198,214}%
+\definecolor{ixBlueFill}{RGB}{237,243,252}%
+\definecolor{ixBlueEdge}{RGB}{45,92,154}%
+\definecolor{ixShrinkFill}{RGB}{204,221,244}%
+\definecolor{ixTealFill}{RGB}{234,246,245}%
+\definecolor{ixTealEdge}{RGB}{28,112,110}%
+\definecolor{ixAmberFill}{RGB}{253,246,234}%
+\definecolor{ixAmberEdge}{RGB}{164,104,30}%
+\definecolor{ixGreenFill}{RGB}{231,246,235}%
+\definecolor{ixGreenEdge}{RGB}{32,110,56}%
+\definecolor{ixGreenDeep}{RGB}{192,230,203}%
+\definecolor{ixSlateFill}{RGB}{233,237,242}%
+\definecolor{ixSlateEdge}{RGB}{112,126,142}%
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[
+  font=\footnotesize,
+  >=Stealth,
+  panel/.style={
+    rectangle, rounded corners=3.5pt, draw=boxborder, fill=white, line width=0.7pt
+  },
+  provebar/.style={draw=ixBlueEdge, fill=ixBlueFill, line width=0.72pt},
+  shrinkbar/.style={draw=ixBlueEdge, fill=ixShrinkFill, line width=0.72pt},
+  catbar/.style={draw=ixGreenEdge, fill=ixGreenDeep, line width=0.80pt},
+  catshrink/.style={draw=ixGreenEdge, fill=ixGreenFill, line width=0.80pt},
+  wholebar/.style={draw=ixGreenEdge, fill=ixGreenDeep, line width=0.72pt},
+  safebar/.style={draw=ixTealEdge, fill=ixTealFill, line width=0.72pt},
+  wipbar/.style={draw=ixAmberEdge, fill=ixAmberFill, line width=0.72pt},
+  skipbar/.style={draw=ixSlateEdge, fill=ixSlateFill, line width=0.72pt},
+  gridln/.style={draw=boxborder!65, line width=0.45pt},
+  valtag/.style={
+    font=\tiny, fill=white, fill opacity=0.90, text opacity=1,
+    inner xsep=1.6pt, inner ysep=0.5pt, rounded corners=1pt, anchor=west
+  },
+  callout/.style={
+    rectangle, rounded corners=2.5pt, draw=#1, fill=boxbg, line width=0.6pt,
+    align=center, inner xsep=4.5pt, inner ysep=3.5pt
+  }
+]
+
+  % ==========================================================================
+  % PANEL (a): 4x Blackwell Multi-Toolchain Whole-Library Proving & .ixc Fold
+  % Panel bounds: (0.00, -0.78) to (11.15, 8.85)
+  % Plot x-coords: x(t_min) = 3.50 + 0.084 * t_min  (0m -> 3.50, 50m -> 7.70)
+  % ==========================================================================
+  \draw[panel] (0.00, -0.78) rectangle (11.15, 8.85);
+
+  \node[font=\small\bfseries, text=linkblue, anchor=north] at (5.575, 8.66)
+    {(a) $4\times$ Blackwell Multi-Toolchain Proving \& Catalog Fold};
+  \node[font=\scriptsize, text=draftblue, anchor=north] at (5.575, 8.20)
+    {Single fixed \texttt{IxVM-C} key across 5 toolchains (\texttt{[lanes]} + 4-hop \texttt{compact-lb5} TR)};
+
+  % Highlight band for bottom TruthLib .ixc fold row
+  \fill[ixGreenFill!55, rounded corners=2pt] (0.14, 1.94) rectangle (11.01, 2.34);
+  \draw[draw=boxborder!90, line width=0.5pt] (0.18, 2.41) -- (10.97, 2.41);
+
+  % Vertical grid lines at 0, 10, 20, 30, 40, 50 min
+  \foreach \m in {0, 10, 20, 30, 40, 50} {
+    \pgfmathsetmacro{\xpos}{3.50 + 0.084*\m}
+    \draw[gridln] (\xpos, 1.84) -- (\xpos, 7.48);
+    \draw[draw=draftblue!80, line width=0.5pt] (\xpos, 1.84) -- (\xpos, 1.76);
+    \node[font=\scriptsize, text=draftblue, anchor=north] at (\xpos, 1.75) {\m m};
+  }
+  \draw[draw=draftblue!85, line width=0.65pt] (3.50, 7.48) -- (3.50, 1.84) -- (8.10, 1.84);
+
+  % 11 Timed Corpora + 1 Unified Catalog Fold (y from 7.22 down to 2.14, step 0.455 cm)
+  % 1. Init+Std (v4.34.1): 6.583m + 4.507m = 11.090m -> x1=4.053, x2=4.432
+  \node[font=\scriptsize, anchor=east] at (3.42, 7.22) {\texttt{Init+Std} {\tiny(\texttt{4.34.1})}};
+  \filldraw[provebar]  (3.50, 7.08) rectangle (4.053, 7.36);
+  \filldraw[shrinkbar] (4.053, 7.08) rectangle (4.432, 7.36);
+  \node[valtag, text=linkblue] at (4.49, 7.22) {\textbf{6m\,35s} $+4.5$m (99k, 407\,KiB)};
+
+  % 2. AlpogeJacobian (v4.32.0): 20.217m + 4.498m = 24.715m -> x1=5.198, x2=5.576
+  \node[font=\scriptsize, anchor=east] at (3.42, 6.765) {\texttt{AlpogeJacobian} {\tiny(\texttt{4.32.0})}};
+  \filldraw[provebar]  (3.50, 6.625) rectangle (5.198, 6.905);
+  \filldraw[shrinkbar] (5.198, 6.625) rectangle (5.576, 6.905);
+  \node[valtag, text=draftblue] at (5.63, 6.765) {\textbf{20m\,13s} $+4.5$m (671k)};
+
+  % 3. Mathlib (v4.34.1): 21.567m + 4.538m = 26.105m -> x1=5.312, x2=5.693
+  \node[font=\scriptsize, anchor=east] at (3.42, 6.31) {\textbf{\texttt{Mathlib}} {\tiny(\texttt{4.34.1})}};
+  \filldraw[provebar]  (3.50, 6.17) rectangle (5.312, 6.45);
+  \filldraw[shrinkbar] (5.312, 6.17) rectangle (5.693, 6.45);
+  \node[valtag, text=linkblue] at (5.75, 6.31) {\textbf{21m\,34s} $+4.5$m (685k, 402\,KiB)};
+
+  % 4. AnthropicISP (v4.34.1): 21.800m + 4.490m = 26.290m -> x1=5.331, x2=5.708
+  \node[font=\scriptsize, anchor=east] at (3.42, 5.855) {\texttt{AnthropicISP} {\tiny(\texttt{4.34.1})}};
+  \filldraw[provebar]  (3.50, 5.715) rectangle (5.331, 5.995);
+  \filldraw[shrinkbar] (5.331, 5.715) rectangle (5.708, 5.995);
+  \node[valtag, text=draftblue] at (5.76, 5.855) {21m\,48s $+4.5$m (685k)};
+
+  % 5. AnthropicVPneVNP (v4.33.1): 21.967m + 4.492m = 26.459m -> x1=5.345, x2=5.723
+  \node[font=\scriptsize, anchor=east] at (3.42, 5.40) {\texttt{AnthropicVPneVNP} {\tiny(\texttt{4.33.1})}};
+  \filldraw[provebar]  (3.50, 5.26) rectangle (5.345, 5.54);
+  \filldraw[shrinkbar] (5.345, 5.26) rectangle (5.723, 5.54);
+  \node[valtag, text=draftblue] at (5.78, 5.40) {21m\,58s $+4.5$m (687k)};
+
+  % 6. NavierStokes (v4.34-rc2): 26.700m + 4.508m = 31.208m -> x1=5.743, x2=6.121
+  \node[font=\scriptsize, anchor=east] at (3.42, 4.945) {\texttt{NavierStokes} {\tiny(\texttt{4.34rc2})}};
+  \filldraw[provebar]  (3.50, 4.805) rectangle (5.743, 5.085);
+  \filldraw[shrinkbar] (5.743, 4.805) rectangle (6.121, 5.085);
+  \node[valtag, text=linkblue] at (6.18, 4.945) {\textbf{26m\,42s} $+4.5$m (755k)};
+
+  % 7. AlpogeAnonAbc (v4.34.1): 29.717m + 4.520m = 34.237m -> x1=5.996, x2=6.376
+  \node[font=\scriptsize, anchor=east] at (3.42, 4.49) {\texttt{AlpogeAnonAbc} {\tiny(\texttt{4.34.1})}};
+  \filldraw[provebar]  (3.50, 4.35) rectangle (5.996, 4.63);
+  \filldraw[shrinkbar] (5.996, 4.35) rectangle (6.376, 4.63);
+  \node[valtag, text=draftblue] at (6.43, 4.49) {29m\,43s $+4.5$m (757k)};
+
+  % 8. AlpogeExoticS4 (v4.33.1): 32.767m + 4.500m = 37.267m -> x1=6.252, x2=6.630
+  \node[font=\scriptsize, anchor=east] at (3.42, 4.035) {\texttt{AlpogeExoticS4} {\tiny(\texttt{4.33.1})}};
+  \filldraw[provebar]  (3.50, 3.895) rectangle (6.252, 4.175);
+  \filldraw[shrinkbar] (6.252, 3.895) rectangle (6.630, 4.175);
+  \node[valtag, text=draftblue] at (6.69, 4.035) {32m\,46s $+4.5$m (766k)};
+
+  % 9. grh-compact (v4.35.0): 38.250m + 4.490m = 42.740m -> x1=6.713, x2=7.090
+  \node[font=\scriptsize, anchor=east] at (3.42, 3.58) {\texttt{grh-compact} {\tiny(\texttt{4.35.0})}};
+  \filldraw[provebar]  (3.50, 3.44) rectangle (6.713, 3.72);
+  \filldraw[shrinkbar] (6.713, 3.44) rectangle (7.090, 3.72);
+  \node[valtag, text=draftblue] at (7.15, 3.58) {38m\,15s $+4.5$m (731k)};
+
+  % 10. grh-lean (v4.35.0): 40.833m + 4.482m = 45.315m -> x1=6.930, x2=7.306
+  \node[font=\scriptsize, anchor=east] at (3.42, 3.125) {\texttt{grh-lean} {\tiny(\texttt{4.35.0})}};
+  \filldraw[provebar]  (3.50, 2.985) rectangle (6.930, 3.265);
+  \filldraw[shrinkbar] (6.930, 2.985) rectangle (7.306, 3.265);
+  \node[valtag, text=linkblue] at (7.36, 3.125) {\textbf{40m\,50s} $+4.5$m (744k)};
+
+  % 11. AnthropicFLT (v4.33.1, broken axis -> 3h 53m 35s + 4m 28.5s)
+  \node[font=\scriptsize, anchor=east] at (3.42, 2.67) {\textbf{\texttt{AnthropicFLT}} {\tiny(\texttt{4.33.1})}};
+  \filldraw[provebar]  (3.50, 2.53) rectangle (7.64, 2.81);
+  \filldraw[shrinkbar] (7.64, 2.53) rectangle (8.02, 2.81);
+  % Clean axis-break double slash over AnthropicFLT bar
+  \fill[white] (7.31, 2.48) -- (7.41, 2.86) -- (7.52, 2.86) -- (7.42, 2.48) -- cycle;
+  \draw[draw=ixBlueEdge, line width=0.75pt] (7.31, 2.49) -- (7.41, 2.85);
+  \draw[draw=ixBlueEdge, line width=0.75pt] (7.42, 2.49) -- (7.52, 2.85);
+  \node[valtag, text=linkblue] at (8.08, 2.67) {\textbf{3h\,54m} $+4.5$m (1.32M)};
+
+  % 12. Unified TruthLib .ixc Catalog Fold: 4.038m fold + 4.952m 4-hop = 8.990m -> x1=3.839, x2=4.255
+  \node[font=\scriptsize, text=ixGreenEdge, anchor=east] at (3.42, 2.14)
+    {\textbf{\texttt{TruthLib .ixc} Fold} {\tiny(5 TCs)}};
+  \filldraw[catbar]    (3.50, 2.00) rectangle (3.839, 2.28);
+  \filldraw[catshrink] (3.839, 2.00) rectangle (4.255, 2.28);
+  \node[valtag, text=ixGreenEdge, fill=ixGreenFill!55] at (4.32, 2.14)
+    {\textbf{4m\,02s fold} $+5.0$m (\textbf{8.65M} $\to$ \textbf{409.3\,KiB}, 51.9\,ms ELF)};
+
+  % Legend strip (y = 1.12, 3 clean centered items)
+  \filldraw[provebar] (1.15, 1.02) rectangle (1.42, 1.22);
+  \node[font=\scriptsize, anchor=west] at (1.47, 1.12) {4-GPU \texttt{[lanes]}};
+  \filldraw[shrinkbar] (4.25, 1.02) rectangle (4.52, 1.22);
+  \node[font=\scriptsize, anchor=west] at (4.57, 1.12) {+4-hop TR};
+  \filldraw[catbar] (7.10, 1.02) rectangle (7.37, 1.22);
+  \node[font=\scriptsize, anchor=west] at (7.42, 1.12) {1-GPU \texttt{.ixc} fold};
+
+  % Bottom callout box (2 clean wide lines)
+  \node[callout=ixBlueEdge!55, minimum width=10.55cm, font=\tiny] at (5.575, 0.08) {%
+    \textbf{All 11 timed libraries \& catalog:} 401.3--409.3\,KiB TR / 460.2--467.7\,KiB ZK $\cdot$ \textbf{51.6--52.6\,ms} zero-\texttt{libc} Mode-\texttt{0x03} ELF\\[1.5pt]
+    0 dynamic splits on libs 1--10 (278 shards on \texttt{AnthropicFLT} $\cdot$ \texttt{v4.35.0} 5-role shim $\cdot$ \textbf{+ZK adds $\sim$1.6m})
+  };
+
+  % ==========================================================================
+  % PANEL (b): TruthLib 29-Package Ecosystem Audit & .ixc Compression Ladder
+  % Panel bounds: (11.55, -0.78) to (21.60, 8.85)
+  % ==========================================================================
+  \draw[panel] (11.55, -0.78) rectangle (21.60, 8.85);
+
+  \node[font=\small\bfseries, text=linkblue, anchor=north] at (16.575, 8.66)
+    {(b) \texttt{TruthLib} Admission \& Catalog Scale Ladder};
+  \node[font=\scriptsize, text=draftblue, anchor=north] at (16.575, 8.20)
+    {29-package \texttt{v4.34.1} \texttt{IxCK} audit (top) and 5-toolchain \texttt{.ixc} compression (bottom)};
+
+  % ---------- Upper sub-panel: 29-package v4.34.1 TruthLib audit ----------
+  \node[font=\scriptsize\bfseries, text=draftblue] at (16.575, 7.64)
+    {29-Library \texttt{v4.34.1} Cohort: 27/29 Compiled, \textbf{0 Kernel Rejections}};
+
+  % x from 14.35 (0%) to 18.95 (100%), width = 4.60 cm
+  % Row 1: Core Spine (2): 1 whole (50%), 1 safe 0-sorry (50%)
+  \node[font=\scriptsize, anchor=east] at (14.25, 7.12) {Core Spine (2)};
+  \filldraw[wholebar] (14.35, 6.96) rectangle (16.65, 7.28);
+  \filldraw[safebar]  (16.65, 6.96) rectangle (18.95, 7.28);
+  \node[valtag, text=ixGreenEdge] at (19.01, 7.12) {\textbf{2/2} (0 \texttt{sorryAx})};
+
+  % Row 2: Mathlib Spine (7): 1/7 whole (0.657 cm), 6/7 safe 0-sorry (3.943 cm)
+  \node[font=\scriptsize, anchor=east] at (14.25, 6.60) {Mathlib Spine (7)};
+  \filldraw[wholebar] (14.35, 6.44) rectangle (15.007, 6.76);
+  \filldraw[safebar]  (15.007, 6.44) rectangle (18.95, 6.76);
+  \node[valtag, text=ixGreenEdge] at (19.01, 6.60) {\textbf{7/7} (0 \texttt{sorryAx})};
+
+  % Row 3: CS & Crypto (10): 4/10 whole (1.84 cm), 6/10 safe 0-sorry (2.76 cm)
+  \node[font=\scriptsize, anchor=east] at (14.25, 6.08) {CS \& Crypto (10)};
+  \filldraw[wholebar] (14.35, 5.92) rectangle (16.19, 6.24);
+  \filldraw[safebar]  (16.19, 5.92) rectangle (18.95, 6.24);
+  \node[valtag, text=ixGreenEdge] at (19.01, 6.08) {\textbf{10/10} (4 at 100\%)};
+
+  % Row 4: Frontier Math (10): 5/10 0-sorry (2.30 cm), 3/10 WIP sorryAx (1.38 cm), 2/10 non-4.34 RC (0.92 cm)
+  \node[font=\scriptsize, anchor=east] at (14.25, 5.56) {Frontier Math (10)};
+  \filldraw[safebar] (14.35, 5.40) rectangle (16.65, 5.72);
+  \filldraw[wipbar]  (16.65, 5.40) rectangle (18.03, 5.72);
+  \filldraw[skipbar] (18.03, 5.40) rectangle (18.95, 5.72);
+  \node[valtag, text=draftblue] at (19.01, 5.56) {\textbf{8/10} (2 RC skips)};
+
+  % Upper legend
+  \filldraw[wholebar] (11.82, 4.93) rectangle (12.04, 5.10);
+  \node[font=\tiny, anchor=west] at (12.08, 5.015) {Whole 100\% (6)};
+  \filldraw[safebar] (14.08, 4.93) rectangle (14.30, 5.10);
+  \node[font=\tiny, anchor=west] at (14.34, 5.015) {Safe, 0 \texttt{sorryAx} (18)};
+  \filldraw[wipbar] (16.68, 4.93) rectangle (16.90, 5.10);
+  \node[font=\tiny, anchor=west] at (16.94, 5.015) {WIP \texttt{sorry} decl.\ (3)};
+  \filldraw[skipbar] (19.16, 4.93) rectangle (19.38, 5.10);
+  \node[font=\tiny, anchor=west] at (19.42, 5.015) {Other RC (2)};
+
+  % Divider
+  \draw[draw=boxborder, line width=0.6pt] (11.85, 4.66) -- (21.30, 4.66);
+
+  % ---------- Lower sub-panel: Log10 Bytes Compression Ladder ----------
+  \node[font=\scriptsize\bfseries, text=draftblue] at (16.575, 4.36)
+    {5-Toolchain \texttt{TruthLib .ixc} Catalog Footprint ($\log_{10}$ Bytes)};
+
+  % Log10 scale from 10^2 B (x = 14.35) to 10^11 B (x = 19.30): 0.55 cm / decade
+  \foreach \e/\lbl in {2/100\,B, 4/10\,kB, 6/1\,MB, 8/100\,MB, 10/10\,GB} {
+    \pgfmathsetmacro{\xpos}{14.35 + (\e - 2)*0.55}
+    \draw[gridln] (\xpos, 1.56) -- (\xpos, 4.10);
+    \draw[draw=draftblue!80, line width=0.5pt] (\xpos, 1.56) -- (\xpos, 1.48);
+    \node[font=\tiny, text=draftblue, anchor=north] at (\xpos, 1.47) {\lbl};
+  }
+  \draw[draw=draftblue!85, line width=0.65pt] (14.35, 4.10) -- (14.35, 1.56) -- (19.45, 1.56);
+
+  % Rung 1: .ixc Archive = 4.75e10 B (log10 = 10.677 -> x = 19.122)
+  \node[font=\scriptsize, anchor=east] at (14.25, 3.82) {\texttt{TruthLib .ixc} Store};
+  \filldraw[skipbar] (14.35, 3.66) rectangle (19.122, 3.98);
+  \node[valtag, text=draftblue] at (19.18, 3.82) {\textbf{47.5\,GB} (8.65M)};
+
+  % Rung 2: 1-Hop Outer STARK = 7.424e6 B (log10 = 6.871 -> x = 17.029)
+  \node[font=\scriptsize, anchor=east] at (14.25, 3.24) {1-Hop \texttt{lb=4} STARK};
+  \filldraw[provebar] (14.35, 3.08) rectangle (17.029, 3.40);
+  \node[valtag, text=ixBlueEdge] at (17.09, 3.24) {\textbf{7.08\,MiB} (1-hop)};
+
+  % Rung 3: 4-Hop Catalog STARK = 419,164 B (log10 = 5.622 -> x = 16.342)
+  \node[font=\scriptsize, anchor=east] at (14.25, 2.66) {4-Hop \texttt{.ixc} STARK};
+  \filldraw[catbar] (14.35, 2.50) rectangle (16.342, 2.82);
+  \node[valtag, text=ixGreenEdge] at (16.40, 2.66) {\textbf{409.3\,KiB} TR / 466.5\,KiB ZK};
+
+  % Rung 4: Two-stage CatalogPath64 QR = 2,032 B (log10 = 3.308 -> x = 15.069)
+  \node[font=\scriptsize, anchor=east] at (14.25, 2.08) {\texttt{CatalogPath64} QR};
+  \filldraw[wholebar] (14.35, 1.92) rectangle (15.069, 2.24);
+  \node[valtag, text=ixGreenEdge] at (15.13, 2.08) {\textbf{2{,}032\,B} ($<2$\,KiB QR, Fig.~\ref{fig:universal-qr})};
+
+  % Bottom callout box (2 clean wide lines)
+  \node[callout=ixGreenEdge!60, minimum width=9.45cm, font=\tiny] at (16.575, 0.08) {%
+    \textbf{Catalog Fold:} 10 Shape-15 + 1 Shape-16 joins unite 5 toolchains (\texttt{v4.32}--\texttt{v4.35}) in \textbf{4m\,02s}\\[1.5pt]
+    \textbf{$23.4\text{M}\times$ compression:} 47.5\,GB \texttt{.ixc} $\to$ 409.3\,KiB STARK (3.7\,ms Rust / 51.9\,ms ELF) $\to$ 2{,}032\,B QR
+  };
+
+\end{tikzpicture}%
+}%
+}%

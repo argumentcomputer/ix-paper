@@ -1,0 +1,156 @@
+% Figure 4 (in §8.2): Dynamic Circuit Linking (ix_aggr Shapes 17-18, EvalAbi) & Certified Statement Elaboration
+% Modular TikZ/PGF fragment for \input{figures/fig5_dynlink_elab.tex}.
+% Preamble requirements:
+%   \usepackage{amsmath,amssymb,graphicx,xcolor,tikz}
+%   \usetikzlibrary{arrows.meta,positioning,fit,backgrounds,calc}
+%   \input{generated/numbers_v05.tex}
+{%
+\definecolor{linkblue}{RGB}{28,66,120}%
+\definecolor{draftblue}{RGB}{55,80,105}%
+\definecolor{boxbg}{RGB}{246,248,251}%
+\definecolor{boxborder}{RGB}{185,198,214}%
+\definecolor{ixBlueFill}{RGB}{237,243,252}%
+\definecolor{ixBlueEdge}{RGB}{45,92,154}%
+\definecolor{ixTealFill}{RGB}{234,246,245}%
+\definecolor{ixTealEdge}{RGB}{28,112,110}%
+\definecolor{ixAmberFill}{RGB}{253,246,234}%
+\definecolor{ixAmberEdge}{RGB}{164,104,30}%
+\definecolor{ixGreenFill}{RGB}{236,247,238}%
+\definecolor{ixGreenEdge}{RGB}{42,118,66}%
+\definecolor{ixExpFill}{RGB}{248,246,252}%
+\definecolor{ixExpEdge}{RGB}{120,96,150}%
+\definecolor{ixGroupBg}{RGB}{249,250,252}%
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[
+  font=\footnotesize,
+  >=Stealth,
+  cbox/.style={
+    rectangle, rounded corners=2.5pt, draw=#1, line width=0.65pt,
+    align=center, inner xsep=5pt, inner ysep=4.5pt
+  },
+  expbox/.style={
+    rectangle, rounded corners=2.5pt, draw=ixExpEdge, fill=ixExpFill,
+    dashed, line width=0.75pt, align=center, inner xsep=5pt, inner ysep=4.5pt
+  },
+  arr/.style={->, draw=linkblue, line width=0.75pt, rounded corners=2pt},
+  earr/.style={->, draw=ixExpEdge, line width=0.75pt, dashed, rounded corners=2pt},
+  lbl/.style={font=\scriptsize, text=draftblue, fill=white, inner sep=1.5pt},
+  elbl/.style={font=\scriptsize\itshape, text=ixExpEdge, fill=white, inner sep=1.5pt},
+  grphdr/.style={font=\scriptsize\bfseries, text=#1, inner sep=1pt}
+]
+  % ==================== COLUMN 1: EXTERNAL COMPILED CIRCUITS ====================
+  \node[cbox=ixBlueEdge, fill=ixBlueFill, text width=6.15cm] (fib) at (0, 0) {%
+    \textbf{Shipped Witness: \texttt{FibCert} (\texttt{K1.fib})}\\
+    {\scriptsize \texttt{CompiledIxVMDlcWitness} (\texttt{Prog::main0})}\\
+    {\scriptsize Non-vacuous Shape-17/18 DLC witness}
+  };
+  \node[grphdr=ixBlueEdge, above=0.14cm of fib.north west, anchor=south west] (hdrExt) {%
+    External \texttt{IxCCAiur} Circuits (Dynamic Linking \& Elaboration)
+  };
+
+  \node[cbox=ixTealEdge, fill=ixTealFill, text width=6.15cm, below=0.54cm of fib] (abi) {%
+    \textbf{\texttt{IxCCAiur.EvalAbi} Interface (\texttt{0xF8 0x01})}\\
+    {\scriptsize Depth-free 18-word \texttt{ixonAddrPair} ABI}\\
+    {\scriptsize \texttt{evalAbi\_discharges\_hLinkSound}}
+  };
+
+  \node[cbox=ixTealEdge, fill=ixTealFill, text width=6.15cm, below=0.64cm of abi] (elab) {%
+    \textbf{Certified Frontend: \texttt{ElabClaim} / \texttt{ElabFLT}}\\
+    {\scriptsize 4 \texttt{VerifyParams} circuits (\texttt{frontend-parse/elab-stx/elab/ixon-lite})}\\
+    {\scriptsize \texttt{FrontendLinkGateSound} (\texttt{0xE8 0x0B} / \texttt{0xF8 0x02}, 124\,b ROM)}
+  };
+
+  % ==================== COLUMN 2: FIXED-VK 19-SHAPE IX_AGGR ====================
+  \node[cbox=ixBlueEdge, fill=ixBlueFill, text width=5.95cm, right=2.85cm of fib] (base) {%
+    \textbf{Base \texttt{IxVM-C} Shard Proofs}\\
+    {\scriptsize \texttt{Check}, \texttt{CheckEnv}, \texttt{EvalAssumption}}\\
+    {\scriptsize Pending evaluation assumptions}
+  };
+  \node[grphdr=ixTealEdge, above=0.14cm of base.north west, anchor=south west] (hdrAggr) {%
+    \VZeroFiveAggrShapes{}-Shape \texttt{ix\_aggr} (Hand-Authored \texttt{Aiur}, Shapes 0--18)
+  };
+
+  \node[cbox=ixTealEdge, fill=ixTealFill, text width=5.95cm, below=0.54cm of base] (sh17) {%
+    \textbf{Shape 17: \texttt{aggr\_dynamic\_link}}\\
+    {\scriptsize \texttt{aggr\_assert\_security\_envelope} (witness VK)}\\
+    {\scriptsize Emits verified \texttt{DynamicLinkStatement}}
+  };
+
+  \node[cbox=ixTealEdge, fill=ixTealFill, text width=5.95cm, below=0.64cm of sh17] (sh18) {%
+    \textbf{Shape 18: \texttt{aggr\_discharge\_eval}}\\
+    {\scriptsize Discharges \texttt{EvalAssumption} (linked circuit / \texttt{@Eq})}\\
+    {\scriptsize Commits external VK in \texttt{LinkedCircuitEntry}}
+  };
+
+  % ==================== COLUMN 3: CONSUMER UNDER FIXED VK ====================
+  \node[cbox=ixGreenEdge, fill=ixGreenFill, text width=5.15cm, right=3.05cm of base] (fvk) {%
+    \textbf{Fixed \texttt{IxVM-C} + \texttt{aggregation-c} VK}\\
+    {\scriptsize Single pinned root verifying key}\\
+    {\scriptsize Unchanged across linked circuits}
+  };
+  \node[grphdr=ixGreenEdge, above=0.14cm of fvk.north west, anchor=south west] (hdrCons) {%
+    Consumer Verification
+  };
+
+  \node[cbox=ixGreenEdge, fill=ixGreenFill, text width=5.15cm, below=0.54cm of fvk] (allow) {%
+    \textbf{Consumer Policy \& Linkage Gate}\\
+    {\scriptsize Default-deny (\texttt{ix dev verify --allow-dynamic-circuit})}\\
+    {\scriptsize Paired \texttt{ix dev verify --elab-proof} (\texttt{outputAddr} match)}
+  };
+
+  \node[cbox=ixGreenEdge, fill=ixGreenFill, text width=5.15cm, below=0.64cm of allow] (out) {%
+    \textbf{Accepted Linked Claim}\\
+    {\scriptsize \texttt{EvalAbi} links (\texttt{0xF8 0x01}, \texttt{FibCert}) \&}\\
+    {\scriptsize \texttt{ElabClaim} proofs (\texttt{0xE8 0x0B} / \texttt{0xF8 0x02})}
+  };
+
+  % Auxiliary rail coordinates inside containers
+  \coordinate (aggrRightRail) at ($(sh17.east)+(0.38,0)$);
+  \coordinate (sh18In) at ($(sh18.east)+(0,0.16)$);
+  \coordinate (sh18Out) at ($(sh18.east)-(0,0.16)$);
+  \coordinate (botAlign) at (elab.south);
+
+  % ==================== BACKGROUND CONTAINERS ====================
+  \begin{scope}[on background layer]
+    \node[rectangle, rounded corners=3.5pt, draw=ixBlueEdge!60, dashed, line width=0.55pt,
+          fill=ixGroupBg, inner xsep=7pt, inner ysep=6pt,
+          fit=(hdrExt)(fib)(abi)(elab)] (grpExt) {};
+    \node[rectangle, rounded corners=3.5pt, draw=ixTealEdge!65, dashed, line width=0.55pt,
+          fill=ixGroupBg, inner xsep=7pt, inner ysep=6pt,
+          fit=(hdrAggr)(aggrRightRail)(base)(sh17)(sh18)(sh18 |- botAlign)] (grpAggr) {};
+    \node[rectangle, rounded corners=3.5pt, draw=ixGreenEdge!65, dashed, line width=0.55pt,
+          fill=ixGroupBg, inner xsep=7pt, inner ysep=6pt,
+          fit=(hdrCons)(fvk)(allow)(out)(out |- botAlign)] (grpCons) {};
+  \end{scope}
+
+  \coordinate (corridorL) at ($(grpExt.east)!0.5!(grpAggr.west)$);
+  \coordinate (corridorR) at ($(grpAggr.east)!0.5!(grpCons.west)$);
+
+  % ==================== ARROWS ====================
+  % Shipped FibCert -> EvalAbi -> Shape 17
+  \draw[arr] (fib.south) -- (abi.north);
+  \draw[arr] (abi.east) -- node[lbl, above=2.5pt, align=center] {proof +\\witness VK} (sh17.west);
+
+  % Certified ElabClaim (9-arg VerifyParams, 4 pinned frontend-* VKs, paired via --elab-proof at consumer)
+  \coordinate (underAggr) at ($(grpAggr.south)-(0,0.28)$);
+  \draw[arr] (elab.south) |- node[lbl, pos=0.73, fill=white, inner sep=1.5pt] {paired \texttt{ix dev verify --elab-proof} (\texttt{0xF8 0x02}, 4 pinned \texttt{frontend-*} VKs)} (corridorR |- underAggr) |- ($(allow.west)-(0,0.16)$);
+
+  % Base IxVM-C & Shape 17 -> Shape 18
+  \draw[arr] (sh17.south) -- (sh18.north);
+  \draw[arr] (base.east) -- (aggrRightRail |- base.east) |- (sh18In);
+
+  % Shape 18 -> Consumer Fixed VK cleanly up the corridor (zero box overlap)
+  \draw[arr] (sh18Out) -- (corridorR |- sh18Out) |- node[lbl, pos=0.28, align=center] {\texttt{LinkedClaim}\\{\tiny (policy-isolated)}} (fvk.west);
+  \draw[arr] (fvk.south) -- (allow.north);
+  \draw[arr] (allow.south) -- (out.north);
+
+  % ==================== BOTTOM LEGEND (CENTERED) ====================
+  \coordinate (botMid) at ($(grpExt.south west)!0.5!(grpCons.south east)$);
+  \node[rectangle, rounded corners=2pt, draw=boxborder, fill=boxbg, line width=0.5pt,
+        inner xsep=10pt, inner ysep=3.5pt, font=\scriptsize, anchor=north] (legend)
+        at ([yshift=-0.56cm]botMid) {%
+    \tikz[baseline=-0.5ex]\draw[arr] (0,0)--(0.55,0); Mechanized Release 0.5 circuits: in-circuit \texttt{EvalAbi} (\texttt{0xF8 0x01}, Shapes 17--18, \texttt{FibCert}) \& paired \texttt{VerifyParams} frontend (\texttt{0xF8 0x02}, 4 \texttt{frontend-*} VKs)
+  };
+\end{tikzpicture}%
+}%
+}%

@@ -14,13 +14,19 @@
 /whitepaper.pdf
 /build/
 
-# Local drafting notes
+# Local drafting notes and backups
 plans/
+*.bak
+/outline.md
+/outline_*.md
+/ixde.md
 
 # Local archive of the superseded book/whitepaper project
 /archive/
 
-# Nix and direnv
+# Nix, Lean/Lake, and direnv
 result
 result-*
 .direnv/
+.lake/
+lake-manifest.json

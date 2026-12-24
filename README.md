@@ -1,77 +1,93 @@
 # Ix research paper
 
 **Ix: But It Does Fit in the Margin!**\
-**Practical zkSNARKs of Formal Proofs**
+**Argument-Carrying Code with Certified zkSTARK Compilation**
 
-G.A. Barreto, J.C. Burnham, S.B. Burnham, A.L. Paulino
+J.C. Burnham, G.A. Barreto, A.L. Paulino, S.B. Burnham
 
-This repository is the drafting home for the Ix research paper: a
-12-page main text, with references and technical appendices outside that
-limit. The public preprint is the first publication milestone. The
-manuscript currently compiles as an article scaffold with explicit
-drafting notes; results and assurance claims remain to be established.
+This repository is the drafting home for the Release 0.5 Ix research paper
+(archival preprint). Numeric macros, tables, and
+scannable margin QR codes are generated deterministically from typed Lean 4 data
+in [IxPaper/Manifest.lean](IxPaper/Manifest.lean).
 
-Start with [outline.md](outline.md), the authoritative drafting guide.
+Start with [paper.tex](paper.tex), [claims.md](claims.md), and
+[IxPaper/Manifest.lean](IxPaper/Manifest.lean).
+
+## Release 0.5 Pin Status
+
+- **Pinned repositories:** `ix` @ `773a7d2d50` (formally proved Tier-1 sharing/compile speedup stack with zero diff to runtime, kernel, compiler, circuits, keys, ELFs, or closure manifests and 100% SHA-256 bit-identical `.ixe` output to benchmark snapshot `c4a3bcaaef`),
+  `CertiFRI` @ `64a17ec8` (including consolidated `multi-stark/`),
+  `Blake3.lean` @ `3f8b8056`, and `soundcalc` @ `aa65454`.
+- **Assurance manifests:** All 10 SHA-256 definitional closure manifests in
+  `ix@773a7d2d50` match their pinned Lean digests bit-for-bit with zero
+  `sorry`, zero `Lean.ofReduceBool`/`Lean.trustCompiler`, and zero custom
+  axioms (`[propext, Classical.choice, Quot.sound]` only;
+  `CompiledIxVMClosureManifest`: 466 roots / 61,429 constants, SHA-256 prefix
+  `7f092388e653`).
+- **Measurements & scope:** Completed 1× and 4× RTX PRO 6000 Blackwell
+  (`g7e.8xlarge` and `g7e.24xlarge`) 4-hop blowup-32 (`lb=5`) runs across **all
+  12/12** whole-library corpora spanning 5 Lean toolchains (`Init+Std`,
+  `Mathlib`, `AnthropicFLT` [`16.84 GiB` `.ixe`, `1,324,453` claimable
+  constants, `3h 53m 35s` productive 4-GPU compute, `$65.75` TR / `$66.21` ZK,
+  `404.9 KiB` TR / `467.0 KiB` ZK STARKs], `NavierStokesAndEuler`,
+  `AlpogeRiemannFull`, `grh-compact`, and 6 additional frontier formalizations,
+  all 12/12 verified by `40–53 ms` Mode-`0x03` static verifier ELFs), frozen
+  Page-1 (`257 B`, $d=8$) and Figure-7 (`2,056 B`, $d=64$) `FLT.fermatLastTheorem`
+  Margin QR proofs ($R_8 = \texttt{5bec5c13…}$, $R_{64} = \texttt{e57ce26d…}$),
+  8-toolchain `ix prove binding` sweep, 27/29 `v4.34.1` `TruthLib` ecosystem
+  verification (`0` rejections), dedicated `r8i.16xlarge` Lean Kernel Arena
+  (`ixck-native` and direct-`.ixe` `ixck`) and complete 34/34 Mode-`0x03`
+  `IxCC` / `IxMP` / `ThreadShell` suites, Tier-1 `3.57×` compiler speedup
+  (`773a7d2d50`), and end-to-end certified statement elaboration
+  (`ElabClaim`/`ElabFLT`, `135.7 s` GPU prove / `408.8 s` verify) are recorded
+  in [IxPaper/Manifest.lean](IxPaper/Manifest.lean).
 
 ## Layout
 
 | Path | Purpose |
 |---|---|
-| [paper.tex](paper.tex) | Complete manuscript: preamble, abstract, nine sections, references, and appendices |
-| [outline.md](outline.md) | Section budgets, contribution/evidence map, and drafting sources |
+| [paper.tex](paper.tex) | Complete Release 0.5 manuscript: abstract, Page-1 margin QR, sections, references, and Appendices A–C |
+| [claims.md](claims.md) | Claim-to-evidence ledger (`C01`–`C17`) anchored to `ix@773a7d2d50`, `CertiFRI@64a17ec8`, and `IxPaper/Manifest.lean` |
+| [IxPaper/Schema.lean](IxPaper/Schema.lean), [IxPaper/Manifest.lean](IxPaper/Manifest.lean) | Strongly typed Lean 4.34.1 measurement/QR schema, compile-time invariant guards, and manifest data (`IxPaper/Data/*.lean`) |
+| [generated/](generated/) | Deterministic LaTeX macros (`numbers_v05.tex`), tables (`tab_*.tex`), and vector QR codes (`qr_*.pdf`) |
+| [figures/](figures/README.md) | Vector TikZ/PGF architectural and proof-stack figures |
+| [references.bib](references.bib) | Unified BibTeX bibliography |
 | [literature.md](literature.md) | Claim-to-citation map, prior-work positioning, and attribution guardrails |
-| [figures/](figures/README.md) | Figure sources and generated assets used by the paper |
-| [references.bib](references.bib) | Active bibliography, seeded from the book and extended for the paper |
+| [scripts/GenPaperAssets.lean](scripts/GenPaperAssets.lean) | Pure Lean 4 manifest validator, BLAKE3/QR PDF generator, and LaTeX table/macro emitter (`lake exe gen-paper-assets`) |
+| [scripts/CheckPaperGuards.lean](scripts/CheckPaperGuards.lean) | Pure Lean 4 consistency, Appendix C theorem-grounding, BibTeX, claims, and privacy checker (`lake exe check-paper-guards`) |
 
 ## Building
 
-The default package is the research paper:
+The default Nix package builds the paper reproducibly into `result/paper.pdf`:
 
 ```sh
 nix build
+nix flake check
 ```
 
-The output is `result/paper.pdf`. While files are newly added and have
-not yet been captured by jj, use `path:.` so Nix includes the working tree:
+While editing untracked files, use `path:.`:
 
 ```sh
 nix build path:.
-nix flake check path:.
 ```
 
-For editing with rebuild-on-save:
+For interactive editing with rebuild-on-save:
 
 ```sh
-nix develop path:.
+nix develop
 latexmk -pdf -pvc paper.tex
 ```
 
+To validate the Lean 4 manifest, regenerate `generated/`, and run the guard suite
+(inside `nix develop` if `lake` is not on your ambient `PATH`):
+
+```sh
+lake exe gen-paper-assets --check
+lake exe gen-paper-assets --out-dir generated
+lake exe check-paper-guards --repos <path-to-ix> <path-to-certifri> --verbose
+```
+
 The preprint uses the standard LaTeX `article` class in a single-column,
-11-point layout, with a centered 6-inch by 9-inch text block on US Letter
-paper. Its title spans two lines. References and appendices
-start after the main text; the `page:main-end` label in the generated
-`paper.aux` records the main-text page count. The limit includes the title,
-abstract, figures, and tables. The current scaffold is shorter than the
-intended paper.
-
-Prepare conference-specific versions later, using the selected venue's
-required template and page limit. The plain article is the primary
-preprint and drafting format; all manuscript text remains in `paper.tex`.
-
-## Drafting
-
-Replace the visible drafting notes as evidence and prose become ready.
-The outline owns the page budget and scope. Write all manuscript text
-and LaTeX setup directly in `paper.tex`, including the appendices. Keep
-citations tied to the claims they support, pin implementation and corpus
-revisions, and distinguish measured results from proposed work.
-
-Check technical statements against the current implementation. The old
-book's chapter structure and historical proof pipeline do not govern the
-article. Cybernet.ix's protocol and economic whitepaper remain a separate
-publication workstream.
-
-## Version control
-
-This is a jj repository colocated with Git. Use `jj status`,
-`jj describe`, and `jj new` for the usual workflow.
+11-point layout with a centered 6-inch by 9-inch text block on US Letter paper.
+References and appendices follow the main body; the `page:main-end` label in
+`paper.aux` records the main-text page count.

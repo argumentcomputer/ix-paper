@@ -1,0 +1,234 @@
+% Figure 3 (in §6.2): IxCC Native x86-64 Performance (Normalized Runtime & 24-Core ThreadShell Scaling)
+% Modular TikZ/PGF fragment for \input{figures/fig6_ixcc_perf.tex}.
+{%
+\definecolor{linkblue}{RGB}{28,66,120}%
+\definecolor{draftblue}{RGB}{55,80,105}%
+\definecolor{boxbg}{RGB}{246,248,251}%
+\definecolor{boxborder}{RGB}{185,198,214}%
+\definecolor{ixBlueFill}{RGB}{237,243,252}%
+\definecolor{ixBlueEdge}{RGB}{45,92,154}%
+\definecolor{ixTealFill}{RGB}{234,246,245}%
+\definecolor{ixTealEdge}{RGB}{28,112,110}%
+\definecolor{ixAmberFill}{RGB}{253,246,234}%
+\definecolor{ixAmberEdge}{RGB}{164,104,30}%
+\definecolor{ixGreenFill}{RGB}{231,246,235}%
+\definecolor{ixGreenEdge}{RGB}{32,110,56}%
+\definecolor{ixExpEdge}{RGB}{120,96,150}%
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[
+  font=\footnotesize,
+  >=Stealth,
+  panel/.style={
+    rectangle, rounded corners=3.5pt, draw=boxborder, fill=white, line width=0.7pt
+  },
+  verbar/.style={draw=ixGreenEdge, fill=ixGreenFill, line width=0.75pt},
+  fpbar/.style={draw=ixBlueEdge, fill=ixBlueFill, line width=0.75pt},
+  syswinbar/.style={draw=ixTealEdge, fill=ixTealFill, line width=0.75pt},
+  nearbar/.style={draw=ixAmberEdge, fill=ixAmberFill, line width=0.75pt},
+  gridln/.style={draw=boxborder!65, line width=0.45pt},
+  valtag/.style={
+    font=\scriptsize, fill=white, fill opacity=0.88, text opacity=1,
+    inner xsep=1.8pt, inner ysep=0.6pt, rounded corners=1pt, anchor=west
+  },
+  callout/.style={
+    rectangle, rounded corners=2.5pt, draw=#1, fill=boxbg, line width=0.6pt,
+    align=center, text width=9.80cm, inner xsep=4.5pt, inner ysep=3.5pt
+  }
+]
+
+  % ==========================================================================
+  % PANEL (a): Single-Core Normalized Execution Time (IxCC / peer, Mode 0x03)
+  % Panel bounds: (0.00, -0.72) to (10.55, 8.45)
+  % Plot x-coordinates: x(r) = 3.25 + 3.20 * r  (0.00x -> 3.25, 1.00x -> 6.45, 1.50x -> 8.05)
+  % ==========================================================================
+  \draw[panel] (0.00, -0.72) rectangle (10.55, 8.45);
+
+  \node[font=\small\bfseries, text=linkblue, anchor=north] at (5.275, 8.26)
+    {(a) Normalized Runtime (\texttt{IxCC / peer}, lower is better)};
+  \node[font=\scriptsize, text=draftblue, anchor=north] at (5.275, 7.80)
+    {Unified Mode~\texttt{0x03} (\texttt{--rc on --opt}) vs.\ 9 peer compilers (28/28 non-GMP; $<1.00\times$ = \texttt{IxCC} faster)};
+
+  % Shaded "< 1.00x (IxCC faster)" region
+  \fill[ixGreenFill!45] (3.25, 2.05) rectangle (6.45, 6.96);
+
+  % Vertical grid lines at 0.00, 0.50, 1.50
+  \foreach \r/\xlbl in {0.00/0.0$\times$, 0.50/0.50$\times$, 1.50/1.50$\times$} {
+    \pgfmathsetmacro{\xpos}{3.25 + 3.20*\r}
+    \draw[gridln] (\xpos, 2.05) -- (\xpos, 6.96);
+    \draw[draw=draftblue!80, line width=0.5pt] (\xpos, 2.05) -- (\xpos, 1.97);
+    \node[font=\scriptsize, text=draftblue, anchor=north] at (\xpos, 1.96) {\xlbl};
+  }
+
+  % Axes frame & 1.00x parity line
+  \draw[draw=draftblue!85, line width=0.65pt] (3.25, 6.96) -- (3.25, 2.05) -- (8.85, 2.05);
+  \draw[draw=linkblue, line width=1.0pt, dashed] (6.45, 1.97) -- (6.45, 7.04);
+  \node[font=\scriptsize\bfseries, text=linkblue, anchor=north] at (6.45, 1.96) {1.00$\times$};
+  \node[font=\scriptsize\bfseries, text=ixGreenEdge, anchor=south east] at (6.37, 6.98) {\texttt{IxCC} faster ($<1\times$)};
+  \node[font=\scriptsize, text=ixAmberEdge, anchor=south west] at (6.52, 6.98) {$>1\times$};
+
+  % 9 Horizontal Bars (y from 6.68 down to 2.36, step 0.54 cm)
+  % 1. CakeML v3479: 0.4640x (27/28) -> 3.25 + 3.20 * 0.4640 = 4.735
+  \node[font=\scriptsize, anchor=east] at (3.15, 6.68) {CakeML v3479};
+  \filldraw[verbar] (3.25, 6.515) rectangle (4.735, 6.845);
+  \node[valtag, text=ixGreenEdge] at (4.79, 6.68) {\textbf{0.46$\times$} (27/28)};
+
+  % 2. Lean 4 (-O3): 0.6623x (22/28) -> 3.25 + 3.20 * 0.6623 = 5.379
+  \node[font=\scriptsize, anchor=east] at (3.15, 6.14) {Lean~4 (\texttt{leanc -O3})};
+  \filldraw[fpbar] (3.25, 5.975) rectangle (5.379, 6.305);
+  \node[valtag, text=ixBlueEdge] at (5.44, 6.14) {\textbf{0.66$\times$} (22/28)};
+
+  % 3. OCaml 5.4 (-O3): 0.8227x (17/28) -> 3.25 + 3.20 * 0.8227 = 5.883
+  \node[font=\scriptsize, anchor=east] at (3.15, 5.60) {OCaml~5.4 (\texttt{-O3})};
+  \filldraw[fpbar] (3.25, 5.435) rectangle (5.883, 5.765);
+  \node[valtag, text=ixBlueEdge] at (5.94, 5.60) {\textbf{0.82$\times$} (17/28)};
+
+  % 4. OxCaml (-O3): 0.9555x (16/28) -> 3.25 + 3.20 * 0.9555 = 6.308
+  \node[font=\scriptsize, anchor=east] at (3.15, 5.06) {OxCaml (\texttt{-O3})};
+  \filldraw[fpbar] (3.25, 4.895) rectangle (6.308, 5.225);
+  \node[valtag, text=ixBlueEdge] at (6.36, 5.06) {\textbf{0.96$\times$} (16/28)};
+
+  % 5. CompCert 3.16: 1.0584x (15/26) -> 3.25 + 3.20 * 1.0584 = 6.637
+  \node[font=\scriptsize, anchor=east] at (3.15, 4.52) {CompCert~3.16};
+  \filldraw[verbar] (3.25, 4.355) rectangle (6.637, 4.685);
+  \node[valtag, text=ixGreenEdge] at (6.69, 4.52) {1.06$\times$ (15/26)};
+
+  % 6. Koka 3.2.2: 1.0939x on 7/7 K2-K3 (0.95x across all 9/9 process) -> 3.25 + 3.20 * 1.0939 = 6.750
+  \node[font=\scriptsize, anchor=east] at (3.15, 3.98) {Koka~3.2.2};
+  \filldraw[nearbar] (3.25, 3.815) rectangle (6.750, 4.145);
+  \node[valtag, text=ixAmberEdge] at (6.81, 3.98) {1.09$\times$ ($0.95\times$ 9/9)};
+
+  % 7. Rust (opt-level=3): 1.3687x (9/27) -> 3.25 + 3.20 * 1.3687 = 7.630
+  \node[font=\scriptsize, anchor=east] at (3.15, 3.44) {Rust (\texttt{opt-level=3})};
+  \filldraw[syswinbar] (3.25, 3.275) rectangle (7.630, 3.605);
+  \node[valtag, text=ixTealEdge] at (7.69, 3.44) {1.37$\times$ (9/27)};
+
+  % 8. Clang (-O3): 1.5212x (9/27) -> 3.25 + 3.20 * 1.5212 = 8.118
+  \node[font=\scriptsize, anchor=east] at (3.15, 2.90) {Clang (\texttt{-O3})};
+  \filldraw[syswinbar] (3.25, 2.735) rectangle (8.118, 3.065);
+  \node[valtag, text=ixTealEdge] at (8.17, 2.90) {1.52$\times$ (9/27)};
+
+  % 9. GCC (-O3): 1.6306x (8/27) -> 3.25 + 3.20 * 1.6306 = 8.468
+  \node[font=\scriptsize, anchor=east] at (3.15, 2.36) {GCC (\texttt{-O3})};
+  \filldraw[syswinbar] (3.25, 2.195) rectangle (8.468, 2.525);
+  \node[valtag, text=ixTealEdge] at (8.52, 2.36) {1.63$\times$ (8/27)};
+
+  % Legend strip (y = 1.28, cleanly above bottom callout box top at y = 0.80)
+  \filldraw[verbar] (0.55, 1.18) rectangle (0.82, 1.38);
+  \node[font=\scriptsize, anchor=west] at (0.87, 1.28) {Verified};
+  \filldraw[fpbar] (2.45, 1.18) rectangle (2.72, 1.38);
+  \node[font=\scriptsize, anchor=west] at (2.77, 1.28) {Functional \texttt{-O3}};
+  \filldraw[nearbar] (5.10, 1.18) rectangle (5.37, 1.38);
+  \node[font=\scriptsize, anchor=west] at (5.42, 1.28) {Perceus RC};
+  \filldraw[syswinbar] (7.45, 1.18) rectangle (7.72, 1.38);
+  \node[font=\scriptsize, anchor=west] at (7.77, 1.28) {Systems \texttt{-O3}};
+
+  % Bottom rung callout box (centered at y = 0.14, comfortably inside [-0.72, 0.85])
+  \node[callout=ixBlueEdge!55, font=\tiny] at (5.275, 0.14) {%
+    \textbf{Highlights:} Trees \textbf{0.84$\times$} Rust $\cdot$ Scalars \textbf{0.99$\times$} Clang, 1.04$\times$ Rust $\cdot$ Lists 1.03$\times$ Rust (\texttt{deriv}, \texttt{foldl} \#1 overall)\\[1pt]
+    \textbf{6/6 Grounded \texttt{NatLib}:} \textbf{0.07$\times$} CakeML ($14.7\times$ faster) $\cdot$ \textbf{All 34/34:} \textbf{0.36$\times$} CakeML ($32/32$), \textbf{1.00$\times$} Lean~4 ($34/34$)
+  };
+
+  % ==========================================================================
+  % PANEL (b): Certified ThreadShell Multi-Core Scaling (1..24 Cores, Mode 0x03)
+  % Panel bounds: (11.05, -0.72) to (21.60, 8.45)
+  % Plot coords: x(k) = 12.43 + 0.233 * k  (k=0 -> 12.43, k=24 -> 18.022)
+  %              y(s) = 2.05 + 0.196 * s   (s=0 -> 2.05, s=25 -> 6.95)
+  % ==========================================================================
+  \draw[panel] (11.05, -0.72) rectangle (21.60, 8.45);
+
+  \node[font=\small\bfseries, text=linkblue, anchor=north] at (16.325, 8.26)
+    {(b) Grounded \texttt{ThreadShell} Scaling (1--24 Physical Cores)};
+  \node[font=\scriptsize, text=draftblue, anchor=north] at (16.325, 7.80)
+    {Self-speedup $T_1 / T_k$ on Xeon 6975P-C (6/6 \texttt{--grounded}, $648/648$ parity, \texttt{Seccomp: 2})};
+
+  % Horizontal grid lines (s = 0, 4, 8, 12, 16, 20, 24)
+  \foreach \s in {0, 4, 8, 12, 16, 20, 24} {
+    \pgfmathsetmacro{\ypos}{2.05 + 0.196*\s}
+    \draw[gridln] (12.43, \ypos) -- (18.022, \ypos);
+    \draw[draw=draftblue!80, line width=0.5pt] (12.43, \ypos) -- (12.34, \ypos);
+    \node[font=\scriptsize, text=draftblue, anchor=east] at (12.32, \ypos) {\s$\times$};
+  }
+
+  % Vertical grid lines (k = 1, 4, 8, 12, 16, 20, 24)
+  \foreach \k in {1, 4, 8, 12, 16, 20, 24} {
+    \pgfmathsetmacro{\xpos}{12.43 + 0.233*\k}
+    \draw[gridln] (\xpos, 2.05) -- (\xpos, 6.95);
+    \draw[draw=draftblue!80, line width=0.5pt] (\xpos, 2.05) -- (\xpos, 1.97);
+    \node[font=\scriptsize, text=draftblue, anchor=north] at (\xpos, 1.96) {\k};
+  }
+
+  % Axes & axis titles
+  \draw[draw=draftblue!85, line width=0.65pt] (12.43, 6.95) -- (12.43, 2.05) -- (18.14, 2.05);
+  \node[font=\scriptsize\bfseries, text=draftblue] at (15.28, 1.28) {Pinned Physical Threads ($k$)};
+  \node[font=\scriptsize\bfseries, text=draftblue, rotate=90] at (11.38, 4.50) {Self-Speedup ($T_1 / T_k$)};
+
+  % Ideal linear speedup y = k: (k=1 -> 12.663, 2.246) to (k=24 -> 18.022, 6.754)
+  \draw[draw=draftblue!70, line width=0.85pt, dashed] (12.663, 2.246) -- (18.022, 6.754);
+  \node[font=\scriptsize\itshape, text=draftblue, anchor=south east] at (15.65, 5.45) {Ideal linear ($y = k$)};
+  \draw[->, draw=draftblue!65, line width=0.5pt] (15.05, 5.46) -- (15.72, 4.79);
+
+  % Curve 1: mt_prime_count (1.00, 2.00, 3.99, 7.97, 11.89, 23.84)
+  \draw[draw=ixGreenEdge, line width=1.15pt]
+    (12.663, 2.246) -- (12.896, 2.441) -- (13.362, 2.832) -- (14.294, 3.611) -- (15.226, 4.381) -- (18.022, 6.723);
+  \foreach \px/\py in {12.663/2.246, 12.896/2.441, 13.362/2.832, 14.294/3.611, 15.226/4.381, 18.022/6.723}
+    \fill[ixGreenEdge] (\px, \py) circle (1.45pt);
+
+  % Curve 2: mt_mandelbrot (1.00, 2.00, 3.98, 7.94, 11.85, 23.51)
+  \draw[draw=ixBlueEdge, line width=1.05pt]
+    (12.663, 2.246) -- (12.896, 2.441) -- (13.362, 2.827) -- (14.294, 3.607) -- (15.226, 4.372) -- (18.022, 6.658);
+  \foreach \px/\py in {12.663/2.246, 12.896/2.441, 13.362/2.827, 14.294/3.607, 15.226/4.372, 18.022/6.658}
+    \fill[ixBlueEdge] (\px, \py) circle (1.35pt);
+
+  % Curve 3: mt_nqueens (1.00, 2.00, 4.02, 8.00, 11.87, 23.18) [#1 overall]
+  \draw[draw=linkblue, line width=1.1pt]
+    (12.663, 2.246) -- (12.896, 2.442) -- (13.362, 2.839) -- (14.294, 3.618) -- (15.226, 4.377) -- (18.022, 6.594);
+  \foreach \px/\py in {12.663/2.246, 12.896/2.442, 13.362/2.839, 14.294/3.618, 15.226/4.377, 18.022/6.594}
+    \fill[linkblue] (\px, \py) circle (1.4pt);
+
+  % Curve 4: mt_blake3 (1.00, 1.99, 3.97, 7.90, 11.68, 22.79)
+  \draw[draw=ixExpEdge, line width=1.05pt]
+    (12.663, 2.246) -- (12.896, 2.440) -- (13.362, 2.828) -- (14.294, 3.598) -- (15.226, 4.338) -- (18.022, 6.517);
+  \foreach \px/\py in {12.663/2.246, 12.896/2.440, 13.362/2.828, 14.294/3.598, 15.226/4.338, 18.022/6.517}
+    \fill[ixExpEdge] (\px, \py) circle (1.35pt);
+
+  % Curve 5: mt_chacha20 grounded (1.00, 2.00, 3.97, 7.89, 11.68, 22.73)
+  \draw[draw=ixTealEdge, line width=1.05pt]
+    (12.663, 2.246) -- (12.896, 2.441) -- (13.362, 2.828) -- (14.294, 3.597) -- (15.226, 4.338) -- (18.022, 6.505);
+  \foreach \px/\py in {12.663/2.246, 12.896/2.441, 13.362/2.828, 14.294/3.597, 15.226/4.338, 18.022/6.505}
+    \fill[ixTealEdge] (\px, \py) circle (1.35pt);
+
+  % Curve 6: mt_binarytrees (1.00, 1.94, 3.54, 5.93, 7.87, 10.39)
+  \draw[draw=ixAmberEdge, line width=1.1pt]
+    (12.663, 2.246) -- (12.896, 2.429) -- (13.362, 2.743) -- (14.294, 3.212) -- (15.226, 3.592) -- (18.022, 4.086);
+  \foreach \px/\py in {12.663/2.246, 12.896/2.429, 13.362/2.743, 14.294/3.212, 15.226/3.592, 18.022/4.086}
+    \fill[ixAmberEdge] (\px, \py) circle (1.4pt);
+
+  % Staggered right-hand endpoint callouts (0.43 cm vertical spacing, 3.25 cm room -> zero clipping)
+  \draw[draw=ixGreenEdge!75, line width=0.5pt] (18.06, 6.723) -- (18.32, 6.92);
+  \node[font=\scriptsize, text=ixGreenEdge, anchor=west] at (18.34, 6.92) {\texttt{prime\_count} \textbf{23.8$\times$}};
+
+  \draw[draw=ixBlueEdge!75, line width=0.5pt] (18.06, 6.658) -- (18.32, 6.49);
+  \node[font=\scriptsize, text=ixBlueEdge, anchor=west] at (18.34, 6.49) {\texttt{mandelbrot} \textbf{23.5$\times$}};
+
+  \draw[draw=linkblue!75, line width=0.5pt] (18.06, 6.594) -- (18.32, 6.06);
+  \node[font=\scriptsize, text=linkblue, anchor=west] at (18.34, 6.06) {\texttt{nqueens} \textbf{23.2$\times$} (\#1)};
+
+  \draw[draw=ixExpEdge!75, line width=0.5pt] (18.06, 6.521) -- (18.32, 5.63);
+  \node[font=\scriptsize, text=ixExpEdge, anchor=west] at (18.34, 5.63) {\texttt{blake3} \textbf{22.8$\times$}};
+
+  \draw[draw=ixTealEdge!75, line width=0.5pt] (18.06, 6.507) -- (18.32, 5.20);
+  \node[font=\scriptsize, text=ixTealEdge, anchor=west] at (18.34, 5.20) {\texttt{chacha20} \textbf{22.7$\times$}};
+
+  \draw[draw=ixAmberEdge!75, line width=0.5pt] (18.06, 4.086) -- (18.32, 4.09);
+  \node[font=\scriptsize, text=ixAmberEdge, anchor=west] at (18.34, 4.09) {\texttt{binarytrees} \textbf{10.4$\times$}};
+
+  % Bottom 24T normalized runtime summary box (centered at y = 0.14)
+  \node[callout=ixGreenEdge!55, font=\tiny] at (16.325, 0.14) {%
+    \textbf{24T 5-bench GM (\texttt{IxCC / peer}):}
+    \textbf{0.72$\times$} OCaml $\cdot$ \textbf{0.85$\times$} Lean~4 $\cdot$ 1.25$\times$ GCC $\cdot$ 1.33$\times$ Rust $\cdot$ 1.41$\times$ Clang\\[1pt]
+    6-bench incl.\ FP \texttt{mandelbrot}: \textbf{0.81$\times$} OCaml, \textbf{0.83$\times$} Lean~4; \texttt{nqueens} \#1 overall (\textbf{0.72$\times$} Rust, \textbf{0.90$\times$} Clang)
+  };
+
+\end{tikzpicture}%
+}%
+}%

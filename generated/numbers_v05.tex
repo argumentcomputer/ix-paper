@@ -4,7 +4,7 @@
 % --- Release 0.5 pins & manifest status ---
 \newcommand{\VZeroFiveReleaseTarget}{v0.5.0}
 \newcommand{\VZeroFiveManifestStatus}{partial}
-\newcommand{\VZeroFiveIxCommit}{\texttt{f3530f17a7}}
+\newcommand{\VZeroFiveIxCommit}{\texttt{773a7d2d50}}
 \newcommand{\VZeroFiveCertiFriCommit}{\texttt{64a17ec8}}
 \newcommand{\VZeroFiveSoundcalcCommit}{\texttt{aa65454}}
 \newcommand{\VZeroFiveBlakeThreeCommit}{\texttt{3f8b8056}}
@@ -47,7 +47,7 @@
 \newcommand{\VZeroFiveIxvmCBindings}{31}
 \newcommand{\VZeroFiveIxccFixtures}{34}
 \newcommand{\VZeroFiveIxccCompilers}{10}
-\newcommand{\VZeroFiveIxccProdModules}{1{,}340}
+\newcommand{\VZeroFiveIxccProdModules}{1{,}427}
 \newcommand{\VZeroFiveIxccCiModules}{2{,}329}
 \newcommand{\VZeroFiveIxccProofModules}{2{,}175}
 \newcommand{\VZeroFiveIxccGroundingModules}{89}
@@ -59,10 +59,10 @@
 \newcommand{\VZeroFiveOuterCompiledElfMiB}{93.49}
 \newcommand{\VZeroFiveOuterCompiledTextKiB}{1{,}620.9\,KiB}
 \newcommand{\VZeroFiveOuterCompiledCertKiB}{94{,}106.7\,KiB}
-\newcommand{\VZeroFiveOuterCompiledCompileS}{\gate{TBD: v0.5}}
+\newcommand{\VZeroFiveOuterCompiledCompileS}{1{,}530.9\,s}
 \newcommand{\VZeroFiveOuterCompiledVerifyMs}{50.0\,ms}
 \newcommand{\VZeroFiveOuterCompiledLeanVerifyMs}{2{,}860.2\,ms}
-\newcommand{\VZeroFiveOuterCompiledRustVerifyMs}{3.09\,ms}
+\newcommand{\VZeroFiveOuterCompiledRustVerifyMs}{3.06\,ms}
 \newcommand{\VZeroFiveOuterCompiledVerifyExeS}{194.76\,s}
 
 % --- Measured 1x Blackwell lb=5 GPU & v5 Init+Std metrics ---
@@ -72,27 +72,27 @@
 \newcommand{\VZeroFiveInitStdIxckS}{45.9}
 \newcommand{\VZeroFiveInitStdShards}{3}
 \newcommand{\VZeroFiveInitStdLeafAggrS}{859.1}
-\newcommand{\VZeroFiveInitStdShrinkTrS}{309.5}
-\newcommand{\VZeroFiveInitStdShrinkZkS}{440.8}
-\newcommand{\VZeroFiveInitStdWallTrS}{1{,}175.0}
+\newcommand{\VZeroFiveInitStdShrinkTrS}{310.4}
+\newcommand{\VZeroFiveInitStdShrinkZkS}{441.4}
+\newcommand{\VZeroFiveInitStdWallTrS}{1{,}176.0}
 \newcommand{\VZeroFiveInitStdWallZkS}{1{,}307.0}
 \newcommand{\VZeroFiveInitStdStarkKiB}{406.8}
-\newcommand{\VZeroFiveInitStdStarkZkKiB}{468.3}
-\newcommand{\VZeroFiveInitStdVerifyRustTrMs}{3.07}
-\newcommand{\VZeroFiveInitStdVerifyRustZkMs}{2.95}
+\newcommand{\VZeroFiveInitStdStarkZkKiB}{469.5}
+\newcommand{\VZeroFiveInitStdVerifyRustTrMs}{3.09}
+\newcommand{\VZeroFiveInitStdVerifyRustZkMs}{2.96}
 \newcommand{\VZeroFiveInitStdPeakRssGiB}{101.6}
 \newcommand{\VZeroFiveInitStdCompileIxeS}{44.4}
-\newcommand{\VZeroFiveInitStdBindingS}{22.4}
-\newcommand{\VZeroFiveInitStdShardS}{6.3}
+\newcommand{\VZeroFiveInitStdBindingS}{68.2}
+\newcommand{\VZeroFiveInitStdShardS}{6.4}
 \newcommand{\VZeroFiveInitStdLeafAggrMinSec}{14\text{m }19\text{s}}
-\newcommand{\VZeroFiveInitStdWallTrMinSec}{19\text{m }35\text{s}}
+\newcommand{\VZeroFiveInitStdWallTrMinSec}{19\text{m }36\text{s}}
 \newcommand{\VZeroFiveInitStdWallZkMinSec}{21\text{m }47\text{s}}
 \newcommand{\VZeroFiveInitStdIxvmALeafAggrS}{478.8}
 \newcommand{\VZeroFiveInitStdIxvmALeafAggrMinSec}{7\text{m }59\text{s}}
-\newcommand{\VZeroFiveInitStdIxvmAWallTrMinSec}{13\text{m }42\text{s}}
-\newcommand{\VZeroFiveInitStdIxvmAWallZkMinSec}{15\text{m }52\text{s}}
+\newcommand{\VZeroFiveInitStdIxvmAWallTrMinSec}{13\text{m }37\text{s}}
+\newcommand{\VZeroFiveInitStdIxvmAWallZkMinSec}{15\text{m }45\text{s}}
 \newcommand{\VZeroFiveInitStdIxvmAStarkKiB}{407.7}
-\newcommand{\VZeroFiveInitStdIxvmAStarkZkKiB}{461.4}
+\newcommand{\VZeroFiveInitStdIxvmAStarkZkKiB}{465.2}
 \newcommand{\VZeroFiveMathlibTotalConsts}{689{,}237}
 \newcommand{\VZeroFiveMathlibClaimableConsts}{684{,}691}
 \newcommand{\VZeroFiveMathlibIxeMB}{2{,}410.1}
@@ -104,26 +104,26 @@
 \newcommand{\VZeroFiveMathlibLeafAggrS}{3{,}191.6}
 \newcommand{\VZeroFiveMathlibLeafAggrMinSec}{53\text{m }12\text{s}}
 \newcommand{\VZeroFiveMathlibWallTrMinSec}{60\text{m }15\text{s}}
-\newcommand{\VZeroFiveMathlibWallZkMinSec}{62\text{m }24\text{s}}
+\newcommand{\VZeroFiveMathlibWallZkMinSec}{62\text{m }21\text{s}}
 \newcommand{\VZeroFiveMathlibIxvmALeafAggrS}{2{,}367.8}
 \newcommand{\VZeroFiveMathlibIxvmALeafAggrMinSec}{39\text{m }28\text{s}}
-\newcommand{\VZeroFiveMathlibIxvmAWallTrMinSec}{45\text{m }44\text{s}}
-\newcommand{\VZeroFiveMathlibIxvmAWallZkMinSec}{47\text{m }54\text{s}}
+\newcommand{\VZeroFiveMathlibIxvmAWallTrMinSec}{45\text{m }46\text{s}}
+\newcommand{\VZeroFiveMathlibIxvmAWallZkMinSec}{47\text{m }56\text{s}}
 \newcommand{\VZeroFiveMathlibIxvmAStarkKiB}{402.4}
-\newcommand{\VZeroFiveMathlibIxvmAStarkZkKiB}{463.4}
-\newcommand{\VZeroFiveMathlibIxvmAPeakRssGiB}{175.7}
+\newcommand{\VZeroFiveMathlibIxvmAStarkZkKiB}{464.5}
+\newcommand{\VZeroFiveMathlibIxvmAPeakRssGiB}{176.8}
 \newcommand{\VZeroFiveMathlibShrinkTrS}{310.7}
-\newcommand{\VZeroFiveMathlibShrinkZkS}{439.9}
+\newcommand{\VZeroFiveMathlibShrinkZkS}{437.2}
 \newcommand{\VZeroFiveMathlibWallTrS}{3{,}615.0}
-\newcommand{\VZeroFiveMathlibWallZkS}{3{,}744.0}
+\newcommand{\VZeroFiveMathlibWallZkS}{3{,}741.0}
 \newcommand{\VZeroFiveMathlibStarkKiB}{401.8}
-\newcommand{\VZeroFiveMathlibStarkZkKiB}{466.4}
-\newcommand{\VZeroFiveMathlibStarkZkBalancedKiB}{474.4}
-\newcommand{\VZeroFiveMathlibVerifyRustTrMs}{3.09}
-\newcommand{\VZeroFiveMathlibVerifyRustZkMs}{2.98}
-\newcommand{\VZeroFiveMathlibDualVerifyTrS}{2.8}
-\newcommand{\VZeroFiveMathlibPeakVramGiB}{95.0}
-\newcommand{\VZeroFiveMathlibPeakRssGiB}{173.9}
+\newcommand{\VZeroFiveMathlibStarkZkKiB}{463.3}
+\newcommand{\VZeroFiveMathlibStarkZkBalancedKiB}{473.6}
+\newcommand{\VZeroFiveMathlibVerifyRustTrMs}{3.06}
+\newcommand{\VZeroFiveMathlibVerifyRustZkMs}{2.93}
+\newcommand{\VZeroFiveMathlibDualVerifyTrS}{2.9}
+\newcommand{\VZeroFiveMathlibPeakVramGiB}{94.6}
+\newcommand{\VZeroFiveMathlibPeakRssGiB}{174.4}
 
 % --- TruthLib prototype ecosystem catalog ---
 \newcommand{\VZeroFiveTruthLibCatalogPackages}{120}
@@ -131,15 +131,18 @@
 \newcommand{\VZeroFiveTruthLibNativeDrivers}{77}
 \newcommand{\VZeroFiveTruthLibPaperCohort}{29}
 
-% --- Live Merkle inclusion QR proof metadata (257 B d=8 & 2,056 B d=64) ---
-\newcommand{\VZeroFiveUniversalProofBytes}{2{,}056}
-\newcommand{\VZeroFiveMarginIndex}{141}
-\newcommand{\VZeroFiveUniversalIndexHex}{\texttt{0x495830350000008d}}
-\newcommand{\VZeroFiveMarginLeafShort}{\texttt{8bb7a173\ldots 8214b3}}
-\newcommand{\VZeroFiveMarginRootShort}{\texttt{9864b914\ldots 6b55be}}
-\newcommand{\VZeroFiveUniversalRootShort}{\texttt{94a8c0ab\ldots 99de5b}}
+% --- Live Merkle inclusion QR proof metadata (257 B d=8 & 2,032 B TruthLib Catalog) ---
+\newcommand{\VZeroFiveUniversalProofBytes}{2{,}032}
+\newcommand{\VZeroFiveMarginIndex}{230}
+\newcommand{\VZeroFiveUniversalIndexHex}{\texttt{0x00000000000007fb}}
+\newcommand{\VZeroFiveMarginLeafShort}{\texttt{ebfeef38\ldots 4ad024}}
+\newcommand{\VZeroFiveUniversalLeafShort}{\texttt{c6c61059\ldots 73e705}}
+\newcommand{\VZeroFiveMarginRootShort}{\texttt{5bec5c13\ldots 903225}}
+\newcommand{\VZeroFiveUniversalRootShort}{\texttt{0a9a2e01\ldots 447c5c}}
+\newcommand{\VZeroFiveUniversalClassRootShort}{\texttt{3973cf2b\ldots 627f10}}
+\newcommand{\VZeroFiveUniversalClassClaimShort}{\texttt{cfabd4f5\ldots c9bd74}}
 \newcommand{\VZeroFiveMarginQrVersion}{11-L}
 \newcommand{\VZeroFiveMarginQrModules}{61}
-\newcommand{\VZeroFiveUniversalQrVersion}{35-L}
-\newcommand{\VZeroFiveUniversalQrModules}{157}
-\newcommand{\VZeroFiveMarginQrProvenance}{pre-freeze demo table}
+\newcommand{\VZeroFiveUniversalQrVersion}{34-L}
+\newcommand{\VZeroFiveUniversalQrModules}{153}
+\newcommand{\VZeroFiveMarginQrProvenance}{frozen v0.5.0 release table}

@@ -170,6 +170,43 @@ def ixVerifyMerklePath (root leaf : ByteArray) (index : Nat) (siblings : Array B
     cur := if isLeft then ixNodeHash sib cur else ixNodeHash cur sib
   return cur == root
 
+/-- Fold a canonical `Ix.Merkle` path from `leaf` at `index`, returning `none` if `index >= 2^depth`. -/
+def ixFoldMerklePath (leaf : ByteArray) (index : Nat) (siblings : Array ByteArray) : Option ByteArray := Id.run do
+  let depth := siblings.size
+  if depth < 64 && index >= (1 <<< depth) then
+    return none
+  let mut cur := ixLeafHash leaf
+  for lvl in [0:depth] do
+    let sib := siblings[lvl]!
+    let isLeft := ((index >>> lvl) &&& 1) == 1
+    cur := if isLeft then ixNodeHash sib cur else ixNodeHash cur sib
+  return some cur
+
+/-- `Ix.Claim.commit` of `Claim.checkEnv ctx envRoot none` (`0xE5 || 0x04 || validator || spec || binding || optAddr(axioms) || envRoot || 0x00`). -/
+def ixCheckEnvClaimCommit (validator : UInt8) (spec binding : ByteArray)
+    (axioms? : Option ByteArray) (envRoot : ByteArray) : ByteArray :=
+  let axBytes :=
+    match axioms? with
+    | none => ByteArray.mk #[0x00]
+    | some ax => ByteArray.mk #[0x01] ++ ax
+  blake3Hash (ByteArray.mk #[0xE5, 0x04, validator] ++ spec ++ binding ++ axBytes ++ envRoot ++ ByteArray.mk #[0x00])
+
+/-- Verified two-stage `CatalogPath64` (`2,032 B`) bridge intermediates. -/
+structure VerifiedCatalogPath64 where
+  validator   : UInt8
+  hasAxioms   : Bool
+  constDepth  : Nat
+  catDepth    : Nat
+  catIndex    : Nat
+  constIndex  : UInt64
+  spec        : ByteArray
+  binding     : ByteArray
+  axioms?     : Option ByteArray
+  envRoot     : ByteArray
+  claimCommit : ByteArray
+  membersRoot : ByteArray
+  deriving BEq
+
 /-- RFC 9285 Base45 alphabet (identical to ISO/IEC 18004 QR Alphanumeric character set). -/
 def base45Alphabet : String :=
   "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:"
@@ -275,12 +312,84 @@ def u64ToBytesLE (x : UInt64) : ByteArray := Id.run do
     out := out.push ((x >>> (i * 8).toUInt64) &&& 0xFF).toUInt8
   return out
 
+/-- Decode 2 little-endian bytes from `bs` starting at `offset` into a `Nat`. -/
+def bytesToU16LE (bs : ByteArray) (offset : Nat := 0) : Nat :=
+  (bs.get! offset).toNat ||| ((bs.get! (offset + 1)).toNat <<< 8)
+
 /-- Decode 8 little-endian bytes from `bs` starting at `offset` into a `UInt64`. -/
 def bytesToU64LE (bs : ByteArray) (offset : Nat := 0) : UInt64 := Id.run do
   let mut acc : UInt64 := 0
   for i in [0:8] do
     acc := acc ||| ((bs.get! (offset + i)).toUInt64 <<< (i * 8).toUInt64)
   return acc
+
+/-- Fail-closed verification of a 2,032-byte (`CatalogPath64`) two-stage `TruthLib` `Catalog`
+    Merkle inclusion proof (`constant leaf -> CheckEnv envRoot -> Claim.commit -> Catalog.membersRoot`),
+    matching `wasm-verifier/src/margin.rs` byte-for-byte. -/
+def ixVerifyCatalogPath64 (expectedMembersRoot leaf : ByteArray) (proof : ByteArray) :
+    Except String VerifiedCatalogPath64 := do
+  if proof.size != 2032 then
+    throw s!"CatalogPath64 proof length {proof.size} != 2032"
+  if proof.get! 0 != 0xE8 || proof.get! 1 != 0x00 then
+    throw "CatalogPath64 missing 0xE8 0x00 magic header"
+  let validator := proof.get! 2
+  if validator != 0x03 && validator != 0x05 then
+    throw s!"CatalogPath64 unsupported CheckEnv validator 0x{bytesToHex (ByteArray.mk #[validator])}"
+  let flags := proof.get! 3
+  if (flags &&& 0xFC) != 0 then
+    throw "CatalogPath64 sets reserved flag bits"
+  if (flags &&& 0x02) == 0 then
+    throw "CatalogPath64 missing padded_64 flag bit 0x02"
+  let hasAxioms := (flags &&& 0x01) != 0
+  let axSlots := if hasAxioms then 1 else 0
+  let dConst := (proof.get! 4).toNat
+  let dCat := (proof.get! 5).toNat
+  if axSlots + dConst + dCat > 61 then
+    throw s!"CatalogPath64 combined depth {axSlots + dConst + dCat} > 61"
+  let catIndex := bytesToU16LE proof 6
+  if dCat < 64 && catIndex >= (1 <<< dCat) then
+    throw s!"CatalogPath64 catIndex {catIndex} out of range for d_cat={dCat}"
+  let constIndex := bytesToU64LE proof 8
+  if dConst < 64 && constIndex.toNat >= (1 <<< dConst) then
+    throw s!"CatalogPath64 constIndex {constIndex} out of range for d_const={dConst}"
+  let slots : Array ByteArray := Id.run do
+    let mut arr := Array.mkEmpty 63
+    for i in [0:63] do
+      arr := arr.push (proof.extract (16 + 32 * i) (16 + 32 * (i + 1)))
+    return arr
+  let usedSlots := 2 + axSlots + dConst + dCat
+  for sIdx in [usedSlots:63] do
+    let sl := slots[sIdx]!
+    for bIdx in [0:32] do
+      if sl.get! bIdx != 0 then
+        throw s!"CatalogPath64 has non-zero padding in unused slot {sIdx}"
+  let spec := slots[0]!
+  let binding := slots[1]!
+  let (axioms?, sibStart) :=
+    if hasAxioms then (some slots[2]!, 3) else (none, 2)
+  let constSibs := slots.extract sibStart (sibStart + dConst)
+  let catSibs := slots.extract (sibStart + dConst) (sibStart + dConst + dCat)
+  let some envRoot := ixFoldMerklePath leaf constIndex.toNat constSibs
+    | throw "CatalogPath64 Stage-1 CheckEnv Merkle fold failed"
+  let claimCommit := ixCheckEnvClaimCommit validator spec binding axioms? envRoot
+  let some membersRoot := ixFoldMerklePath claimCommit catIndex catSibs
+    | throw "CatalogPath64 Stage-2 Catalog Merkle fold failed"
+  if membersRoot != expectedMembersRoot then
+    throw s!"CatalogPath64 root mismatch: computed {bytesToHex membersRoot} != expected {bytesToHex expectedMembersRoot}"
+  return {
+    validator
+    hasAxioms
+    constDepth := dConst
+    catDepth := dCat
+    catIndex
+    constIndex
+    spec
+    binding
+    axioms?
+    envRoot
+    claimCommit
+    membersRoot
+  }
 
 /-- Shortened hex digest with LaTeX ellipsis (`h[:8]\ldots h[-6:]`). -/
 def shortHex (h : String) : String :=

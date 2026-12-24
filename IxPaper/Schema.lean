@@ -717,6 +717,16 @@ structure Universal2056 where
   rootHex : String
   proofBlake3Hex : String
   proofHex : Option String := none
+  targetName : Option String := none
+  leafHex : Option String := none
+  validator : Option Nat := none
+  constDepth : Option Nat := none
+  catDepth : Option Nat := none
+  catIndex : Option Nat := none
+  specHex : Option String := none
+  bindingHex : Option String := none
+  classEnvRootHex : Option String := none
+  classClaimCommitHex : Option String := none
   deriving BEq, Repr, Inhabited
 
 structure MarginQr where
@@ -1017,6 +1027,12 @@ private def collectManifestStrings (m : Manifest) : List (String × String) :=
       ("margin_qr.universal_2056.proof_blake3_hex", mq.universal2056.proofBlake3Hex) ]
     ++ collectOptStr "margin_qr.margin_257.proof_hex" mq.margin257.proofHex
     ++ collectOptStr "margin_qr.universal_2056.proof_hex" mq.universal2056.proofHex
+    ++ collectOptStr "margin_qr.universal_2056.target_name" mq.universal2056.targetName
+    ++ collectOptStr "margin_qr.universal_2056.leaf_hex" mq.universal2056.leafHex
+    ++ collectOptStr "margin_qr.universal_2056.spec_hex" mq.universal2056.specHex
+    ++ collectOptStr "margin_qr.universal_2056.binding_hex" mq.universal2056.bindingHex
+    ++ collectOptStr "margin_qr.universal_2056.class_env_root_hex" mq.universal2056.classEnvRootHex
+    ++ collectOptStr "margin_qr.universal_2056.class_claim_commit_hex" mq.universal2056.classClaimCommitHex
   base ++ corpora ++ secStrs ++ ec2Strs ++ multiStrs ++ histStrs ++ flagStrs ++
     ixccStrs ++ ixonStrs ++ tlStrs ++ mqStrs
 
@@ -1329,19 +1345,43 @@ def validateDomainInvariants (m : Manifest) : List String := Id.run do
     if !isHexOfLen (257 * 2) ph then
       errs := errs.concat s!"margin_qr.margin_257.proof_hex must be {257 * 2} lowercase hex chars"
   let u2056 := mq.universal2056
-  if u2056.depth != 64 then
-    errs := errs.concat s!"margin_qr.universal_2056.depth: expected 64, got {u2056.depth}"
-  if u2056.proofBytes != 2056 then
-    errs := errs.concat s!"margin_qr.universal_2056.proof_bytes: expected 2056, got {u2056.proofBytes}"
   if !isHexOfLen 16 u2056.indexU64Hex then
     errs := errs.concat "margin_qr.universal_2056.index_u64_hex must be 16 lowercase hex chars"
   if !isHexOfLen 64 u2056.rootHex then
     errs := errs.concat "margin_qr.universal_2056.root_hex must be 64 lowercase hex chars"
   if !isHexOfLen 64 u2056.proofBlake3Hex then
     errs := errs.concat "margin_qr.universal_2056.proof_blake3_hex must be 64 lowercase hex chars"
-  if let some ph := u2056.proofHex then
-    if !isHexOfLen (2056 * 2) ph then
-      errs := errs.concat s!"margin_qr.universal_2056.proof_hex must be {2056 * 2} lowercase hex chars"
+  if u2056.proofBytes == 2032 then
+    match u2056.targetName, u2056.leafHex, u2056.validator, u2056.constDepth,
+          u2056.catDepth, u2056.catIndex, u2056.specHex, u2056.bindingHex,
+          u2056.classEnvRootHex, u2056.classClaimCommitHex with
+    | some tName, some lHex, some val, some dConst, some dCat, some cIdx,
+      some sHex, some bHex, some envHex, some claimHex =>
+      if tName.isEmpty then
+        errs := errs.concat "margin_qr.universal_2056.target_name must be non-empty"
+      if val != 3 && val != 5 then
+        errs := errs.concat s!"margin_qr.universal_2056.validator: expected 3 or 5, got {val}"
+      if dConst + dCat != u2056.depth || u2056.depth == 0 || u2056.depth > 61 then
+        errs := errs.concat s!"margin_qr.universal_2056: invalid CatalogPath64 depths d_const={dConst}, d_cat={dCat}, depth={u2056.depth}"
+      if dCat < 64 && cIdx >= (1 <<< dCat) then
+        errs := errs.concat s!"margin_qr.universal_2056.cat_index ({cIdx}) >= 2^{dCat}"
+      for (fld, h) in [("leaf_hex", lHex), ("spec_hex", sHex), ("binding_hex", bHex),
+                       ("class_env_root_hex", envHex), ("class_claim_commit_hex", claimHex)] do
+        if !isHexOfLen 64 h then
+          errs := errs.concat s!"margin_qr.universal_2056.{fld} must be 64 lowercase hex chars"
+    | _, _, _, _, _, _, _, _, _, _ =>
+      errs := errs.concat "margin_qr.universal_2056: 2,032 B CatalogPath64 requires explicit targetName, leafHex, validator, constDepth, catDepth, catIndex, specHex, bindingHex, classEnvRootHex, and classClaimCommitHex"
+    if let some ph := u2056.proofHex then
+      if !isHexOfLen (2032 * 2) ph then
+        errs := errs.concat s!"margin_qr.universal_2056.proof_hex must be {2032 * 2} lowercase hex chars"
+  else if u2056.proofBytes == 2056 then
+    if u2056.depth != 64 then
+      errs := errs.concat s!"margin_qr.universal_2056.depth: expected 64, got {u2056.depth}"
+    if let some ph := u2056.proofHex then
+      if !isHexOfLen (2056 * 2) ph then
+        errs := errs.concat s!"margin_qr.universal_2056.proof_hex must be {2056 * 2} lowercase hex chars"
+  else
+    errs := errs.concat s!"margin_qr.universal_2056.proof_bytes: expected 2032 or 2056, got {u2056.proofBytes}"
   if mq.provenance == .frozenV050 && (m257.proofHex.isNone || u2056.proofHex.isNone) then
     errs := errs.concat "margin_qr: frozen-v0.5.0 provenance requires explicit proof_hex for both proofs"
   if mq.status == .measured && mq.provenance != .frozenV050 then

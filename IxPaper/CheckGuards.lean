@@ -1879,8 +1879,11 @@ private def expectedMacrosFromManifest (m : Manifest) : List (String × String) 
     ("VZeroFiveMarginIndex", toString mq.margin257.index),
     ("VZeroFiveUniversalIndexHex", "\\texttt{0x" ++ mq.universal2056.indexU64Hex ++ "}"),
     ("VZeroFiveMarginLeafShort", shortHexLatex mq.leafHex),
+    ("VZeroFiveUniversalLeafShort", shortHexLatex (mq.universal2056.leafHex.getD mq.leafHex)),
     ("VZeroFiveMarginRootShort", shortHexLatex mq.margin257.rootHex),
-    ("VZeroFiveUniversalRootShort", shortHexLatex mq.universal2056.rootHex)
+    ("VZeroFiveUniversalRootShort", shortHexLatex mq.universal2056.rootHex),
+    ("VZeroFiveUniversalClassRootShort", shortHexLatex (mq.universal2056.classEnvRootHex.getD mq.universal2056.rootHex)),
+    ("VZeroFiveUniversalClassClaimShort", shortHexLatex (mq.universal2056.classClaimCommitHex.getD mq.universal2056.rootHex))
   ]
   if let some b3 := m.pins.blake3Commit then
     pairs := pairs.push ("VZeroFiveBlakeThreeCommit", "\\texttt{" ++ charsToStr (strToChars b3) 0 8 ++ "}")

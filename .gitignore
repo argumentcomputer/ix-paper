@@ -17,6 +17,7 @@
 # Local drafting notes and backups
 plans/
 *.bak
+/outline.md
 /outline_*.md
 /ixde.md
 

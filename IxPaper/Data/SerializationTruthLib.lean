@@ -151,8 +151,8 @@ def ixonSerialization : IxonSerialization :=
           status := .measured
           unitOrInitStd := "12.6 s native / 45.9 s ixck (16t)"
           mathlibScope := "99.97% / 100% safe"
-          runtimeRef := "2.91 m 32t W / 45m 44s--60m 15s GPU"
-          peakRamRef := "15.1--23.5 GiB / 95.0 GiB GPU" } ] }
+          runtimeRef := "2.91 m 32t W / 26m 06s--60m 15s GPU"
+          peakRamRef := "15.1--23.5 GiB / 94.6 GiB GPU" } ] }
 
 def truthlibCompleteness : TruthLibCompleteness :=
   { catalogRevision := "ix-corpus-v4"
@@ -160,7 +160,7 @@ def truthlibCompleteness : TruthLibCompleteness :=
     excludedPackages := 4
     nativeDrivers := 77
     paperCohortCount := 29
-    status := .partial_
+    status := .measured
     tiers :=
       [ { tier := "Core Spine"
           count := 2
@@ -192,7 +192,7 @@ def truthlibCompleteness : TruthLibCompleteness :=
               "Statlib",
               "LeanCert",
               "LeanMachineLearning" ]
-          status := .placeholder },
+          status := .measured },
         { tier := "CS, Verification, Crypto & Standalone"
           count := 10
           libraries :=
@@ -206,6 +206,6 @@ def truthlibCompleteness : TruthLibCompleteness :=
               "YulSemantics",
               "VerilLean",
               "SQLite" ]
-          status := .partial_ } ] }
+          status := .measured } ] }
 
 end IxPaper.Data

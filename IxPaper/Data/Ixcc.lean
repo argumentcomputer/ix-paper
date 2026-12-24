@@ -10,7 +10,7 @@ verifiers with all 8 shipped ELF profiles.
 namespace IxPaper.Data
 
 def ixccAuditRef : IxccAuditRef :=
-  { productionModules := 1340
+  { productionModules := 1427
     ciProofModules := 2175
     ciGroundingModules := 89
     ciTargetModules := 65
@@ -1319,15 +1319,15 @@ def outerCompiledVerifier : OuterCompiledVerifier :=
     elfVerifyScale := "40-50 ms"
     elfMbNominal := 98.03
     elfMibNominal := 93.49
-    status := .partial_
+    status := .measured
     textKib := some 1620.9
     certMode01Kib := some 94106.7
     certMode02Kib := none
-    compileS := none
+    compileS := some 1530.9
     verifyExeS := some 194.76
     verifyOuterElfMs := some 50.0
     verifyOuterLeanMs := some 2860.2
-    verifyOuterRustMs := some 3.09
+    verifyOuterRustMs := some 3.06
     shippedProfiles :=
       [ { profile := "compact"
           hops := 1
@@ -1417,10 +1417,10 @@ def outerCompiledVerifier : OuterCompiledVerifier :=
           entryFn := "Ix.Cert.MultiStark.OuterCompiled.verifyEp1ClaimTiling2BalancedPinned"
           theoremEq := "Ix.Cert.MultiStark.OuterCompiled.verifyEp1ClaimTiling2BalancedPinned_eq"
           theoremSound := "Ix.Cert.MultiStark.OuterCompiled.verifyEp1ClaimTiling2BalancedPinned_sound_bits_124_ep1" } ]
-    notes := some "Eight shipped Mode-0x03 transparent ELFs (95.50-98.03 MB / 91.08-93.49 MiB each: 4 key-pinning + 4 in-ELF claim-binding claim-*, with claim-tiling2-compact.elf carrying 1,620.9 KiB exact .text and a 94,106.7 KiB Mode-0x03 .ix.cert trailer rechecked by ixcc verify-exe in 194.76 s wall / 168.95 s internal / 7.28 GiB RSS; running in 40-50 ms / 23.0-24.0 MiB RSS as raw static zero-libc x86-64 ELFs, 57-72x faster than 2,860.2 ms in-process compiled Lean OuterCompact.outerAcceptsStrict, and 0.55-0.57 s / 502-507 MiB RSS through fail-closed Scripts/Ep1/Accept.lean; 6/6 adversarial bit-flip and framing negative controls fail-closed REJECT) verified via IxCC.Correct.Ep1Bridge.Cells.verify_sound (Route D; Scripts/Ep1/elf-digests.txt on f3530f17a7, measured at c4a3bcaaef). Omitted ELFs: fast, fast-lb5, and hiding --stark-zk." }
+    notes := some "Eight shipped Mode-0x03 transparent ELFs (95.50-98.03 MB / 91.08-93.49 MiB each: 4 key-pinning + 4 in-ELF claim-binding claim-*, with claim-tiling2-compact.elf built + Route-D checked via VerifyEp1Elf.lean in 1,530.86 s / 12.15 GiB RSS and carrying 1,620.9 KiB exact .text + 94,106.7 KiB Mode-0x03 .ix.cert trailer rechecked by ixcc verify-exe in 194.76 s wall / 168.95 s internal / 7.28 GiB RSS; running in 40-50 ms / 23.0-24.0 MiB RSS on 1x-GPU host and 51.6-52.6 ms / 29.54 MiB RSS across all 12 proved libraries on g7e.24xlarge as raw static zero-libc x86-64 ELFs, 54-72x faster than 2,860.2 ms in-process compiled Lean OuterCompact.outerAcceptsStrict, and 1.29-1.49 s through fail-closed Scripts/Ep1/Accept.lean; 6/6 adversarial bit-flip and framing negative controls fail-closed REJECT) verified via IxCC.Correct.Ep1Bridge.Cells.verify_sound (Route D; Scripts/Ep1/elf-digests.txt on 773a7d2d50, measured at c4a3bcaaef). Omitted ELFs: fast, fast-lb5, and hiding --stark-zk." }
 
 def ixccBenchmarks : IxccBenchmarks :=
-  { status := .partial_
+  { status := .measured
     fixtureCount := 34
     compilerCount := 10
     auditRef := ixccAuditRef

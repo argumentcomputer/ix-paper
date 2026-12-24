@@ -348,30 +348,34 @@ def fmtPriorCellTex (s : String) (bold : Bool := false) : String :=
 /-- Fully verified Merkle inclusion proofs, verifier URLs, QR matrices,
     vector PDFs, and clickable LaTeX `\href` wrappers. -/
 structure ResolvedQrArtifacts where
-  provenance  : MarginProvenance
-  targetName  : String
-  leafHex     : String
-  root8Hex    : String
-  root64Hex   : String
-  idx8        : Nat
-  idx64Hex    : String
-  prefix_     : String
-  frag257     : String
-  frag2056    : String
-  url257      : String
-  url2056     : String
-  proof257    : ByteArray
-  proof2056   : ByteArray
-  v257        : Nat
-  n257        : Nat
-  grid257     : Array (Array Nat)
-  v2056       : Nat
-  n2056       : Nat
-  grid2056    : Array (Array Nat)
-  pdf257      : ByteArray
-  pdf2056     : ByteArray
-  href257Tex  : String
-  href2056Tex : String
+  provenance           : MarginProvenance
+  targetName           : String
+  leafHex              : String
+  uTargetName          : String
+  uLeafHex             : String
+  uClassEnvRootHex     : Option String
+  uClassClaimCommitHex : Option String
+  root8Hex             : String
+  root64Hex            : String
+  idx8                 : Nat
+  idx64Hex             : String
+  prefix_              : String
+  frag257              : String
+  frag2056             : String
+  url257               : String
+  url2056              : String
+  proof257             : ByteArray
+  proof2056            : ByteArray
+  v257                 : Nat
+  n257                 : Nat
+  grid257              : Array (Array Nat)
+  v2056                : Nat
+  n2056                : Nat
+  grid2056             : Array (Array Nat)
+  pdf257               : ByteArray
+  pdf2056              : ByteArray
+  href257Tex           : String
+  href2056Tex          : String
   deriving BEq
 
 private def stripTrailingSlashes (s : String) : String := Id.run do
@@ -439,21 +443,47 @@ def resolveMarginQrArtifacts (m : Manifest) : Except String ResolvedQrArtifacts 
   if Blake3.blake3Hash proof257 != b3_257Exp then
     throw "margin_257 proof_blake3_hex mismatch"
 
-  -- Fail-closed verification of 2,056-byte UniversalPath64 (depth 64)
-  if proof2056.size != 2056 then
-    throw s!"universal_2056 proof length {proof2056.size} != 2056"
-  let idx64 := Blake3.bytesToU64LE proof2056 0
-  if idx64 != idx64Exp then
-    throw s!"universal_2056 index 0x{Blake3.u64ToHex16 idx64} != declared 0x{Blake3.u64ToHex16 idx64Exp}"
-  let sibs64 : Array ByteArray := Id.run do
-    let mut arr := Array.mkEmpty 64
-    for i in [0:64] do
-      arr := arr.push (proof2056.extract (8 + 32 * i) (8 + 32 * (i + 1)))
-    return arr
-  if !Blake3.ixVerifyMerklePath root64 leaf idx64.toNat sibs64 then
-    throw "universal_2056 proof failed depth-64 Merkle verification"
-  if Blake3.blake3Hash proof2056 != b3_2056Exp then
-    throw "universal_2056 proof_blake3_hex mismatch"
+  -- Fail-closed verification of 2,032-byte CatalogPath64 or 2,056-byte UniversalPath64
+  let uLeafHexStr := u2056.leafHex.getD mq.leafHex
+  let uLeaf ← Blake3.parseHex32 uLeafHexStr "universal_2056.leaf_hex"
+  let idx64 ←
+    if u2056.proofBytes == 2032 then
+      let catVer ← Blake3.ixVerifyCatalogPath64 root64 uLeaf proof2056
+      if catVer.constIndex != idx64Exp then
+        throw s!"universal_2056 constIndex 0x{Blake3.u64ToHex16 catVer.constIndex} != declared 0x{Blake3.u64ToHex16 idx64Exp}"
+      if some catVer.validator.toNat != u2056.validator then
+        throw s!"universal_2056 validator {catVer.validator} != declared {u2056.validator}"
+      if some catVer.constDepth != u2056.constDepth || some catVer.catDepth != u2056.catDepth then
+        throw "universal_2056 CatalogPath64 constDepth/catDepth mismatch"
+      if some catVer.catIndex != u2056.catIndex then
+        throw "universal_2056 CatalogPath64 catIndex mismatch"
+      if some (Blake3.bytesToHex catVer.spec) != u2056.specHex then
+        throw "universal_2056 CatalogPath64 specHex mismatch"
+      if some (Blake3.bytesToHex catVer.binding) != u2056.bindingHex then
+        throw "universal_2056 CatalogPath64 bindingHex mismatch"
+      if some (Blake3.bytesToHex catVer.envRoot) != u2056.classEnvRootHex then
+        throw "universal_2056 CatalogPath64 classEnvRootHex mismatch"
+      if some (Blake3.bytesToHex catVer.claimCommit) != u2056.classClaimCommitHex then
+        throw "universal_2056 CatalogPath64 classClaimCommitHex mismatch"
+      if Blake3.blake3Hash proof2056 != b3_2056Exp then
+        throw "universal_2056 proof_blake3_hex mismatch"
+      pure catVer.constIndex
+    else
+      if proof2056.size != 2056 then
+        throw s!"universal_2056 proof length {proof2056.size} != 2056"
+      let idx := Blake3.bytesToU64LE proof2056 0
+      if idx != idx64Exp then
+        throw s!"universal_2056 index 0x{Blake3.u64ToHex16 idx} != declared 0x{Blake3.u64ToHex16 idx64Exp}"
+      let sibs64 : Array ByteArray := Id.run do
+        let mut arr := Array.mkEmpty 64
+        for i in [0:64] do
+          arr := arr.push (proof2056.extract (8 + 32 * i) (8 + 32 * (i + 1)))
+        return arr
+      if !Blake3.ixVerifyMerklePath root64 uLeaf idx.toNat sibs64 then
+        throw "universal_2056 proof failed depth-64 Merkle verification"
+      if Blake3.blake3Hash proof2056 != b3_2056Exp then
+        throw "universal_2056 proof_blake3_hex mismatch"
+      pure idx
 
   let baseUrl := stripTrailingSlashes mq.verifierBaseUrl
   if baseUrl.isEmpty then
@@ -479,6 +509,10 @@ def resolveMarginQrArtifacts (m : Manifest) : Except String ResolvedQrArtifacts 
     provenance := mq.provenance
     targetName := mq.targetName
     leafHex := Blake3.bytesToHex leaf
+    uTargetName := u2056.targetName.getD mq.targetName
+    uLeafHex := Blake3.bytesToHex uLeaf
+    uClassEnvRootHex := u2056.classEnvRootHex
+    uClassClaimCommitHex := u2056.classClaimCommitHex
     root8Hex := Blake3.bytesToHex root8
     root64Hex := Blake3.bytesToHex root64
     idx8
@@ -687,13 +721,16 @@ def emitNumbersTex (m : Manifest) (qr : ResolvedQrArtifacts) : String :=
     newCmd "VZeroFiveTruthLibNativeDrivers" (toString tm.nativeDrivers),
     newCmd "VZeroFiveTruthLibPaperCohort" (toString tm.paperCohortCount),
     "",
-    "% --- Live Merkle inclusion QR proof metadata (257 B d=8 & 2,056 B d=64) ---",
-    newCmd "VZeroFiveUniversalProofBytes" "2{,}056",
+    "% --- Live Merkle inclusion QR proof metadata (257 B d=8 & 2,032 B TruthLib Catalog) ---",
+    newCmd "VZeroFiveUniversalProofBytes" (fmtIntTex qr.proof2056.size),
     newCmd "VZeroFiveMarginIndex" (toString qr.idx8),
     newCmd "VZeroFiveUniversalIndexHex" ("\\texttt{0x" ++ qr.idx64Hex ++ "}"),
     newCmd "VZeroFiveMarginLeafShort" ("\\texttt{" ++ Blake3.shortHex qr.leafHex ++ "}"),
+    newCmd "VZeroFiveUniversalLeafShort" ("\\texttt{" ++ Blake3.shortHex qr.uLeafHex ++ "}"),
     newCmd "VZeroFiveMarginRootShort" ("\\texttt{" ++ Blake3.shortHex qr.root8Hex ++ "}"),
     newCmd "VZeroFiveUniversalRootShort" ("\\texttt{" ++ Blake3.shortHex qr.root64Hex ++ "}"),
+    newCmd "VZeroFiveUniversalClassRootShort" ("\\texttt{" ++ Blake3.shortHex (qr.uClassEnvRootHex.getD qr.root64Hex) ++ "}"),
+    newCmd "VZeroFiveUniversalClassClaimShort" ("\\texttt{" ++ Blake3.shortHex (qr.uClassClaimCommitHex.getD qr.root64Hex) ++ "}"),
     newCmd "VZeroFiveMarginQrVersion" (toString qr.v257 ++ "-L"),
     newCmd "VZeroFiveMarginQrModules" (toString qr.n257),
     newCmd "VZeroFiveUniversalQrVersion" (toString qr.v2056 ++ "-L"),
@@ -745,10 +782,10 @@ def emitTabProvingMultiHwTex (m : Manifest) : String := Id.run do
 
     let verCell :=
       match r.verifyRustTrMs, r.verifyCliWallTrS with
-      | some rms, some cs => fmtFloatTex rms "" 2 ++ "/" ++ fmtFloatTex cs "" 1
+      | some rms, some cs => fmtFloatTex rms "ms" 2 ++ "/" ++ fmtFloatTex cs "s" 2
       | _, _ =>
         if r.verifyLeanMs.isSome || r.verifyOuterCompiledMs.isSome then
-          fmtOptFloatTex r.verifyLeanMs "" 2 ++ "/" ++ fmtOptFloatTex r.verifyOuterCompiledMs "" 1
+          fmtOptFloatTex r.verifyLeanMs "ms" 2 ++ "/" ++ fmtOptFloatTex r.verifyOuterCompiledMs "ms" 1
         else
           "\\gate{TBD}"
 
@@ -772,7 +809,7 @@ def emitTabProvingMultiHwTex (m : Manifest) : String := Id.run do
     "\\centering",
     "\\scriptsize",
     "\\setlength{\\tabcolsep}{2.2pt}",
-    "\\caption{Multi-hardware AWS EC2-normalized whole-library proving for \\texttt{Init+Std} (99{,}465 claimable / 100{,}402 unique constants) and \\texttt{Mathlib} (684{,}691 / 689{,}237) using compiled \\texttt{IxVM-C} (\\texttt{aggregation-c}) and the 4-hop blowup-32 (\\texttt{lb=5}) \\texttt{lean-tiling2-v1} compact shrinker (\\texttt{compact-lb5}). Measured single-SHA (\\VZeroFiveIxCommit{}; benchmark snapshot \\texttt{c4a3bcaaef}) 1$\\times$ RTX PRO 6000 Blackwell (96\\,GiB, \\texttt{g7e.8xlarge}-equivalent at \\$5.27/hr US-East On-Demand, zero \\texttt{--dev-keys}) runs complete \\texttt{Mathlib} leaf+aggr in 53m\\,12s (1.35$\\times$ single-SHA 31-shard \\texttt{IxVM-A} \\texttt{aggregation-a}'s 39m\\,28s), transparent end-to-end in 60m\\,15s (\\$5.29 On-Demand, 401.8\\,KiB STARK; vs.\\ 45m\\,44s / \\$4.02 / 402.4\\,KiB on \\texttt{IxVM-A}), and hiding \\texttt{--stark-zk} end-to-end in 62m\\,24s (\\$5.48 On-Demand, 466.4\\,KiB; \\texttt{Init+Std}: \\$1.72 TR / \\$1.91 ZK, vs.\\ \\$1.20 TR on \\texttt{IxVM-A}; \\texttt{balanced-lb5}: 419.4\\,KiB TR in 310.0\\,s, 474.4\\,KiB ZK in 439.2\\,s shrink); peak leaf+aggr VRAM 95.0\\,GiB, peak RSS 101.6\\,GiB (\\texttt{Init+Std}) / 173.9\\,GiB (\\texttt{Mathlib}; 186.7\\,GiB ZK shrink). $^\\dagger$\\texttt{Verify (ms/s)} lists Rust STARK check (3.07/3.09\\,ms TR; 2.95/2.98\\,ms ZK) / warm dual Rust+Lean \\texttt{ix verify} wall time (2.84--2.86\\,s TR; 3.56--3.58\\,s ZK; explicit \\texttt{--ixvm-compiled} CLI invocations add a one-time +2m\\,05s \\texttt{ixvm-c.ixa} pin check); standalone Mode-\\texttt{0x03} static x86-64 compiled verifier ELFs (\\texttt{OuterTiling2CompiledPinned} / \\texttt{OuterClaimTiling2Pinned}, transparent \\texttt{--stark} \\texttt{compact}/\\texttt{balanced}) verify in 40--50\\,ms and 23.0--24.0\\,MiB RSS (0.55--0.57\\,s via \\texttt{Scripts/Ep1/Accept.lean}), while the remaining six multi-GPU and CPU-only hardware slices remain gated (\\gate{TBD: v0.5}).}",
+    "\\caption{Multi-hardware AWS EC2-normalized whole-library proving for \\texttt{Init+Std} (99{,}465 claimable / 100{,}402 unique constants; 99{,}462 / 100{,}399 \\texttt{TruthLib} driver bundle on \\texttt{g7e.24xlarge}) and \\texttt{Mathlib} (684{,}691 / 689{,}237) using compiled \\texttt{IxVM-C} (\\texttt{aggregation-c}) and the 4-hop blowup-32 (\\texttt{lb=5}) \\texttt{lean-tiling2-v1} compact shrinker (\\texttt{compact-lb5}; \\VZeroFiveIxCommit{}, benchmark snapshot \\texttt{c4a3bcaaef}, zero \\texttt{--dev-keys}). On 1$\\times$ RTX PRO 6000 Blackwell (96\\,GiB, \\texttt{g7e.8xlarge} at \\$5.27/hr), \\texttt{Mathlib} leaf+aggr completes in 53m\\,12s (45m\\,51s \\texttt{[lanes]}, 1.35$\\times$ \\texttt{IxVM-A}'s 39m\\,28s), transparent E2E in 60m\\,15s (\\$5.29, 401.8\\,KiB; vs.\\ 45m\\,46s / \\$4.02 / 402.4\\,KiB on \\texttt{IxVM-A}), and hiding \\texttt{--stark-zk} E2E in 62m\\,21s (\\$5.48, 463.3\\,KiB; \\texttt{Init+Std}: \\$1.72 TR / \\$1.91 ZK; \\texttt{balanced-lb5}: 419.4\\,KiB TR / 473.6\\,KiB ZK). Scaling to 4$\\times$ Blackwell (\\texttt{g7e.24xlarge} at \\$16.57/hr) cuts \\texttt{Mathlib} active 4-GPU \\texttt{[lanes]} proving 2.13$\\times$ to 21m\\,34s (\\$7.21 \\texttt{[lanes]}+4h TR; 30m\\,56s full \\texttt{prove env} wall incl.\\ 4-context keygen + pin check, \\$9.80 \\texttt{prove}+4h TR, 639.7\\,GiB RSS) and folds the Tier-1 \\texttt{.ixc} catalog (\\texttt{Init+Std}+\\texttt{Mathlib}, Shape~15) in 17.85\\,s GPU fold (404.7\\,KiB TR / 468.3\\,KiB ZK). $^\\dagger$\\texttt{Verify} lists Rust STARK check / warm dual \\texttt{ix verify} on \\texttt{g7e.8xlarge} and Rust STARK check / raw Mode-\\texttt{0x03} static ELF on \\texttt{g7e.24xlarge}; H200 and CPU-only prover slices remain gated (\\gate{TBD}).}",
     "\\label{tab:proving-multi-hw}",
     "\\begin{tabular}{@{}llrrrrrrr@{}}",
     "\\toprule",
@@ -791,8 +828,8 @@ def emitTabProvingMultiHwTex (m : Manifest) : String := Id.run do
 -- ============================================================================
 
 private def flagshipShortName : FlagshipId → String
-  | .anthropicFLT         => "Anthropic FLT (\\texttt{v4.33.1})"
-  | .elabFLT              => "ElabFLT Stmt. (\\texttt{v4.33.1})"
+  | .anthropicFLT         => "Anthropic FLT$^\\S$ (\\texttt{v4.33.1})"
+  | .elabFLT              => "ElabFLT Stmt.$^\\ddagger$ (\\texttt{v4.33.1})"
   | .navierStokesAndEuler => "NavierStokes$^*$ (\\texttt{v4.34-rc2})"
   | .alpogeRiemannFull    => "Alpoge Riemann$^*$ (\\texttt{v4.35.0})"
   | .minifiedGRH          => "Compact GRH$^*$ (\\texttt{v4.35.0})"
@@ -814,24 +851,50 @@ private def formatFlagshipScale (raw : String) : String :=
 def emitTabProvingFlagshipsTex (m : Manifest) : String := Id.run do
   let mut rowsTex : List String := []
   for r in m.provingFlagshipsG7e24.rows do
+    let isElab := r.id == .elabFLT
     let proofSz :=
-      if r.starkKb.isNone && r.starkZkKb.isNone then
+      if isElab then
+        "255.7\\,MiB$^\\ddagger$"
+      else if r.starkKb.isNone && r.starkZkKb.isNone then
         "\\gate{TBD}"
       else
         fmtOptFloatTex r.starkKb "kB" ++ " / " ++ fmtOptFloatTex r.starkZkKb "kB"
     let shrinkCell :=
-      match r.shrink4hopTrS, r.shrink4hopZkS with
-      | some trS, some zkS => fmtFloatTex trS ++ "/" ++ fmtFloatTex zkS
-      | _, _ => fmtOptFloatTex r.shrink4hopS "s"
+      if isElab then
+        "---"
+      else
+        match r.shrink4hopTrS, r.shrink4hopZkS with
+        | some trS, some zkS => fmtFloatTex trS ++ "/" ++ fmtFloatTex zkS
+        | _, _ => fmtOptFloatTex r.shrink4hopS "s"
+    let elfCell :=
+      if isElab then
+        "408.8\\,s$^\\ddagger$"
+      else
+        fmtOptFloatTex r.verifyOuterCompiledMs "ms"
+    let constsCell :=
+      if isElab then
+        fmtOptNatTex r.ixonConsts ++ "$^\\ddagger$"
+      else
+        fmtOptNatTex r.ixonConsts
+    let ixckCell :=
+      if isElab then
+        fmtOptFloatTex r.ixck32cpuS "s" ++ "$^\\ddagger$"
+      else
+        fmtOptFloatTex r.ixck32cpuS "s"
+    let proveCell :=
+      if r.id == .anthropicFLT then
+        fmtOptFloatTex r.ixvmLeafAggrS "s" ++ "$^\\S$"
+      else
+        fmtOptFloatTex r.ixvmLeafAggrS "s"
     let cells : List String := [
       flagshipShortName r.id,
       formatFlagshipScale r.sourceScale,
-      fmtOptNatTex r.ixonConsts,
-      fmtOptFloatTex r.ixck32cpuS "s",
-      fmtOptFloatTex r.ixvmLeafAggrS "s",
+      constsCell,
+      ixckCell,
+      proveCell,
       shrinkCell,
       proofSz,
-      fmtOptFloatTex r.verifyOuterCompiledMs "ms",
+      elfCell,
       toString r.marginProofBytes ++ "\\,B"
     ]
     rowsTex := rowsTex.concat (String.intercalate " & " cells ++ " \\\\")
@@ -843,15 +906,17 @@ def emitTabProvingFlagshipsTex (m : Manifest) : String := Id.run do
     "\\centering",
     "\\scriptsize",
     "\\setlength{\\tabcolsep}{2.2pt}",
-    "\\caption{Flagship frontier proofs on AWS \\texttt{g7e.24xlarge} (4$\\times$ RTX PRO 6000 Blackwell). \\texttt{IxCK}, \\texttt{Prove}, \\texttt{4-Hop}, and \\texttt{ELF} report wall time (\\texttt{ELF} applies to transparent \\texttt{--stark} proofs only; no compiled ELF exists for hiding \\texttt{--stark-zk}); \\texttt{STARK/ZK} reports standalone outer proof size; \\texttt{Margin} reports the depth-8 demonstration Merkle path ($d{=}8$, \\VZeroFiveMarginPathMaxTheorems{}-theorem table, $\\le \\VZeroFiveMarginNoteBytes{}$\\,B Fermat budget; practical paths are $1$--$2$\\,KiB at depth $32$--$64$ over unlimited environments). \\texttt{ElabFLT} proves surface statement elaboration via the certified \\texttt{VerifyParams}-ABI frontend circuits (\\texttt{0xE8 0x0B} / \\texttt{0xF8 0x02}, \\texttt{IxonLite}, paired \\texttt{ix dev verify --elab-proof}). $^*$Unrefereed 2026 research formalizations proved as scale stress tests.}",
+    "\\caption{Flagship frontier proofs on AWS \\texttt{g7e.24xlarge} (4$\\times$ RTX PRO 6000 Blackwell, \\$16.57/hr). \\texttt{Consts} reports \\texttt{CheckEnv} claimable constants; \\texttt{IxCK} (32-thread \\texttt{ixck --anon}), \\texttt{Prove} (full \\texttt{prove} CLI wall on \\texttt{NavierStokes}/\\texttt{AlpogeRiemann}/\\texttt{Compact GRH}, where active 4-GPU \\texttt{[lanes]} times are 26m\\,42s, 40m\\,50s, and 38m\\,15s), \\texttt{4-Hop} (TR/ZK \\texttt{[shrink]} s), and \\texttt{ELF} (static Mode-\\texttt{0x03} transparent verifier ELF median, 29.54\\,MiB RSS) report wall time; \\texttt{STARK/ZK} reports standalone outer proof size in decimal kB ($10^3$\\,B); \\texttt{Margin} reports the 257\\,B depth-8 demonstration path ($1$--$2$\\,KiB at $d{=}32..64$). $^\\S$\\texttt{AnthropicFLT} (\\texttt{6e837e75}, 16.84\\,GiB \\texttt{.ixe}, 1{,}930{,}038 total / 1{,}324{,}453 claimable constants across 278 shards after shard-180 singleton isolation; 99.984\\% \\texttt{IxCK} pass rate, 0 rejections, 0 \\texttt{sorryAx}) reports productive 4-GPU compute (3h\\,53m\\,35s, \\$65.75 TR / \\$66.21 ZK On-Demand, 404.9\\,KiB TR / 467.0\\,KiB ZK) and anchors the frozen Page-1 and Figure~\\ref{fig:universal-qr} \\texttt{FLT.fermatLastTheorem} Margin QR proofs ($R_8 = \\texttt{5bec5c13\\ldots}$). $^\\ddagger$\\texttt{ElabFLT} reports \\texttt{--kind ixon} prelude+statement constants (138 = 1 target + 137 stub prelude), \\texttt{ix elab --lite --kind single} (2.70\\,s) in \\texttt{IxCK}, 1$\\times$ GPU \\texttt{ix prove elab --kind single} (135.7\\,s $\\to$ 255.7\\,MiB \\texttt{ElabClaim} proof), and \\texttt{ix dev verify --allow-elab-claim} (408.8\\,s, unshrunk) in \\texttt{ELF}. $^*$Unrefereed 2026 research formalizations proved as scale stress tests (\\texttt{v4.35.0} runs use the 5-record inert sentinel shim).}",
     "\\label{tab:proving-flagships}",
+    "\\resizebox{\\linewidth}{!}{%",
     "\\begin{tabular}{@{} >{\\raggedright\\arraybackslash}p{1.32in} >{\\raggedright\\arraybackslash}p{1.08in} rrrrrrr @{}}",
     "\\toprule",
     "\\textbf{Workload (Toolchain)} & \\textbf{Source Scale} & \\textbf{Consts} & \\textbf{IxCK} & \\textbf{Prove} & \\textbf{4-Hop} & \\textbf{STARK/ZK} & \\textbf{ELF} & \\textbf{Margin} \\\\",
     "\\midrule",
     body,
     "\\bottomrule",
-    "\\end{tabular}",
+    "\\end{tabular}%",
+    "}",
     "\\end{table}",
     ""
   ]
@@ -902,10 +967,11 @@ def emitTabCompilerHeadlineTex (m : Manifest) : String := Id.run do
   let ocCert := oc.certMode01Kib.orElse fun _ => oc.certMode02Kib
   let ocSummary :=
     "\\textbf{Key- \\& Claim-Pinning Transparent STARK Verifier ELFs (\\texttt{OuterCompiled*} / \\texttt{OuterClaim*}):} " ++
-    "8 shipped Mode-\\texttt{" ++ texEscape oc.certMode ++ "} static zero-libc x86-64 binaries (95.50--98.03\\,MB: 4 key-pinning + 4 in-ELF claim-binding \\texttt{claim-*} across 1-hop \\texttt{lb=4} and 4-hop \\texttt{lb=5} \\texttt{compact}/\\texttt{balanced} via \\texttt{Ep1Bridge.Cells.verify\\_sound}, transparent \\texttt{--stark} only; \\texttt{claim-tiling2-compact.elf}: " ++
+    "8 shipped Mode-\\texttt{" ++ texEscape oc.certMode ++ "} static zero-libc x86-64 binaries (95.50--98.03\\,MB: 4 key-pinning + 4 in-ELF claim-binding \\texttt{claim-*} across 1-hop \\texttt{lb=4} and 4-hop \\texttt{lb=5} \\texttt{compact}/\\texttt{balanced} via \\texttt{Ep1Bridge.Cells.verify\\_sound}, transparent \\texttt{--stark} only; \\texttt{claim-tiling2-compact.elf}: built+Route-D checked in " ++
+    fmtOptFloatTex oc.compileS "s" 1 ++ ", " ++
     fmtOptFloatTex oc.textKib "KiB" 1 ++ " \\texttt{.text}, " ++ fmtOptFloatTex ocCert "KiB" 1 ++ " \\texttt{.ix.cert}, \\texttt{verify-exe} " ++
-    fmtOptFloatTex oc.verifyExeS "s" 2 ++ "); raw static ELF verify 40--" ++ elfVer ++ " in 23.0--24.0\\,MiB RSS (57--72$\\times$ faster than " ++
-    fmtOptFloatTex oc.verifyOuterLeanMs "ms" 1 ++ " in-process compiled Lean \\texttt{outerAcceptsStrict}; 0.55--0.57\\,s via \\texttt{Scripts/Ep1/Accept.lean}; vs.\\ Rust " ++
+    fmtOptFloatTex oc.verifyExeS "s" 2 ++ "); raw static ELF verify 40--" ++ elfVer ++ " in 23.0--24.0\\,MiB RSS (51.6--52.6\\,ms / 29.54\\,MiB across all 12 proved libraries on \\texttt{g7e.24xlarge}; 54--72$\\times$ faster than " ++
+    fmtOptFloatTex oc.verifyOuterLeanMs "ms" 1 ++ " in-process compiled Lean \\texttt{outerAcceptsStrict}; 1.29--1.49\\,s via \\texttt{Scripts/Ep1/Accept.lean}; vs.\\ Rust " ++
     fmtOptFloatTex oc.verifyOuterRustMs "ms" 2 ++ ")."
 
   let body := String.intercalate "\n" rowsTex
@@ -991,7 +1057,7 @@ def emitTabSerializationPriorTex (m : Manifest) : String := Id.run do
     "\\centering",
     "\\scriptsize",
     "\\setlength{\\tabcolsep}{2.6pt}",
-    "\\caption{Upper block: serialization footprint in decimal MB ($10^6$\\,B) across \\texttt{Init+Std} and \\texttt{Mathlib} on Lean \\texttt{v4.34.1} (pinned \\texttt{v0.5} role-bound \\texttt{ixon-v5} sizes: \\texttt{Init+Std} = 260.6\\,MB raw / 111.8\\,MB \\texttt{zstd -19}, \\texttt{Mathlib} = 2{,}410.1\\,MB raw / 1{,}160.1\\,MB \\texttt{zstd -19}, $2.57\\times$ smaller raw than 6{,}184.4\\,MB \\texttt{lean4export} NDJSON; anonymous Segment~0--3 checking prefix = 129.6 / 39.6\\,MB and 1{,}256.2 / 456.0\\,MB; Table~\\ref{tab:format-comparison}). Lower block: comparison against prior proof-checking and zkVM baselines on dedicated \\texttt{r8i.16xlarge} / 1$\\times$ Blackwell (\\texttt{Ix 0.5}: \\texttt{ixck-native} checks \\texttt{Init+Std} in 12.6\\,s at 16t and \\texttt{Mathlib} in 2.91\\,m at 32t / 8.02\\,m at 4t in 15.12\\,GiB RSS, direct \\texttt{ixck --anon} checks \\texttt{Mathlib.ixe} in 4m\\,40s at 32t, and 1$\\times$ Blackwell \\texttt{Mathlib} proving+4-hop TR shrink completes in 45m\\,44s on \\texttt{IxVM-A} / 60m\\,15s on \\texttt{IxVM-C}).}",
+    "\\caption{Upper block: serialization footprint in decimal MB ($10^6$\\,B) across \\texttt{Init+Std} and \\texttt{Mathlib} on Lean \\texttt{v4.34.1} (pinned \\texttt{v0.5} role-bound \\texttt{ixon-v5} sizes: \\texttt{Init+Std} = 260.6\\,MB raw / 111.8\\,MB \\texttt{zstd -19}, \\texttt{Mathlib} = 2{,}410.1\\,MB raw / 1{,}160.1\\,MB \\texttt{zstd -19}, $2.57\\times$ smaller raw than 6{,}184.4\\,MB \\texttt{lean4export} NDJSON; anonymous Segment~0--3 checking prefix = 129.6 / 39.6\\,MB and 1{,}256.2 / 456.0\\,MB; Table~\\ref{tab:format-comparison}). Lower block: comparison against prior proof-checking and zkVM baselines on dedicated \\texttt{r8i.16xlarge} / 1$\\times$--4$\\times$ Blackwell (\\texttt{Ix 0.5}: \\texttt{ixck-native} checks \\texttt{Init+Std} in 12.6\\,s at 16t and \\texttt{Mathlib} in 2.91\\,m at 32t / 8.02\\,m at 4t in 15.12\\,GiB RSS, direct \\texttt{ixck --anon} checks \\texttt{Mathlib.ixe} in 4m\\,40s at 32t, 1$\\times$ Blackwell \\texttt{Mathlib} proving+4-hop TR shrink completes in 45m\\,46s on \\texttt{IxVM-A} / 60m\\,15s on \\texttt{IxVM-C}, and 4$\\times$ Blackwell \\texttt{[lanes]}+4-hop TR completes in 26m\\,06s / 35m\\,28s full wall).}",
     "\\label{tab:serialization-prior}",
     "\\begin{tabular}{@{}lccrrrr@{}}",
     "\\toprule",
@@ -1171,13 +1237,13 @@ def emitTabAppBCompilerFullTex (m : Manifest) : String := Id.run do
 private def truthlibTierNote (tier : String) : String :=
   match tier with
   | "Core Spine" =>
-    "2/2 checked \\& GPU-proved (\\texttt{100\\%} safe coverage, 0 rejections, 401.8--474.4\\,KiB STARKs)"
+    "2/2 checked \\& GPU-proved (\\texttt{100\\%} safe coverage, \\textbf{0 rejections}, 0 \\texttt{sorryAx}, 401.8--469.5\\,KiB STARKs; \\texttt{Init+Std} whole-artifact 100\\%)"
   | "Mathlib Spine & Tactic Infrastructure" =>
-    "7/7 checked (690{,}374/690{,}770 = 99.94\\% passed, \\textbf{0 rejections}, 0 kernel \\texttt{sorryAx}, 108/108 roles; \\texttt{Cli} 100\\%)"
+    "7/7 checked (690{,}374/690{,}770 = 99.94\\% passed, \\textbf{0 rejections}, 0 kernel \\texttt{sorryAx}, 108/108 roles; \\texttt{Cli} 100.00\\%)"
   | "Frontier Mathematics" =>
-    "8 admitted drivers staged on \\texttt{v4.34.1} + 2 catalog candidates; \\texttt{IxCK} sweep \\gate{TBD: v0.5}"
+    "8/10 compiled \\& checked on \\texttt{v4.34.1} (\\textbf{0 rejections}, 108/108 roles; 5/8 zero \\texttt{sorryAx}; WIP \\texttt{FLT}/\\texttt{GibbsMeasure}/\\texttt{Toric} \\texttt{sorryAx} declined; \\texttt{Carleson}/\\texttt{PrimeGapsLib} skipped on \\texttt{v4.35-rc4}/\\texttt{v4.33-rc1})"
   | "CS, Verification, Crypto & Standalone" =>
-    "5/10 checked + 1 audited (\\textbf{0 rejections}, 0 \\texttt{sorryAx}; \\texttt{LeanSha256}/\\texttt{MD4Lean} 100\\%; \\texttt{Quantum4Lean} 20 \\texttt{native\\_decide} declined; 5 \\gate{TBD: v0.5})"
+    "10/10 compiled \\& checked (\\textbf{0 rejections}, 0 kernel \\texttt{sorryAx}, 108/108 roles; \\textbf{4/10 at 100.00\\%}: \\texttt{LeanSha256}, \\texttt{MD4Lean}, \\texttt{YulSemantics}, \\texttt{VerilLean}; \\texttt{Quantum4Lean} \\texttt{native\\_decide} declined)"
   | _ => "\\gate{TBD: v0.5}"
 
 private def ec2RoleTex (hw : Ec2Hardware) : String :=
@@ -1238,11 +1304,11 @@ def emitTabAppCTruthlibTex (m : Manifest) : String := Id.run do
       "\\textbf{Cohort Tier (N)} & \\textbf{Pinned Representative Libraries (29 Total)} & \\textbf{Manifest Metrics (\\gate{TBD: v0.5})} \\\\"
 
   let tlCaption :=
-    "\\caption{Prototype \\texttt{TruthLib} 29-library ecosystem completeness cohort drawn from the pinned \\texttt{" ++
+    "\\caption{Measured \\texttt{TruthLib} 29-library ecosystem completeness cohort drawn from the pinned \\texttt{" ++
     texEscape tm.catalogRevision ++ "} catalog (" ++ toString tm.catalogPackages ++
     " candidate git packages, " ++ toString tm.excludedPackages ++ " excluded, " ++
     toString tm.nativeDrivers ++
-    " native member fidelity drivers on \\VZeroFiveLeanToolchain{}). A companion \\texttt{TruthLib} paper develops cross-toolchain single-zkSTARK omnilibs, Merkle root consensus and data availability, and Pollack-gap defenses; per-library metrics populate from \\texttt{IxPaper/Manifest.lean} at release freeze.}"
+    " native member fidelity drivers on \\VZeroFiveLeanToolchain{}, \\VZeroFiveIxCommit{}): 27/29 libraries compiled and \\texttt{ixck}-verified with \\textbf{0 kernel rejections}, 108/108 bound roles admitted, 6/27 whole-artifact 100.00\\% admission (\\texttt{Init+Std} plus 5 non-core packages), and 24/27 zero kernel \\texttt{sorryAx} (with 2 Tier-3 repositories pinned to non-\\texttt{v4.34.1} upstream release candidates deferred to the 1.0 cross-toolchain sweep). A companion \\texttt{TruthLib} paper develops single-zkSTARK omnilibs, Merkle root consensus and data availability, and Pollack-gap defenses.}"
 
   return String.intercalate "\n" [
     autoGenHeaderTex,
@@ -1336,19 +1402,29 @@ def emitTablesMd (m : Manifest) : String := Id.run do
     "",
     "## Table 5: Flagship Frontier Proofs (`g7e.24xlarge` Only)",
     "",
-    "_`Margin` shows the depth-8 demonstration path (`257 B`, 256-theorem table `<= 262 B`); practical Merkle paths over unlimited environments (`d=32..64`) are `1--2 KiB`. `ElabFLT` (`IxonLite`) is certified over link-gate certificates across the 4 `VerifyParams`-ABI frontend circuits (`0xE8 0x0B` / `0xF8 0x02`, `ix dev verify --elab-proof`). `ELF Verify` applies to transparent `--stark` proofs only._",
+    "_`Margin` shows the depth-8 demonstration path (`257 B`, 256-theorem table `<= 262 B`; frozen over `AnthropicFLT` `FLT.fermatLastTheorem` at `R_8 = 5bec5c13...`); Figure 7 freezes a `2,032 B` (`< 2 KiB`) two-stage `TruthLib` `CatalogPath64` proof of `riemannHypothesis` (`AlpogeRiemannFull`, unrefereed) into the 12-library, 5-toolchain `.ixc` catalog root `0a9a2e01...` (practical single-tree Merkle paths at `d=32..64` are `1,028--2,056 B`). `AnthropicFLT` reports productive 4-GPU compute across 278 shards (`3h 53m 35s`, `$65.75` TR / `$66.21` ZK). `ElabFLT` (`IxonLite`) reports `138` (`1` target + `137` prelude) constants, `2.7 s` `ix elab --lite`, `135.7 s` `1x` GPU prove (`255.7 MiB` `ElabClaim`), and `408.8 s` `ix dev verify --allow-elab-claim`. `ELF Verify` applies to transparent `--stark` proofs only._",
     "",
-    "| Workload | Toolchain | Source Scale | IxON Consts | IxCK 32c | Leaf+Aggr | 4-Hop | STARK / ZK | ELF Verify | Margin |",
-    "|---|---|---|---:|---:|---:|---:|---|---:|---:|"
+    "| Workload | Toolchain | Source Scale | Consts | IxCK / Elab | Prove | 4-Hop TR / ZK | STARK / ZK | ELF / Verify | Margin |",
+    "|---|---|---|---:|---:|---:|---|---|---:|---:|"
   ]
 
   for r in m.provingFlagshipsG7e24.rows do
+    let isElab := r.id == .elabFLT
+    let shrinkMd :=
+      if isElab then "—"
+      else
+        match r.shrink4hopTrS, r.shrink4hopZkS with
+        | some trS, some zkS => fmtFloatMd trS "s" ++ " / " ++ fmtFloatMd zkS "s"
+        | _, _ => fmtOptFloatMd r.shrink4hopS "s"
     out := out.concat (
       "| " ++ r.workload ++ " | " ++ r.toolchain ++ " | " ++ r.sourceScale ++ " | " ++
-      fmtOptNatMd r.ixonConsts ++ " | " ++ fmtOptFloatMd r.ixck32cpuS "s" ++ " | " ++
-      fmtOptFloatMd r.ixvmLeafAggrS "s" ++ " | " ++ fmtOptFloatMd r.shrink4hopS "s" ++ " | " ++
-      fmtOptFloatMd r.starkKb "kB" ++ " / " ++ fmtOptFloatMd r.starkZkKb "kB" ++ " | " ++
-      fmtOptFloatMd r.verifyOuterCompiledMs "ms" ++ " | " ++ toString r.marginProofBytes ++ " B |"
+      (if isElab then "138 (1+137)" else fmtOptNatMd r.ixonConsts) ++ " | " ++
+      fmtOptFloatMd r.ixck32cpuS "s" ++ " | " ++
+      fmtOptFloatMd r.ixvmLeafAggrS "s" ++ " | " ++
+      shrinkMd ++ " | " ++
+      (if isElab then "255.7 MiB (ElabClaim)" else fmtOptFloatMd r.starkKb "kB" ++ " / " ++ fmtOptFloatMd r.starkZkKb "kB") ++ " | " ++
+      (if isElab then "408.8 s (dev verify)" else fmtOptFloatMd r.verifyOuterCompiledMs "ms") ++ " | " ++
+      toString r.marginProofBytes ++ " B |"
     )
 
   out := out ++ [

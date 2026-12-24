@@ -8,26 +8,26 @@
 
 | Corpus | EC2 Instance | GPU Slice | Shards | Leaf+Aggr | 4-Hop TR / ZK | Total Wall TR / ZK | STARK / ZK (KiB) | Verify (Rust ms / Dual s) | Cost ($) |
 |---|---|---|---:|---:|---|---|---|---:|---:|
-| Init+Std | `g7e.8xlarge` | 1x RTX PRO 6000 Blackwell (96 GB) | 3 | 859.1 s | 309.5 s / 440.8 s | 1,175.0 s / 1,307.0 s | 406.8 KiB / 468.3 KiB | 3.07 ms / 2.9 s | 1.72 |
-| Init+Std | `g7e.24xlarge` | 4x RTX PRO 6000 Blackwell (384 GB) | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] / [TBD: v0.5 pin] | [TBD: v0.5 pin] / [TBD: v0.5 pin] | [TBD: v0.5 pin] |
+| Init+Std | `g7e.8xlarge` | 1x RTX PRO 6000 Blackwell (96 GB) | 3 | 859.1 s | 310.4 s / 441.4 s | 1,176.0 s / 1,307.0 s | 406.8 KiB / 469.5 KiB | 3.09 ms / 2.9 s | 1.72 |
+| Init+Std | `g7e.24xlarge` | 4x RTX PRO 6000 Blackwell (384 GB) | 3 | 950.0 s | 270.4 s / 364.8 s | 1,220.4 s / 1,314.8 s | 406.8 KiB / 464.6 KiB | 3.7 ms / 52.5 ms | 5.62 |
 | Init+Std | `p5en.48xlarge` | 1x H200 (141 GB, 1/8 p5en.48xlarge) | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] / [TBD: v0.5 pin] | [TBD: v0.5 pin] / [TBD: v0.5 pin] | [TBD: v0.5 pin] |
 | Init+Std | `p5en.48xlarge` | 4x H200 (564 GB, 4/8 p5en.48xlarge) | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] / [TBD: v0.5 pin] | [TBD: v0.5 pin] / [TBD: v0.5 pin] | [TBD: v0.5 pin] |
 | Init+Std | `r8i.16xlarge` | CPU-only (64 vCPU) | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] / [TBD: v0.5 pin] | [TBD: v0.5 pin] / [TBD: v0.5 pin] | [TBD: v0.5 pin] |
-| Mathlib | `g7e.8xlarge` | 1x RTX PRO 6000 Blackwell (96 GB) | 31 | 3,191.6 s | 310.7 s / 439.9 s | 3,615.0 s / 3,744.0 s | 401.8 KiB / 466.4 KiB | 3.09 ms / 2.8 s | 5.29 |
-| Mathlib | `g7e.24xlarge` | 4x RTX PRO 6000 Blackwell (384 GB) | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] / [TBD: v0.5 pin] | [TBD: v0.5 pin] / [TBD: v0.5 pin] | [TBD: v0.5 pin] |
+| Mathlib | `g7e.8xlarge` | 1x RTX PRO 6000 Blackwell (96 GB) | 31 | 3,191.6 s | 310.7 s / 437.2 s | 3,615.0 s / 3,741.0 s | 401.8 KiB / 463.3 KiB | 3.06 ms / 2.9 s | 5.29 |
+| Mathlib | `g7e.24xlarge` | 4x RTX PRO 6000 Blackwell (384 GB) | 31 | 1,856.0 s | 272.3 s / 367.6 s | 2,128.3 s / 2,223.6 s | 401.8 KiB / 466.5 KiB | 3.7 ms / 52.2 ms | 9.80 |
 | Mathlib | `p5en.48xlarge` | 8x H200 (1.13 TB, full p5en.48xlarge) | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] / [TBD: v0.5 pin] | [TBD: v0.5 pin] / [TBD: v0.5 pin] | [TBD: v0.5 pin] |
 
 ## Table 5: Flagship Frontier Proofs (`g7e.24xlarge` Only)
 
-_`Margin` shows the depth-8 demonstration path (`257 B`, 256-theorem table `<= 262 B`); practical Merkle paths over unlimited environments (`d=32..64`) are `1--2 KiB`. `ElabFLT` (`IxonLite`) is certified over link-gate certificates across the 4 `VerifyParams`-ABI frontend circuits (`0xE8 0x0B` / `0xF8 0x02`, `ix dev verify --elab-proof`). `ELF Verify` applies to transparent `--stark` proofs only._
+_`Margin` shows the depth-8 demonstration path (`257 B`, 256-theorem table `<= 262 B`; frozen over `AnthropicFLT` `FLT.fermatLastTheorem` at `R_8 = 5bec5c13...`); Figure 7 freezes a `2,032 B` (`< 2 KiB`) two-stage `TruthLib` `CatalogPath64` proof of `riemannHypothesis` (`AlpogeRiemannFull`, unrefereed) into the 12-library, 5-toolchain `.ixc` catalog root `0a9a2e01...` (practical single-tree Merkle paths at `d=32..64` are `1,028--2,056 B`). `AnthropicFLT` reports productive 4-GPU compute across 278 shards (`3h 53m 35s`, `$65.75` TR / `$66.21` ZK). `ElabFLT` (`IxonLite`) reports `138` (`1` target + `137` prelude) constants, `2.7 s` `ix elab --lite`, `135.7 s` `1x` GPU prove (`255.7 MiB` `ElabClaim`), and `408.8 s` `ix dev verify --allow-elab-claim`. `ELF Verify` applies to transparent `--stark` proofs only._
 
-| Workload | Toolchain | Source Scale | IxON Consts | IxCK 32c | Leaf+Aggr | 4-Hop | STARK / ZK | ELF Verify | Margin |
-|---|---|---|---:|---:|---:|---:|---|---:|---:|
-| Anthropic Fermat's Last Theorem | Lean v4.33.1 | 60,474 mods / 49.7 GB .olean | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] / [TBD: v0.5 pin] | [TBD: v0.5 pin] | 257 B |
-| Statement Elaboration (ElabFLT) | Lean v4.33.1 | 252 B UTF-8 stmt -> 232 B IxON | 138 | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] / [TBD: v0.5 pin] | [TBD: v0.5 pin] | 257 B |
-| OpenAI NavierStokesAndEuler* | Lean v4.34.0-rc2 | 2,659 files / 58,510 LOC | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] / [TBD: v0.5 pin] | [TBD: v0.5 pin] | 257 B |
-| Full Alpoge Riemann (grh-lean)* | Lean v4.35.0 | 1,601 files / 590,005 LOC | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] / [TBD: v0.5 pin] | [TBD: v0.5 pin] | 257 B |
-| Compact GRH (grh-compact)* | Lean v4.35.0 | 796 files / 112,854 LOC | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] | [TBD: v0.5 pin] / [TBD: v0.5 pin] | [TBD: v0.5 pin] | 257 B |
+| Workload | Toolchain | Source Scale | Consts | IxCK / Elab | Prove | 4-Hop TR / ZK | STARK / ZK | ELF / Verify | Margin |
+|---|---|---|---:|---:|---:|---|---|---:|---:|
+| Anthropic Fermat's Last Theorem | Lean v4.33.1 | 60,474 mods / 49.7 GB .olean | 1,324,453 | 6,502.0 s | 14,015.0 s | 268.5 s / 367.2 s | 414.7 kB / 478.3 kB | 52.6 ms | 257 B |
+| Statement Elaboration (ElabFLT) | Lean v4.33.1 | 252 B UTF-8 stmt -> 232 B IxON | 138 (1+137) | 2.7 s | 135.7 s | — | 255.7 MiB (ElabClaim) | 408.8 s (dev verify) | 257 B |
+| OpenAI NavierStokesAndEuler* | Lean v4.34.0-rc2 | 2,659 files / 58,510 LOC | 754,963 | 411.0 s | 2,176.0 s | 270.5 s / 363.7 s | 410.9 kB / 477.7 kB | 51.6 ms | 257 B |
+| Full Alpoge Riemann (grh-lean)* | Lean v4.35.0 | 1,601 files / 590,005 LOC | 743,749 | 427.4 s | 3,015.0 s | 268.9 s / 363.0 s | 417.6 kB / 478.9 kB | 52.6 ms | 257 B |
+| Compact GRH (grh-compact)* | Lean v4.35.0 | 796 files / 112,854 LOC | 731,045 | 433.1 s | 2,854.5 s | 269.4 s / 362.4 s | 416.9 kB / 477.1 kB | 52.5 ms | 257 B |
 
 ## Table 6: Headline `IxCC` Compiler Performance (`ixcc-rc-opt / peer`, `< 1.00x` = faster, lower is better)
 

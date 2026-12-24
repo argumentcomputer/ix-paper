@@ -10,38 +10,44 @@ This repository is the drafting home for the Release 0.5 Ix research paper
 scannable margin QR codes are generated deterministically from typed Lean 4 data
 in [IxPaper/Manifest.lean](IxPaper/Manifest.lean).
 
-Start with [paper.tex](paper.tex), [outline.md](outline.md), and
-[claims.md](claims.md).
+Start with [paper.tex](paper.tex), [claims.md](claims.md), and
+[IxPaper/Manifest.lean](IxPaper/Manifest.lean).
 
 ## Release 0.5 Pin Status
 
-- **Pinned repositories:** `ix` @ `f3530f17a7` (identical runtime, kernel, compiler, circuit, key, ELF, and closure-manifest tree to benchmark snapshot `c4a3bcaaef`),
+- **Pinned repositories:** `ix` @ `773a7d2d50` (formally proved Tier-1 sharing/compile speedup stack with zero diff to runtime, kernel, compiler, circuits, keys, ELFs, or closure manifests and 100% SHA-256 bit-identical `.ixe` output to benchmark snapshot `c4a3bcaaef`),
   `CertiFRI` @ `64a17ec8` (including consolidated `multi-stark/`),
   `Blake3.lean` @ `3f8b8056`, and `soundcalc` @ `aa65454`.
 - **Assurance manifests:** All 10 SHA-256 definitional closure manifests in
-  `ix@f3530f17a7` match their pinned Lean digests bit-for-bit with zero
+  `ix@773a7d2d50` match their pinned Lean digests bit-for-bit with zero
   `sorry`, zero `Lean.ofReduceBool`/`Lean.trustCompiler`, and zero custom
   axioms (`[propext, Classical.choice, Quot.sound]` only;
   `CompiledIxVMClosureManifest`: 466 roots / 61,429 constants, SHA-256 prefix
   `7f092388e653`).
-- **Measurements & scope:** Completed 1× RTX PRO 6000 Blackwell (96 GiB VRAM)
-  4-hop blowup-32 (`lb=5`) runs for `Init+Std` and `Mathlib` (`IxVM-A` and
-  `IxVM-C`), dedicated `r8i.16xlarge` Lean Kernel Arena (`ixck-native` and
-  direct-`.ixe` `ixck`) and complete 34/34 Mode-`0x03` `IxCC` (including all
-  6/6 grounded `NatLib` bignums) / `IxMP` / 6/6 grounded `ThreadShell` /
-  `40–50 ms` static verifier ELF benchmarks, and
-  end-to-end certified statement elaboration (`ElabClaim`/`ElabFLT`, 4
-  `VerifyParams`-ABI frontend circuits) are recorded alongside remaining
-  multi-hardware, frontier, and `TruthLib` release-pin placeholders in
-  [IxPaper/Manifest.lean](IxPaper/Manifest.lean).
+- **Measurements & scope:** Completed 1× and 4× RTX PRO 6000 Blackwell
+  (`g7e.8xlarge` and `g7e.24xlarge`) 4-hop blowup-32 (`lb=5`) runs across **all
+  12/12** whole-library corpora spanning 5 Lean toolchains (`Init+Std`,
+  `Mathlib`, `AnthropicFLT` [`16.84 GiB` `.ixe`, `1,324,453` claimable
+  constants, `3h 53m 35s` productive 4-GPU compute, `$65.75` TR / `$66.21` ZK,
+  `404.9 KiB` TR / `467.0 KiB` ZK STARKs], `NavierStokesAndEuler`,
+  `AlpogeRiemannFull`, `grh-compact`, and 6 additional frontier formalizations,
+  all 12/12 verified by `40–53 ms` Mode-`0x03` static verifier ELFs), frozen
+  Page-1 (`257 B`, $d=8$) and Figure-7 (`2,056 B`, $d=64$) `FLT.fermatLastTheorem`
+  Margin QR proofs ($R_8 = \texttt{5bec5c13…}$, $R_{64} = \texttt{e57ce26d…}$),
+  8-toolchain `ix prove binding` sweep, 27/29 `v4.34.1` `TruthLib` ecosystem
+  verification (`0` rejections), dedicated `r8i.16xlarge` Lean Kernel Arena
+  (`ixck-native` and direct-`.ixe` `ixck`) and complete 34/34 Mode-`0x03`
+  `IxCC` / `IxMP` / `ThreadShell` suites, Tier-1 `3.57×` compiler speedup
+  (`773a7d2d50`), and end-to-end certified statement elaboration
+  (`ElabClaim`/`ElabFLT`, `135.7 s` GPU prove / `408.8 s` verify) are recorded
+  in [IxPaper/Manifest.lean](IxPaper/Manifest.lean).
 
 ## Layout
 
 | Path | Purpose |
 |---|---|
 | [paper.tex](paper.tex) | Complete Release 0.5 manuscript: abstract, Page-1 margin QR, sections, references, and Appendices A–C |
-| [outline.md](outline.md) | Authoritative Release 0.5 outline, section budgets, and drafting plan |
-| [claims.md](claims.md) | Claim-to-evidence ledger (`C01`–`C17`) anchored to `ix@f3530f17a7`, `CertiFRI@64a17ec8`, and `IxPaper/Manifest.lean` |
+| [claims.md](claims.md) | Claim-to-evidence ledger (`C01`–`C17`) anchored to `ix@773a7d2d50`, `CertiFRI@64a17ec8`, and `IxPaper/Manifest.lean` |
 | [IxPaper/Schema.lean](IxPaper/Schema.lean), [IxPaper/Manifest.lean](IxPaper/Manifest.lean) | Strongly typed Lean 4.34.1 measurement/QR schema, compile-time invariant guards, and manifest data (`IxPaper/Data/*.lean`) |
 | [generated/](generated/) | Deterministic LaTeX macros (`numbers_v05.tex`), tables (`tab_*.tex`), and vector QR codes (`qr_*.pdf`) |
 | [figures/](figures/README.md) | Vector TikZ/PGF architectural and proof-stack figures |

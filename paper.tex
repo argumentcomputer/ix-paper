@@ -133,7 +133,7 @@
     \input{generated/qr_margin_257_href.tex}\par
     \vspace{2pt}%
     {\fontsize{5.4}{6.5}\selectfont\color{draftblue}%
-      \texttt{ElabFLT}\\
+      \texttt{FLT.\allowbreak fermatLastTheorem}\\
       $d{=}8$, \VZeroFiveMarginPathMaxTheorems{} theorems\\
       Root \VZeroFiveMarginRootShort\\
       \emph{Scan or click to verify}\\
@@ -165,7 +165,10 @@ IxVM-A), a certified universal zkVM supporting recursive aggregation of
 dynamically linked circuits under a fixed verifying key. Over CertiFRI, a
 Lean-verified STARK protocol on Goldilocks $\mathbb{F}_{p^3}$, IxVM compresses
 Mathlib typechecking into a sub-500\,KiB STARK or zkSTARK in 46 to 62~minutes
-on one Blackwell GPU, with 123--124-bit classical byte-ROM and 61.5-bit
+on one Blackwell GPU (26~minutes active proving and compression across four
+GPUs; 3~hours 54~minutes productive 4-GPU compute for Anthropic's
+13-million-line Fermat formalization), with
+123--124-bit classical byte-ROM and 61.5-bit
 ideal-sponge QROM verifier soundness. Pairing-based zkSNARKs reach sub-kilobyte
 proofs via trusted setups but are quantum-insecure. Instead, Ix amortizes an
 aggregated zkSTARK via transparent Merkle inclusion: a 256-theorem table gives
@@ -247,7 +250,7 @@ languages, including certified compilation and content-addressing
   verified \texttt{Aiur} circuits (left: compiled \texttt{IxVM-C} alongside
   hand-authored \texttt{IxVM-A}, linked \texttt{ElabClaim} and \texttt{EvalAbi}
   circuits, \texttt{ix\_aggr}, and the 4-hop \texttt{lean-tiling2-v1} shrinker to
-  $402\text{--}474$\,KiB STARKs) and zero-\texttt{libc} x86-64 binaries (right:
+  $401\text{--}474$\,KiB STARKs) and zero-\texttt{libc} x86-64 binaries (right:
   Mode~\texttt{0x03} \texttt{.ix.cert} grounded replay trailers and eight key-
   and claim-pinning \texttt{OuterCompiled} verifiers).}
   \label{fig:architecture}
@@ -284,8 +287,10 @@ reproducible pre-1.0 snapshot of the stack (\texttt{ix@}\VZeroFiveIxCommit{},
 \texttt{CertiFRI@}\VZeroFiveCertiFriCommit{}): the $\alpha$-invariant
 \texttt{IxON v5} wire format, the set-theoretically grounded \texttt{IxCK}
 kernel with uniform checked inductives, the dual-target \texttt{IxCC} compiler
-(already shipping certified $1.3\text{--}31.5$\,KB zero-\texttt{libc} static
-x86-64 userspace ELFs under \texttt{seccomp} mode~2 with Mode~\texttt{0x03}
+(already shipping certified zero-\texttt{libc} static x86-64 userspace ELFs at
+$1.3\text{--}31.5$\,KB on \texttt{NatLib}-free scalar/RC kernels and
+$5.0\text{--}613.4$\,KB \texttt{.text} across full \texttt{NatLib}-linked
+Mode-\texttt{0x03} benchmarks under \texttt{seccomp} mode~2 with Mode~\texttt{0x03}
 grounded \texttt{.ix.cert} trailers, grounded arbitrary-precision \texttt{Nat}
 arithmetic, automatic count-free static reuse, leaf drops, and a backend
 \texttt{@[no\_rc]} gate), both the hand-authored \texttt{IxVM-A} and compiled
@@ -379,14 +384,16 @@ benchmarks~\cite{urban2026topology,zhang2026leanmarathon,gloeckle2026textbook}.}
 
 Yet this sudden super-abundance of formal proofs also mechanizes the asymmetry
 between proposition and verification. The formal statement of Fermat's Last
-Theorem in Lean is compact (252 UTF-8 bytes):
+Theorem in Lean is compact (131 UTF-8 bytes; 252~bytes in our self-contained
+two-declaration elaboration fixture, \S\ref{sec:aggr-dynlink}):
 \begin{Verbatim}[fontsize=\small,commandchars=\\\{\}]
 def FermatLastTheorem : Prop :=
   \ensuremath{\forall} n : \ensuremath{\mathbb{N}}, n > 2 \ensuremath{\to} \ensuremath{\forall} a b c : \ensuremath{\mathbb{N}}, a \ensuremath{\neq} 0 \ensuremath{\to} b \ensuremath{\neq} 0 \ensuremath{\to} c \ensuremath{\neq} 0 \ensuremath{\to} a ^ n + b ^ n \ensuremath{\neq} c ^ n
 \end{Verbatim}
 However, Anthropic's thirteen-million-line proof takes over five hours to build
 from scratch on a 96-core server, and independently rechecking its 37.8\,GB
-kernel export requires half an hour and 40\,GB of RAM with a fast external
+initial kernel export ($45.7$\,GB / $42.5$\,GiB under full
+\texttt{lean4export v3.1.0}) requires half an hour and 40\,GB of RAM with a fast external
 checker (\texttt{nanoda}~\cite{nanoda}), or nearly fifteen hours and 230\,GB of
 RAM with Lean's reference
 \texttt{comparator}~\cite{comparator_fro,anthropic2026fltrepo}. Every verifier
@@ -726,8 +733,9 @@ dozens of times within a single theorem. Naively deduplicating subterms by
 replacing every subexpression above a small size threshold with a global
 cryptographic hash (as in \texttt{HashMath}~\cite{schlesinger2026hashmath})
 scatters 32-byte pseudorandom digests throughout expression trees, destroying
-compression locality and inflating \texttt{zstd}-compressed Mathlib bodies by
-$27.1\times$.
+compression locality and inflating \texttt{zstd}-compressed hash-free Mathlib
+expression interiors by $20.2\times$ ($12.6\times$ including per-constant
+reference tables; Appendix~\ref{app:ixon}).
 
 \texttt{IxON} keeps hashes out of expression interiors altogether. First, nested curried
 applications ($f\; a_1 \dots a_k$), $\lambda$-abstractions, and
@@ -841,7 +849,8 @@ export file exited zero in a checker, \texttt{IxON} defines a small, bijectively
 serialized language of cryptographic claims (Appendix~\ref{app:ixon}). Every
 claim $q$ (itself addressed by $d = H(\operatorname{encode}(q))$) opens with a
 \texttt{TagN(4)} \texttt{0xE} header (\texttt{E3}..\texttt{E7} in Rung~1;
-\texttt{E8 00}..\texttt{E8 0B} in Rung~2) followed by a two-byte checked scope
+active top-level sub-opcodes \texttt{E8 00}, \texttt{02}, \texttt{05}, and
+\texttt{0B} in Rung~2) followed by a two-byte checked scope
 \texttt{04 <validator>} naming the semantic regime under which it was checked;
 wrapping a claim in a proof envelope simply swaps the \texttt{0xE} header for
 its matching \texttt{0xF} proof tag (\texttt{F0}..\texttt{F7},
@@ -1134,8 +1143,10 @@ streams past an external parser and relies on JSON pin lists for built-in
 verified boundary all the way out to raw \texttt{IxON} bytes (alongside an
 in-process \texttt{checkSource} path directly over nominal Lean environments).
 Its byte-level entry point, \texttt{checkBytes}, ingests the serialized 108-role
-binding table (\texttt{E8 03}, supporting Lean toolchains \texttt{v4.29} through
-\texttt{v4.36} via structural specifications rather than hardcoded hashes)
+binding table (\texttt{E8 03}, supporting Lean toolchains \texttt{v4.32.0}
+through \texttt{v4.37.0} via structural specifications rather than hardcoded
+hashes, natively on \texttt{v4.32.0}--\texttt{v4.34.1} and via a five-role
+inert sentinel shim on \texttt{v4.35.0}+)
 together with the constant and literal blob tables from \texttt{.ixe}
 Segments~1--3:
 
@@ -1266,9 +1277,9 @@ at 16~threads over serial-inductive checking).}
 \addlinespace[1.5pt]
 \texttt{con-leche}~\cite{conleche2026} (Lean~4) & ZFC set-theoretic model over unauthenticated NDJSON (safe-only; Arena $16.8$\,m vCPU) & $2.72$\,m / $0.80$\,m 16t & $10.8$\,m & $1.00\times$ / $1.00\times$ & $4.8$\,GiB \\
 \addlinespace[1.5pt]
-\texttt{con-ron}~\cite{conron2026} (Rust) & ZFC model via Aeneas~\cite{ho2022aeneas} refinement of \texttt{con-leche} (NDJSON; Arena $9.53$\,m vCPU) & $2.18$\,m / $0.62$\,m 16t & $6.7$\,m & $0.80\times$ / $0.62\times$ & $4.2$\,GiB \\
+\texttt{con-ron}~\cite{conron2026} (Rust) & ZFC model via Aeneas~\cite{ho2022aeneas} refinement of \texttt{con-leche} (NDJSON; Arena $9.53$\,m vCPU) & $2.18$\,m / $1.07$\,m 16t & $6.7$\,m & $0.80\times$ / $0.62\times$ & $4.2$\,GiB \\
 \addlinespace[1.5pt]
-\texttt{con-agua}~\cite{leanKernelArena2026} (x86-64) & ZFC model via Kraken x86 refinement of \texttt{con-ron} (NDJSON; Arena $10.9$\,m vCPU) & $2.22$\,m / $0.69$\,m 16t & $6.8$\,m & $0.82\times$ / $0.63\times$ & $12.4$\,GiB \\
+\texttt{con-agua}~\cite{leanKernelArena2026} (x86-64) & ZFC model via Kraken x86 refinement of \texttt{con-ron} (NDJSON; Arena $10.9$\,m vCPU) & $2.22$\,m / $1.13$\,m 16t & $6.8$\,m & $0.82\times$ / $0.63\times$ & $12.4$\,GiB \\
 \addlinespace[1.5pt]
 \texttt{ind-models}~\cite{leanKernelArena2026} (Lean/C++) & Inductive model re-derivation atop unverified C++ kernel (Arena 1t ref.: $36.0$\,m vCPU) & --- & $19.8$\,m$^*$ & --- & $6.0$\,GiB \\
 \addlinespace[1.5pt]
@@ -1516,7 +1527,8 @@ theorems discharge 64-bit machine-word Goldilocks field arithmetic
 two-adic primitive-root tables, and cubic extension
 $\mathbb{F}_{p^3} = \mathbb{F}_p[X]/(X^3 - X - 1)$), Plonky3's pruned
 multi-batch Merkle openings, fail-closed compact wire decoders, and duplex-sponge
-Fiat--Shamir transcripts instantiated over 11-domain keyed BLAKE3-256.
+Fiat--Shamir transcripts instantiated over 11-domain BLAKE3-256 (10
+\texttt{derive\_key} contexts plus \texttt{Plain}).
 
 \subsection{Protocol \texttt{v6}: Cubic Goldilocks, Tensor FRI, and Stage-1 Pinning}
 \label{sec:certifri-v6}
@@ -1605,9 +1617,9 @@ zero \texttt{sorry} and zero \texttt{native\_decide}
 \textbf{Security Property} & \textbf{Proved Bound} & \textbf{Model \& Unit} & \textbf{Enforced Scope in Protocol \texttt{v6} / \texttt{v6-zk}} \\
 \midrule
 IOP round-by-round (full-cap) & $128\text{ b}$ ($\frac{3}{4}\cdot 2^{-128}$) & Algebraic IOP, Johnson & Full-cap inner \texttt{v6} ($\le 2^{30}$ rows) and all six $\mathrm{lb} = 4, 5$ outer presets \\
-IOP round-by-round (guarded) & $133\text{ b}$ ($\frac{3}{4}\cdot 2^{-133}$) & Algebraic IOP, Johnson & Direct \texttt{--qrom64} inner \texttt{IxVM-C} ($\le 2^{23}$ rows, guarded arity/counts) and conditional $\mathrm{lb} = 4$ shape theorems \\
+IOP round-by-round (guarded) & $133\text{ b}$ ($\frac{3}{4}\cdot 2^{-133}$) & Algebraic IOP, Johnson & Offline-guarded $\mathrm{logDeg} \le 23$ systems ($\mathrm{keyWeight} \le 2^{15}$, \texttt{batchPolicyOk}, $< 2^{63}$ counts) and conditional $\mathrm{lb} = 4$ shape theorems \\
 Byte-level classical soundness & $124\text{ b}$ ($123.7\text{ b}$ ZK; $123\text{ b}$ 2-run) & Classical byte-ROM (hashing work $T$) & Executable byte verifiers ($T$ = keygen + adv.\ + verifier work; query-only: ${\sim}111.5\text{ b}$ inner, $122.4\text{--}123.8\text{ b}$ outer) \\
-Classical 32-B sponge ceiling & $127.71\text{ b}$ & Classical byte-ROM & Proved ceiling ($\frac{3}{2} N^2 / 2^{256} > 1$ at $N = 2^{128}$) for any 32-B digest \\
+Classical 32-B sponge ceiling & $\VZeroFiveRomCeilingBits{}\text{ b}$ & Classical byte-ROM & Proved ceiling ($\frac{3}{2} N^2 / 2^{256} > 1$ at $N = 2^{128}$) for any 32-B digest \\
 Post-quantum soundness (full) & $61.5\text{ b}$ ($\le \frac{7}{8} M^2 / 2^{123}$) & Standard QRO (quantum queries $M$) & All shipped $\mathrm{lb} = 4, 5$ outer presets and full-cap inner \texttt{v6} (inner grouped fixed cols.\ unconstrained) \\
 Post-quantum soundness (direct) & $64.0\text{ b}$ ($\le (M / 2^{64})^2$) & Standard QRO (quantum queries $M$) & Enforced \emph{only} on direct \texttt{IxVM-C} batches via \texttt{ix verify --qrom64} ($\le 2^{23}$ rows, $\le 4{,}096$ shards; binds fixed traces) \\
 Lean-model HVZK (\texttt{v6-zk}) & $2^{-109} + \varepsilon_L + \frac{Q_1 + Q_2}{2^{185}}$ & Classical prog.-ROM (Lean model) & Fixed-challenge HVZK + whole-proof loss ($2^{-126} + \varepsilon_L + \frac{Q_1+Q_2}{2^{185}}$ at fuel $\le 2^{37}$); Rust prover uncertified in 0.5 \\
@@ -1841,8 +1853,8 @@ compression stack we detail in \S\ref{sec:aggr}, \texttt{IxVM-A}
 (\texttt{aggregation-a}) proves and aggregates all of Mathlib on a single
 Blackwell GPU across 31~shards in 39~minutes 28~seconds
 ($\VZeroFiveMathlibIxvmALeafAggrS{}$\,s), and four-hop outer compression brings
-the total end-to-end run to \textbf{45~minutes 44~seconds} for a $402.4$\,KiB
-transparent STARK (or 47~minutes 54~seconds for a $463.4$\,KiB hiding zkSTARK),
+the total end-to-end run to \textbf{45~minutes 46~seconds} for a $402.4$\,KiB
+transparent STARK (or 47~minutes 56~seconds for a $464.5$\,KiB hiding zkSTARK),
 backed by a machine-checked circuit-refinement proof to \texttt{IxCK}'s
 set-theoretic model. If our sole ambition were fitting pure mathematical
 theorems into Fermat's margin, we could stop at \texttt{IxVM-A}.
@@ -2033,9 +2045,11 @@ Xeon 6975P-C hardware).
 
 Every standalone \texttt{ixcc compile --exe} executable (supporting single-root
 programs over \texttt{baseline} and \texttt{modern} \texttt{isaV3} targets) is a
-statically linked Linux ELF64 binary ($1.3\text{--}31.5$\,KB on scalar/RC
-benchmarks, keeping \texttt{msg-loop}, \texttt{aes}, and
-\texttt{stark-key-validate} at $532\text{--}540$\,KiB / $0.52$\,MiB peak RSS) emitted with zero external
+statically linked Linux ELF64 binary ($1.3\text{--}31.5$\,KB on
+\texttt{NatLib}-free scalar/RC kernels, and $5.0\text{--}613.4$\,KB
+\texttt{.text} across the 34 unified Mode-\texttt{0x03} benchmarks, keeping
+\texttt{msg-loop}, \texttt{aes}, and \texttt{stark-key-validate} at
+$532\text{--}540$\,KiB / $0.52$\,MiB peak RSS) emitted with zero external
 assembler, linker, C shim, \texttt{libc}, or \texttt{libgmp} dependencies, fixed
 \texttt{PT\_LOAD} code/rodata, stack, heap, and guard-page segments, zero
 indirect jumps, and at most five modeled syscalls (\texttt{prctl},
@@ -2096,8 +2110,8 @@ OxCaml~\cite{oxcaml} (16/28), while essentially matching
 CompCert~\cite{leroy2009formal} at $1.06\times$ (winning 15/26 fixtures) and
 Koka~\cite{koka2026} at $1.09\times$ on K2--K3 ($0.95\times$ across all 9/9
 \texttt{process} fixtures; internally, \texttt{--opt} accelerates \texttt{--rc on}
-by $1.44\text{--}2.67\times$ across suites and up to $5.68\times$ on array-crypto
-loops). Against unverified systems compilers, \texttt{IxCC} runs at $1.37\times$
+by $1.08\text{--}2.67\times$ across suites, $1.53\times$ on the 28-fixture
+geomean, and up to $5.03\times$ on tight scalar loops). Against unverified systems compilers, \texttt{IxCC} runs at $1.37\times$
 \texttt{Rust} at \texttt{opt-level=3}~\cite{rust2026} (\textbf{beating
 \texttt{Rust} on symbolic trees and rewriting at $0.84\times$}, near parity on
  linked lists at $1.03\times$ and scalar loops at $1.04\times$, and finishing
@@ -2116,8 +2130,12 @@ peers calling hand-scheduled x86-64 \texttt{libgmp} assembly: across \textbf{all
 34/34 benchmarks combined}, \texttt{IxCC} runs in \textbf{$0.36\times$ of
 CakeML} ($32/32$) and achieves an \textbf{exact $1.00\times$ geometric-mean tie
 with Lean~4} while linking zero C, \texttt{glibc}, or \texttt{libgmp} code.
-Across all six grounded multi-core \texttt{ThreadShell} benchmarks
-($7.9\text{--}31.5$\,KB static ELFs, \texttt{--grounded}), 24-core self-speedups
+Across all six multi-core \texttt{ThreadShell} benchmarks
+($163\text{--}237$\,KB zero-\texttt{libc} static ELFs wrapping grounded
+Mode-\texttt{0x03} worker objects under \texttt{seccomp} mode~2, with $2/78$
+low-level shell blocks machine-code-proved in Release~0.5 and
+\texttt{ixcc thread-exe} gated until all $78/78$ blocks close in Ix~1.0),
+24-core self-speedups
 $T_1 / T_{24}$ reach $22.7\text{--}23.8\times$ across the five compute kernels
 (\textbf{\#1 overall} on \texttt{mt\_nqueens} at $0.90\times$ Clang,
 $0.72\times$ Rust, and $0.81\times$ Lean~4; $0.32\times$ Rust and $0.35\times$
@@ -2181,7 +2199,7 @@ verifiers (\texttt{OuterCompiled}: four key-pinning binaries in
 $\mathrm{lb} = 4$ and 4-hop $\mathrm{lb} = 5$ \texttt{compact} and
 \texttt{balanced} profiles, omitting \texttt{fast}, \texttt{fast-lb5}, and
 hiding \texttt{--stark-zk} ELFs, \S\ref{sec:aggr-shrinker};
-$95.50\text{--}98.03$\,MB / $91.08\text{--}93.49$\,MiB each: for example, the
+$95.50\text{--}\VZeroFiveOuterCompiledElfMB{}$\,MB / $91.08\text{--}\VZeroFiveOuterCompiledElfMiB{}$\,MiB each: for example, the
 \texttt{claim-tiling2-compact} binary pairs just
 $\VZeroFiveOuterCompiledTextKiB{}$ of executable \texttt{.text} machine code
 with a $\VZeroFiveOuterCompiledCertKiB{}$ embedded Mode~\texttt{0x03} grounded
@@ -2195,12 +2213,14 @@ function, carry 124-bit single-call terminal byte-ROM soundness theorems
 composed through Route~D (\texttt{Ep1Bridge.Cells.verify\_sound}; multi-hop
 inner extraction, offline Hop-4 fixed-root, envelope-framing, and wrapper
 boundaries are itemized in \S\ref{sec:acc-tcb}), and verify a transparent outer
-STARK in \textbf{$40\text{--}50$~milliseconds} and $23\text{--}24$\,MiB peak RSS
-on a single x86-64 CPU core ($57\text{--}72\times$ faster than
+STARK in \textbf{$40\text{--}53$~milliseconds} and $23\text{--}30$\,MiB peak RSS
+on a single x86-64 CPU core ($40\text{--}50$\,ms and $23\text{--}24$\,MiB on our
+$1\times$-GPU host, $51.6\text{--}52.6$\,ms and $29.54$\,MiB across all 12
+proved libraries on \texttt{g7e.24xlarge}; $54\text{--}72\times$ faster than
 $\VZeroFiveOuterCompiledLeanVerifyMs{}$ in-process compiled Lean
-\texttt{outerAcceptsStrict}; $0.55\text{--}0.57$\,s and $502\text{--}507$\,MiB
-RSS when invoked through the fail-closed \texttt{--expected-claim-digest}
-acceptance wrapper; Appendix~\ref{app:ixvm-repro}) without linking the Lean
+\texttt{outerAcceptsStrict}, and $1.29\text{--}1.49$\,s / $828$\,MiB RSS when
+invoked through the fail-closed \texttt{--expected-claim-digest} acceptance
+wrapper; Appendix~\ref{app:ixvm-repro}) without linking the Lean
 runtime, \texttt{libgmp}, or \texttt{glibc} into the verifier binary.
 
 \subsection{Certified Compilation to \texttt{Aiur} Circuits (\texttt{IxCCAiur})}
@@ -2528,8 +2548,8 @@ Both fold inside a single pure-\texttt{Aiur} recursive \texttt{CertiFRI}
 verifier circuit~\cite{chiesa2015cluster}, \texttt{ix\_aggr}, dispatching over
 19 exhaustive shapes: leaf wrapping (Shapes~0--1), environment joins
 (Shapes~2--9), trace-segment folding (Shapes~10--12), role-binding discharge and
-cross-toolchain catalog merges spanning Lean \texttt{v4.29} through
-\texttt{v4.36} (Shapes~13--16), and dynamic circuit linking (Shapes~17--18).
+cross-toolchain catalog merges spanning Lean \texttt{v4.32.0} through
+\texttt{v4.37.0} (Shapes~13--16), and dynamic circuit linking (Shapes~17--18).
 
 Environment joins enforce a unidirectional left-to-right cut-elimination rule:
 \[
@@ -2686,16 +2706,17 @@ option yielding ${\sim}7.1$\,MiB proofs).
   ($129 \to 64 \to 14 \to 4$ tiled verifier chips packing $129, 317, 309,$ and
   $316$ source circuits, rotating from 8-ary $\mathrm{lb} = 4$ on Hops~1--3 to
   blowup-32 $\mathrm{lb} = 5$ on Hop~4 to compress multi-megabyte aggregated
-  library roots into $402\text{--}474$\,KiB post-quantum STARKs).}
+  library roots into $401\text{--}474$\,KiB post-quantum STARKs).}
   \label{fig:shrinker}
 \end{figure}
 
-\subsection{Whole-Library Proving on a Single Blackwell GPU}
+\subsection{Whole-Library and Multi-GPU Frontier Proving}
 \label{sec:aggr-proving}
 
 Measured on a single NVIDIA RTX PRO 6000 Blackwell GPU (96\,GiB VRAM,
-\texttt{g7e.8xlarge}-equivalent at \$5.27/hr AWS US-East On-Demand) on pinned
-commit \VZeroFiveIxCommit{} using byte-equal formal verifying keys (zero
+\texttt{g7e.8xlarge}-equivalent at \$5.27/hr AWS US-East On-Demand) at
+benchmark snapshot \texttt{c4a3bcaaef} (bit-identical runtime and circuit tree
+to \VZeroFiveIxCommit{}) using byte-equal formal verifying keys (zero
 \texttt{--dev-keys}; Table~\ref{tab:whole-library}), both hand-authored
 \texttt{IxVM-A} (\texttt{aggregation-a}) and compiled \texttt{IxVM-C}
 (\texttt{aggregation-c}) prove Lean~4's core \texttt{Init+Std} libraries in 14
@@ -2717,7 +2738,7 @@ across 31~shards (zero shard bisections) in 46 to 62~minutes (\$4.02 TR on
 \texttt{Init+Std} (\texttt{IxVM-A}, hand-authored) & $\VZeroFiveInitStdClaimableConsts{}$ / $\VZeroFiveInitStdTotalConsts{}$ & $\VZeroFiveInitStdShards{}$ & $\VZeroFiveInitStdIxvmALeafAggrMinSec{}$ ($\VZeroFiveInitStdIxvmALeafAggrS{}\text{ s}$) & $\VZeroFiveInitStdIxvmAWallTrMinSec{}$ / $\VZeroFiveInitStdIxvmAWallZkMinSec{}$ & $\VZeroFiveInitStdIxvmAStarkKiB{}\text{ KiB}$ / $\VZeroFiveInitStdIxvmAStarkZkKiB{}\text{ KiB}$ & $2.9\text{--}3.1\text{ ms}$ / $40\text{ ms}$ \\
 \texttt{Init+Std} (\texttt{IxVM-C}, compiled) & $\VZeroFiveInitStdClaimableConsts{}$ / $\VZeroFiveInitStdTotalConsts{}$ & $\VZeroFiveInitStdShards{}$ & $\VZeroFiveInitStdLeafAggrMinSec{}$ ($\VZeroFiveInitStdLeafAggrS{}\text{ s}$) & $\VZeroFiveInitStdWallTrMinSec{}$ / $\VZeroFiveInitStdWallZkMinSec{}$ & $\VZeroFiveInitStdStarkKiB{}\text{ KiB}$ / $\VZeroFiveInitStdStarkZkKiB{}\text{ KiB}$ & $3.0\text{--}3.1\text{ ms}$ / $40\text{ ms}$ \\
 \midrule
-\texttt{Mathlib} (\texttt{IxVM-A}, hand-authored) & $\VZeroFiveMathlibClaimableConsts{}$ / $\VZeroFiveMathlibTotalConsts{}$ & $\VZeroFiveMathlibShards{}$ & \textbf{$\VZeroFiveMathlibIxvmALeafAggrMinSec{}$} ($\VZeroFiveMathlibIxvmALeafAggrS{}\text{ s}$) & \textbf{$\VZeroFiveMathlibIxvmAWallTrMinSec{}$} / \textbf{$\VZeroFiveMathlibIxvmAWallZkMinSec{}$} & $402.4\text{ KiB}$ / $\VZeroFiveMathlibIxvmAStarkZkKiB{}\text{ KiB}$ & $2.9\text{--}3.1\text{ ms}$ / $40\text{ ms}$ \\
+\texttt{Mathlib} (\texttt{IxVM-A}, hand-authored) & $\VZeroFiveMathlibClaimableConsts{}$ / $\VZeroFiveMathlibTotalConsts{}$ & $\VZeroFiveMathlibShards{}$ & \textbf{$\VZeroFiveMathlibIxvmALeafAggrMinSec{}$} ($\VZeroFiveMathlibIxvmALeafAggrS{}\text{ s}$) & \textbf{$\VZeroFiveMathlibIxvmAWallTrMinSec{}$} / \textbf{$\VZeroFiveMathlibIxvmAWallZkMinSec{}$} & $\VZeroFiveMathlibIxvmAStarkKiB{}\text{ KiB}$ / $\VZeroFiveMathlibIxvmAStarkZkKiB{}\text{ KiB}$ & $2.9\text{--}3.1\text{ ms}$ / $40\text{ ms}$ \\
 \texttt{Mathlib} (\texttt{IxVM-C}, compiled) & $\VZeroFiveMathlibClaimableConsts{}$ / $\VZeroFiveMathlibTotalConsts{}$ & $\VZeroFiveMathlibShards{}$ & $\VZeroFiveMathlibLeafAggrMinSec{}$ ($\VZeroFiveMathlibLeafAggrS{}\text{ s}$) & $\VZeroFiveMathlibWallTrMinSec{}$ / $\VZeroFiveMathlibWallZkMinSec{}$ & \textbf{$\VZeroFiveMathlibStarkKiB{}\text{ KiB}$} / $\VZeroFiveMathlibStarkZkKiB{}\text{ KiB}$ & $3.0\text{--}3.1\text{ ms}$ / $40\text{--}50\text{ ms}$ \\
 \bottomrule
 \end{tabular}%
@@ -2732,12 +2753,66 @@ VRAM and $\VZeroFiveMathlibPeakRssGiB{}$\,GiB host RSS ($\VZeroFiveMathlibIxvmAP
 RSS on \texttt{IxVM-A}; host \texttt{.olean}-to-\texttt{.ixe} export adds $\VZeroFiveInitStdCompileIxeS{}$\,s on
 \texttt{Init+Std} and $\VZeroFiveMathlibCompileIxeS{}$\,s on \texttt{Mathlib}). Pure four-hop
 \texttt{compact-lb5} outer compression takes $5$m\,$09$s--$5$m\,$11$s
-transparent ($7$m\,$19$s--$7$m\,$21$s hiding \texttt{v6-zk}), compressing all
+transparent ($7$m\,$17$s--$7$m\,$21$s hiding \texttt{v6-zk}), compressing all
 $684{,}691$ claimable Mathlib constants into a $401.8\text{--}402.4$\,KiB
-transparent STARK or a $463.4\text{--}466.4$\,KiB hiding zkSTARK
+transparent STARK or a $463.3\text{--}464.5$\,KiB hiding zkSTARK
 ($419.4$\,KiB TR and $\VZeroFiveMathlibStarkZkBalancedKiB{}$\,KiB ZK under
 \texttt{balanced-lb5}; a 1-hop $\mathrm{lb} = 4$ \texttt{compiled-trace-v1}
 outer proof finishes in $2$m\,$55$s at $7.08$\,MiB).
+
+Scaling \texttt{IxVM-C} to four Blackwell GPUs on AWS \texttt{g7e.24xlarge}
+(\$16.57/hr On-Demand) reduces active \texttt{[lanes]} Mathlib leaf-and-aggregation
+proving $2.13\times$ from $45$m\,$51$s ($2{,}751$\,s) to \textbf{$21$m\,$34$s}
+($1{,}294$\,s; $30$m\,$56$s full \texttt{prove env} CLI wall including one-time
+four-context key setup and \texttt{ixvm-c.ixa} pin checking, $639.7$\,GiB peak
+RSS, $94.4$\,GiB VRAM/GPU), followed by $4$m\,$32$s transparent ($6$m\,$08$s
+hiding) four-hop compression (\$7.21 \texttt{[lanes]}$+$4-hop / \$9.80
+full-wall$+$4-hop On-Demand) and a $17.85$\,s Shape-15 GPU fold uniting
+\texttt{Init+Std} and \texttt{Mathlib} into a single Tier-1 \texttt{.ixc}
+catalog STARK ($404.7$\,KiB TR / $468.3$\,KiB ZK). Under the same single fixed
+\texttt{IxVM-C} verifying key, \texttt{g7e.24xlarge} proves \textbf{all 12
+frontier and core libraries spanning five Lean toolchains}
+(\texttt{v4.32.0}--\texttt{v4.35.0}): \texttt{Init+Std}, \texttt{Mathlib}, all
+four whole-library frontier repositories in Table~\ref{tab:proving-flagships}
+(\textbf{\texttt{AnthropicFLT}} on \texttt{v4.33.1}, $16.84$\,GiB \texttt{.ixe}
+and $1{,}324{,}453$ claimable constants across $278$~shards after isolating a
+91-block heavy tail containing four $32.4\text{--}33.8$\,GiB GMP/\texttt{decide}
+declarations into singletons, proved in \textbf{$3$h\,$53$m\,$35$s}
+[$14{,}015$\,s] productive 4-GPU compute at \$65.75 TR / \$66.21 ZK On-Demand
+into a $404.9$\,KiB TR / $467.0$\,KiB ZK STARK verified in $52.55$\,ms by the
+static Mode-\texttt{0x03} ELF; plus \texttt{NavierStokesAndEuler},
+\texttt{grh-lean}, and \texttt{grh-compact} with zero dynamic shard splits),
+and six additional 2026 formalizations (\texttt{AlpogeJacobian} on
+\texttt{v4.32.0}, $671{,}394$ claimable constants in $20$m\,$13$s
+\texttt{[lanes]}; \texttt{AnthropicVPneVNP}, \texttt{AnthropicETH}, and
+\texttt{AlpogeExoticS4} up to $765{,}952$ claimable constants across $45$~shards
+in $32$m\,$46$s \texttt{[lanes]} on \texttt{v4.33.1}; and \texttt{AnthropicISP}
+plus \texttt{AlpogeAnonAbc} at $756{,}878$ constants in $29$m\,$43$s
+\texttt{[lanes]} on \texttt{v4.34.1}), each compressing to
+$401.3\text{--}407.8$\,KiB ($410.9\text{--}417.6$\,kB) transparent and
+$460.2\text{--}467.7$\,KiB ($471.3\text{--}478.9$\,kB) hiding STARKs and passing
+both release \texttt{ix verify} and the zero-\texttt{libc} Mode-\texttt{0x03}
+static verifier ELF in $51.6\text{--}52.6$\,ms ($29.54$\,MiB RSS). Assembling
+all 12 proved corpora ($8{,}649{,}460$ unique \texttt{.ixe} constants across
+\texttt{v4.32.0}--\texttt{v4.35.0}) into one multi-toolchain \texttt{TruthLib}
+\texttt{.ixc} catalog ($2$m\,$03$s \texttt{ix catalog assemble}) and folding all
+12 member roots on one Blackwell GPU via ten Shape-15 cross-binding joins and
+one Shape-16 \texttt{catalogJoin} takes \textbf{$4$m\,$02$s} ($242.3$\,s GPU
+fold wall, $54.5$\,GiB peak RSS, $72.9$\,GiB VRAM) to produce the unified
+\texttt{Catalog} root \VZeroFiveUniversalRootShort{}, which four-hop compresses
+in $4$m\,$57$s TR / $6$m\,$33$s ZK into a \textbf{$409.3$\,KiB} ($419{,}164$\,B)
+transparent STARK (\textbf{$466.5$\,KiB} / $477{,}664$\,B hiding zkSTARK)
+verified in $3.70\text{--}3.90$\,ms ($3.73$\,ms ZK) by Rust and in
+\textbf{$51.89$\,ms} by the zero-\texttt{libc} Mode-\texttt{0x03} verifier ELF.
+On the host export side, Release~0.5's formally proved Tier-1 subterm-sharing passes
+paired with section-validated loose-variable bitmask annotation and streaming
+\texttt{.ixe} emission (\VZeroFiveIxCommit{}, producing SHA-256 bit-identical
+\texttt{.ixe} bundles while removing eight \texttt{unsafe} annotation shims)
+accelerate \texttt{grh-compact}'s $9.54$\,GiB ($10.24$\,GB) NDJSON export
+compilation $3.57\times$ ($66$m\,$57$s $\to$ \textbf{$18$m\,$44$s}) while
+cutting peak RAM $3.62\times$ ($213.8$ $\to$ \textbf{$59.05$\,GiB}).
+
+\input{generated/tab_proving_flagships.tex}
 
 \begin{table}[tbp]
 \centering
@@ -2755,7 +2830,7 @@ RISC-V zkVM (\texttt{SP1}/\texttt{ZisK} + Rust \texttt{IxON}) & Rust checker + \
 \addlinespace[1.5pt]
 \texttt{con-leche}~\cite{conleche2026} / \texttt{IxCK} (clear CPU) & Lean~4 $\mathsf{ZFC}+\omega$ model (\texttt{IxCK}: raw bytes) & Safe Mathlib ($99.97\%$ on \texttt{IxCK}, 0 rejects) & $2.72$\,m 4t \texttt{con-leche} / $2.91$\,m 32t \texttt{ixck-native} ($4$m\,$40$s \texttt{ixck}) & Clear replay only ($2.24\text{--}6.18$\,GB, no ZK) \\
 \addlinespace[1.5pt]
-\textbf{Ix~0.5} (\texttt{IxVM-A} / \texttt{IxVM-C} + \texttt{CertiFRI}) & Mechanized $\mathsf{ZFC}+\omega$ + \texttt{Aiur}/\texttt{IxCC} + \texttt{CertiFRI} & \textbf{$99.97\%$ Mathlib} ($684{,}691$ claimable) & \textbf{$45$m\,$44$s--$62$m\,$24$s} on $1\times$ Blackwell GPU & \textbf{$402\text{--}474$\,KiB} ($257$\,B--$2$\,KiB path); \textbf{$61.5$\,b QROM} \\
+\textbf{Ix~0.5} (\texttt{IxVM-A} / \texttt{IxVM-C} + \texttt{CertiFRI}) & Mechanized $\mathsf{ZFC}+\omega$ + \texttt{Aiur}/\texttt{IxCC} + \texttt{CertiFRI} & \textbf{$99.97\%$ Mathlib} ($684{,}691$ claimable) & \textbf{$26$m\,$06$s} 4$\times$ GPU ($45$m\,$46$s--$62$m\,$21$s 1$\times$) & \textbf{$401\text{--}474$\,KiB} ($257$\,B--$2$\,KiB path); \textbf{$61.5$\,b QROM} \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -2764,19 +2839,22 @@ Table~\ref{tab:prior-baselines} places these numbers alongside the prior
 approaches of \S\ref{sec:background}. Verification flips the symmetry we began
 with in the Introduction: replaying Mathlib in the clear takes minutes and
 $4\text{--}24$\,GiB of RAM, whereas checking an outer sub-500\,KiB STARK takes
-\textbf{$2.94\text{--}3.09$~milliseconds} in the native Rust verifier
+\textbf{$2.93\text{--}3.90$~milliseconds} in the native Rust verifier
 ($\VZeroFiveMathlibVerifyRustZkMs{}$\,ms ZK / $\VZeroFiveMathlibVerifyRustTrMs{}$\,ms
-TR), \textbf{$40\text{--}50$~milliseconds} in $23\text{--}24$\,MiB RSS inside
+TR on our $1\times$ Blackwell host), \textbf{$40\text{--}53$~milliseconds} in
+$23\text{--}30$\,MiB RSS inside
 \S\ref{sec:ixcc-native}'s standalone zero-\texttt{libc} Mode-\texttt{0x03}
-\texttt{OuterCompiled} x86-64 verifier ELF ($57\text{--}72\times$ faster than
+\texttt{OuterCompiled} x86-64 verifier ELF ($54\text{--}72\times$ faster than
 $\VZeroFiveOuterCompiledLeanVerifyMs{}$ in-process compiled Lean
-\texttt{outerAcceptsStrict}; $0.55\text{--}0.57$\,s through the
-fail-closed claim-digest wrapper), or $2.84\text{--}3.58$~seconds in the warm
+\texttt{outerAcceptsStrict}; $1.29\text{--}1.49$\,s through the
+fail-closed claim-digest wrapper), or $2.86\text{--}3.59$~seconds in the warm
 dual Rust-and-Lean \texttt{ix verify} CLI (full \texttt{--ixe}-bound
-verification re-hashing every library record takes $19.3\text{--}21.2$\,s on
-\texttt{Init+Std} and $2$m\,$55$s--$3$m\,$13$s at $18.7$\,GiB RSS on
-\texttt{Mathlib}; explicit \texttt{--ixvm-compiled} CLI invocations add a
-one-time $+2$m\,$05$s \texttt{ixvm-c.ixa} package-pin check per process).
+verification re-hashing every library record takes $20.4\text{--}22.6$\,s on
+\texttt{Init+Std} and $2$m\,$59$s--$3$m\,$01$s at $18.7$\,GiB RSS on
+\texttt{IxVM-A}, and $2$m\,$25$s--$4$m\,$35$s on \texttt{Init+Std} /
+$5$m\,$18$s--$7$m\,$24$s on \texttt{Mathlib} on \texttt{IxVM-C}, including the
+one-time $+2$m\,$05$s \texttt{ixvm-c.ixa} package-pin check per explicit
+\texttt{--ixvm-compiled} CLI invocation).
 
 % ============================================================================
 \FloatBarrier
@@ -2927,13 +3005,15 @@ companion systems built atop those primitives:
   \item \textbf{Cross-toolchain omnilibs, root consensus, and data availability
   (\texttt{TruthLib}).} In \S\ref{sec:aggr-sharding}, Shapes~15--16 of
   \texttt{ix\_aggr} compose libraries compiled across different Lean releases
-  (\texttt{v4.29} through \texttt{v4.36}) into a single \texttt{Catalog} root.
+  (\texttt{v4.32.0} through \texttt{v4.37.0}) into a single \texttt{Catalog} root.
   Aggregating formal mathematics (\texttt{Mathlib}, \texttt{AnthropicFLT}, and
   frontier formalizations) alongside verified software specifications into one
   recursively proved cross-toolchain omnilib, \textbf{\texttt{TruthLib}}
-  (prototyped in Release~0.5 across a 120-package ecosystem catalog with 77
-  native drivers; Appendix~\ref{app:ixvm-proofs}), replaces per-theorem
-  sub-500\,KiB STARKs with \textbf{1--2\,KiB ($1{,}028\text{--}2{,}056$\,B)
+  (prototyped in Release~0.5 across a $\VZeroFiveTruthLibCatalogPackages{}$-package ecosystem catalog with $\VZeroFiveTruthLibNativeDrivers{}$
+  native drivers and demonstrated as a 12-library, 5-toolchain \texttt{.ixc}
+  catalog zkSTARK; \S\ref{sec:aggr-proving}, Appendix~\ref{app:ixvm-proofs}), replaces per-theorem
+  sub-500\,KiB STARKs with \textbf{1--2\,KiB ($1{,}028\text{--}2{,}056$\,B, or
+  \VZeroFiveUniversalProofBytes{}\,B in fixed two-stage \texttt{Catalog} form)
   post-quantum BLAKE3 Merkle inclusion paths} over $2^{32}\text{--}2^{64}$
   declarations (\S\ref{sec:margin}). Unlike a standalone STARK, which needs no
   external state beyond $\theta$, an amortized Merkle path is actionable only
@@ -3132,19 +3212,37 @@ empirical lower bound on the storage capacity of Fermat's margin, established by
 Fermat himself. By contrast, Anthropic's 2026 Lean~4 formalization of Fermat's
 Last Theorem (\texttt{AnthropicFLT}, Lean \texttt{v4.33.1}) spans over 13
 million lines across 60,474 modules (49.7\,GB of \texttt{.olean} files and a
-37.8\,GB kernel export), even though its surface Lean statement
-(\texttt{ElabFLT}) is only 252 UTF-8 bytes (elaborating in $2.03$\,s via
-\texttt{ix elab --lite} to a 232-byte \texttt{IxON} statement inside a
-$26{,}077$-byte, 138-constant \texttt{ElabFLT.ixe} bundle).\footnote{Alongside
-\texttt{Init+Std} and \texttt{Mathlib} (\texttt{v4.34.1},
-\S\ref{sec:aggr-proving}), our multi-toolchain evaluation exercises
-\texttt{AnthropicFLT} (\texttt{v4.33.1}), OpenAI's \texttt{NavierStokesAndEuler}
-(\texttt{v4.34.0-rc2}, 2,659 files / 58,510 LOC), and the \texttt{grh-lean}
-Riemann formalization (\texttt{v4.35.0}, 1,601 files / 590,005 LOC combined
-across its 805-file \texttt{grh} edition and 796-file / 112,854-LOC streamlined
-\texttt{grh-compact} edition~\cite{grhleanMin2026}) under a single fixed
-verifying key \gate{TBD: 4x Blackwell g7e.24xlarge timings}. For the unrefereed
-2026 research
+37.8\,GB initial kernel export; $45.7$\,GB under full
+\texttt{lean4export v3.1.0}), even though its surface Lean statement
+fixture (\texttt{ElabFLT}) is only 252 UTF-8 bytes (elaborating in $2.70$\,s via
+\texttt{ix elab --lite --kind single} to a 232-byte \texttt{IxON} statement and
+70-byte single-constant claim, proved in \textbf{$2$m\,$15.7$s} on one Blackwell
+GPU over the bit-exact $150.9$\,MiB \texttt{frontend-ixon-lite.ixa} circuit
+package and verified standalone via \texttt{ix dev verify --allow-elab-claim} in
+$6$m\,$48.8$s).\footnote{Table~\ref{tab:proving-flagships} (\S\ref{sec:aggr-proving})
+summarizes our multi-toolchain \texttt{g7e.24xlarge} ($4\times$ Blackwell)
+flagship evaluation under one fixed \texttt{IxVM-C} verifying key:
+\textbf{\texttt{AnthropicFLT}} (\texttt{v4.33.1}, \texttt{FinalCheck} commit
+\texttt{6e837e75} with a two-line Mathlib compatibility fixup over staged
+\texttt{aa2d8b34}: $16.84$\,GiB \texttt{.ixe}, $1{,}930{,}038$ total /
+$1{,}324{,}453$ claimable constants across $278$~shards, $99.984\%$
+\texttt{IxCK} pass rate across $1{,}321{,}864 / 1{,}322{,}078$ individual
+targets, $0$ rejections, $0$ \texttt{sorryAx}, $1$h\,$48$m 32-thread
+\texttt{ixck}, proved in \textbf{$3$h\,$53$m\,$35$s} [$14{,}015$\,s] productive
+4-GPU compute at \$65.75 TR / \$66.21 ZK On-Demand into a $404.9$\,KiB TR /
+$467.0$\,KiB ZK STARK verified in $52.55$\,ms by the static Mode-\texttt{0x03}
+ELF, with paired \texttt{ix dev verify --elab-proof} rejecting
+\texttt{--kind single}'s stub-prelude address \texttt{c6cbc0f5\ldots}
+fail-closed against Mathlib's \texttt{9e144024\ldots} \texttt{CheckEnv} as
+expected), OpenAI's
+\texttt{NavierStokesAndEuler} (\texttt{v4.34.0-rc2}, $754{,}963$ claimable
+constants across 35~shards: $26$m\,$42$s \texttt{[lanes]} / $36$m\,$16$s full
+wall, $401.3$\,KiB TR STARK, $51.6$\,ms static ELF, \$8.62 \texttt{[lanes]}$+$4h),
+and both editions of \texttt{grh-lean} (\texttt{v4.35.0}, 38~shards each:
+$743{,}749$ claimable constants in $40$m\,$50$s \texttt{[lanes]} / \$12.52 on
+805-file \texttt{grh} and $731{,}045$ in $38$m\,$15$s \texttt{[lanes]} / \$11.81
+on 796-file \texttt{grh-compact}~\cite{grhleanMin2026}, $407.2\text{--}407.8$\,KiB
+TR, $52.5\text{--}52.6$\,ms ELF). For the unrefereed 2026 research
 repositories, Ix certifies kernel typechecking of their stated formal
 definitions rather than mathematical peer review of their informal claims,
 illustrating why \S\ref{sec:acc-primitives} separates kernel soundness from
@@ -3153,7 +3251,7 @@ statement auditing.}
 \subsection{Two Kilobytes for All of Mathematics (and 257 Bytes in the Margin)}
 \label{sec:margin-paths}
 
-At 402 to 474\,KiB (\S\ref{sec:aggr-proving}), a standalone outer
+At 401 to 474\,KiB (\S\ref{sec:aggr-proving}), a standalone outer
 \texttt{CertiFRI} STARK already compresses tens of gigabytes of whole-library
 typechecking by five orders of magnitude, requiring no external state beyond
 deterministic source-derived verifying keys. Once that outer STARK certifies a
@@ -3167,20 +3265,36 @@ significant kilobyte regime for unbounded mathematical libraries, and a
 tongue-in-cheek historical specialization sized for Fermat's copy of
 \emph{Diophantus}:
 \begin{itemize}
-  \item \textbf{The universal regime ($2^{32}\text{--}2^{64}$ theorems in
-  1--2\,KiB):} This is the substantively important construction. At depth
-  $d = 32$ ($4.29 \times 10^9$ declarations, $w = 4$\,B), a post-quantum
-  inclusion proof occupies $4 + 32 \times 32 = \mathbf{1{,}028\text{ B}}$
-  (${\approx}1$\,KiB; million-theorem corpora at $d = 20$ need only $644$\,B).
-  At depth $d = 64$ ($2^{64} \approx 1.84 \times 10^{19}$ declarations, an
-  effectively inexhaustible namespace for human and machine-generated
-  mathematics, $w = 8$\,B), it occupies
+  \item \textbf{The universal regime ($2^{32}\text{--}2^{64}$ theorems and
+  multi-toolchain catalogs in 1--2\,KiB):} This is the substantively important
+  construction. Over a single \texttt{CheckEnv} constant-set root, a
+  zero-framing post-quantum inclusion proof occupies
+  $4 + 32 \times 32 = \mathbf{1{,}028\text{ B}}$ (${\approx}1$\,KiB) at depth
+  $d = 32$ ($4.29 \times 10^9$ declarations; million-theorem corpora at $d = 20$
+  need only $644$\,B) and
   \[
-    8 + 64 \times 32 = \mathbf{2{,}056\text{ bytes}} \approx 2\text{ KiB},
+    8 + 64 \times 32 = \mathbf{2{,}056\text{ bytes}} \approx 2\text{ KiB}
   \]
+  at depth $d = 64$ ($2^{64} \approx 1.84 \times 10^{19}$ declarations, an
+  effectively inexhaustible namespace for human and machine-generated
+  mathematics). Over a multi-toolchain \texttt{TruthLib} \texttt{.ixc}
+  \texttt{Catalog} zkSTARK (\S\ref{sec:aggr-sharding}), a two-stage
+  \texttt{CatalogPath64} proof folds a constant leaf across $d_{\mathrm{const}}$
+  siblings into its literal-class \texttt{CheckEnv} root $R_{\mathrm{env}}$,
+  reconstructs the 101-byte (or 133-byte) \texttt{Ix.Claim.commit} digest from
+  its \texttt{(validator, spec, binding)} context, and folds that claim across
+  $d_{\mathrm{cat}}$ siblings into the \texttt{Catalog} root $R_{\mathrm{cat}}$
+  in a fixed ${<}2$\,KiB envelope of
+  \[
+    16 + 63 \times 32 = \mathbf{\VZeroFiveUniversalProofBytes{}\text{ bytes}} < 2\text{ KiB}
+  \]
+  (up to $d_{\mathrm{const}} + d_{\mathrm{cat}} \le 61$ combined Merkle levels,
+  or $464$\,B unpadded at $d_{\mathrm{const}} = 11, d_{\mathrm{cat}} = 1$):
   $200\text{--}450\times$ smaller than a standalone STARK, verifiable in
-  microseconds with 64 BLAKE3 compressions, and compact enough to render as a
-  single scannable RFC~9285 Base45~\cite{rfc9285} QR code
+  microseconds with a dozen to sixty BLAKE3 compressions, and compact enough to
+  render as a single scannable RFC~9285 Base45~\cite{rfc9285} QR code proving
+  the Riemann Hypothesis declaration \texttt{riemannHypothesis} off our
+  12-library, 5-toolchain \texttt{TruthLib} catalog zkSTARK
   (Figure~\ref{fig:universal-qr}).
 \begin{figure}[tbp]
 \centering
@@ -3193,29 +3307,30 @@ tongue-in-cheek historical specialization sized for Fermat's copy of
   \end{minipage}\hfill
   \begin{minipage}[c]{2.88in}
     \raggedright\footnotesize
-    {\small\bfseries\color{linkblue}Universal Depth-64 Inclusion Proof (\VZeroFiveUniversalProofBytes{}\,B)}\par
+    {\small\bfseries\color{linkblue}Universal \texttt{TruthLib} Catalog Proof (\VZeroFiveUniversalProofBytes{}\,B)}\par
     \vspace{4pt}
     A single sub-500\,KiB outer zkSTARK (targeting ${<}\IxOneZeroTargetMaxKb{}$\,KiB
-    under Module-SIS lattice PCS compression~\cite{dao2026akita} in Ix~1.0) can
-    commit to $2^{64}$ declarations under one 32-byte BLAKE3 root $R_{64}$,
-    giving every theorem a \VZeroFiveUniversalProofBytes{}-byte (${\approx}2$\,KiB)
+    under Module-SIS lattice PCS compression~\cite{dao2026akita} in Ix~1.0)
+    certifies our 12-library, 5-toolchain \texttt{TruthLib} \texttt{.ixc} catalog
+    ($8.65\text{M}$ unique constants) under one 32-byte BLAKE3 root, giving every
+    member theorem a ${<}2$\,KiB (\VZeroFiveUniversalProofBytes{}-byte) two-stage
     post-quantum inclusion proof.\par
     \vspace{5pt}
     {\scriptsize
     \setlength{\tabcolsep}{3pt}%
-    \begin{tabular}{@{} >{\bfseries}p{0.76in} >{\raggedright\arraybackslash}p{2.00in} @{}}
-      Target leaf & \texttt{ElabFLT} (\VZeroFiveElabFltSourceBytes{}\,B UTF-8 hash)\\
-                  & \VZeroFiveMarginLeafShort\\
-      Wire layout & \texttt{[idx:u64 LE]} $+$ $64\times 32$\,B siblings ($=\VZeroFiveUniversalProofBytes{}$\,B)\\
-      Leaf index  & \VZeroFiveUniversalIndexHex{} (low byte \VZeroFiveMarginIndex{})\\
-      Level-8 root & $R_8 =$ \VZeroFiveMarginRootShort{} (Page-1 QR)\\
-      Global root & $R_{64} =$ \VZeroFiveUniversalRootShort{} ($2^{64}$ slots)\\
+    \begin{tabular}{@{} >{\bfseries}p{0.78in} >{\raggedright\arraybackslash}p{1.98in} @{}}
+      Target leaf & \texttt{riemannHypothesis} (\texttt{grh-lean}$^*$~\cite{grhlean2026})\\
+                  & \VZeroFiveUniversalLeafShort\\
+      Wire layout & $16$\,B \texttt{E8\,00} hdr $+$ $63\times 32$\,B slots ($=\VZeroFiveUniversalProofBytes{}$\,B)\\
+      Leaf index  & \VZeroFiveUniversalIndexHex{} ($d_{\mathrm{const}}{=}11$, $d_{\mathrm{cat}}{=}1$)\\
+      Class root  & $R_{\mathrm{env}} =$ \VZeroFiveUniversalClassRootShort{} (\texttt{v4.35.0})\\
+      Catalog root & $R_{\mathrm{cat}} =$ \VZeroFiveUniversalRootShort{} (12 libs)\\
       QR encoding & RFC~9285 Base45, v\VZeroFiveUniversalQrVersion{} ($\VZeroFiveUniversalQrModules{}{\times}\VZeroFiveUniversalQrModules{}$)\\
       Live verify & \url{https://argument.xyz/blog/ix-0-5}\\
     \end{tabular}}
   \end{minipage}
 \end{minipage}}
-\caption{Scannable RFC~9285 Base45 QR code encoding the \VZeroFiveUniversalProofBytes{}-byte universal depth-64 BLAKE3 Merkle inclusion path ($2^{64}$ addressable theorems; \VZeroFiveMarginQrProvenance).}
+\caption{Scannable RFC~9285 Base45 QR code encoding the \VZeroFiveUniversalProofBytes{}-byte (${<}2$\,KiB) two-stage \texttt{TruthLib} \texttt{CatalogPath64} BLAKE3 Merkle inclusion proof of \texttt{riemannHypothesis} ($^*$unrefereed \texttt{grh-lean}~\cite{grhlean2026} formalization, Lean \texttt{v4.35.0}) into the 12-library, 5-toolchain \texttt{TruthLib} \texttt{.ixc} catalog zkSTARK root \VZeroFiveUniversalRootShort{} (\VZeroFiveMarginQrProvenance).}
 \label{fig:universal-qr}
 \end{figure}
   \item \textbf{Fermat's 262-byte margin ($256$ theorems in 257~bytes):} Pushing
@@ -3231,16 +3346,36 @@ tongue-in-cheek historical specialization sized for Fermat's copy of
   $d = 7$, embeds the 32-byte leaf digest inline in
   $1 + 32 + 7 \times 32 = \mathbf{257\text{ bytes}}$ as well), checked in at
   most eight BLAKE3 compressions and printed in the Page-1 margin of this
-  paper.\footnote{In this working draft, the Page-1 and
-  Figure~\ref{fig:universal-qr} QR codes encode a deterministic pre-freeze
-  demonstration Merkle table anchored on the 252-byte \texttt{ElabFLT} statement
-  digest (\VZeroFiveMarginLeafShort{}); final \texttt{AnthropicFLT} root digests
-  populate at release freeze. By construction, Figure~\ref{fig:universal-qr}'s
-  2,056-byte depth-64 tree nests directly above Page~1's 257-byte depth-8 table
-  (reproducing $R_8$ after its first 8 siblings before ascending 56 levels to
-  $R_{64}$), and RFC~9285 Base45 ($5.5$~bits/character in QR Alphanumeric mode)
-  packs each binary proof into a single clickable RFC~3986 URL fragment for an
-  in-browser WebAssembly convenience verifier alongside certified local
+  paper.\footnote{Page~1's 257-byte QR code encodes a frozen Release~0.5
+  256-constant Merkle table ($R_8 =$ \VZeroFiveMarginRootShort{}) exported via
+  \texttt{ix margin export} directly from the $1{,}324{,}453$ STARK-proved
+  constants of \texttt{AnthropicFLT.ixe} (aggregate root
+  \texttt{6233776f\ldots}, $404.9$\,KiB outer STARK \texttt{9dc8bea3\ldots}),
+  targeting the proved theorem \texttt{FLT.fermatLastTheorem} (shard~177, leaf
+  \VZeroFiveMarginLeafShort{}, index~\VZeroFiveMarginIndex{}; companion
+  statement definition \texttt{FermatLastTheorem} sits in the same table at
+  index~143, leaf \texttt{9e144024\ldots}, with nested depth-64 companion root
+  $R_{64} = \texttt{e57ce26d\ldots}$). Figure~\ref{fig:universal-qr}'s
+  \VZeroFiveUniversalProofBytes{}-byte QR code encodes a frozen two-stage
+  \texttt{CatalogPath64} proof off our 12-library, 5-toolchain \texttt{TruthLib}
+  \texttt{.ixc} catalog zkSTARK ($8{,}649{,}460$ unique \texttt{.ixe} constants
+  across Lean \texttt{v4.32.0}--\texttt{v4.35.0}, \texttt{Catalog} members root
+  \VZeroFiveUniversalRootShort{}, \texttt{Claim.catalog} commit
+  \texttt{f921e558\ldots}, $409.3$\,KiB TR STARK \texttt{e957f1ec\ldots} /
+  $466.5$\,KiB ZK STARK \texttt{be8fa6e3\ldots}), targeting
+  \texttt{riemannHypothesis} (shard~37 of
+  unrefereed \texttt{grh-lean}~\cite{grhlean2026}, leaf
+  \VZeroFiveUniversalLeafShort{}, folding 11 levels at index~$2{,}043$ into the
+  \texttt{v4.35.0} Shape-15 literal-class \texttt{CheckEnv} root
+  \VZeroFiveUniversalClassRootShort{}, bridging via validator-\texttt{0x05}
+  \texttt{Claim.commit} \VZeroFiveUniversalClassClaimShort{}, and joining at
+  \texttt{Catalog} index~$1$ against the 10-library \texttt{e65197e3\ldots}
+  class leaf \texttt{d6ee4e15\ldots}; companion presets verify Generalized
+  Riemann Hypothesis \texttt{LFunction\_eq\_zero\_re} and Mathlib's
+  \texttt{RiemannHypothesis} definition against the same root). RFC~9285 Base45
+  ($5.5$~bits/character in QR Alphanumeric mode) packs each binary proof into a
+  single clickable RFC~3986 URL fragment for an in-browser WebAssembly
+  convenience verifier alongside certified local \texttt{ix verify} and
   \texttt{ix margin verify}.} Nobody would seriously partition all of
   mathematics into 256-theorem registries merely to shave a certificate from two
   kilobytes down to 257~bytes, of course, though we could not resist answering
@@ -3266,7 +3401,7 @@ tongue-in-cheek historical specialization sized for Fermat's copy of
 \label{sec:margin-pairings}
 
 Readers familiar with succinct arguments may reasonably ask why we amortize a
-402 to 474\,KiB transparent STARK root via Merkle paths rather than wrapping
+401 to 474\,KiB transparent STARK root via Merkle paths rather than wrapping
 each proof directly in an elliptic-curve pairing SNARK such as BN254
 Groth16~\cite{groth2016size} ($128\text{--}256$~bytes, as in
 \texttt{zkPi}~\cite{laufer2024zkpi}) or BLS12-381 PLONK~\cite{gabizon2019plonk}.
@@ -3301,8 +3436,9 @@ on deployed curves have eroded sharply under algebraic and AI-accelerated
 cryptanalysis: extended and special tower number field sieve (STNFS) attacks in
 $\mathbb{F}_{p^{12}}^*$ first lowered BN254 from 128 to
 ${\sim}100\text{--}103$~bits~\cite{barbulescu2019pairings} and, in fully costed
-instruction-level ledgers, to ${\approx}2^{95.4}$ scalar ARM instructions (below
-80~bits under benchmark normalization) on BN254 and ${\approx}2^{120.4}$ scalar
+instruction-level ledgers, to ${\approx}2^{95.4}$ scalar ARM instructions
+(${\sim}2^{103.2}$ bit operations; below 80~bits under benchmark normalization)
+on BN254 and ${\approx}2^{120.4}$ scalar
 instructions on BLS12-381~\cite{botrel2026pairing}, while Cheon's $q$-SDH attack
 lowers discrete-log recovery of the published $2^{28}-2$ Filecoin BLS12-381
 setup trapdoor $\tau$ directly to $113.44$~bits~\cite{cheon2006qsdh}. In
@@ -3336,7 +3472,7 @@ strictly stronger post-quantum assumptions (Table~\ref{tab:pairing-vs-margin}).
 \midrule
 Pairing SNARK (Groth16 / BLS12-381 PLONK) & $128\text{--}256\text{ B}$ (G16) / ${\sim}400\text{--}800\text{ B}$ & $<1$\,KiB VK from multi-GB SRS ceremony; 1-of-$N$ toxic waste & $0\text{ b}$ PQ / $95.4\text{--}113.44\text{ b}$ class.\ ($<80\text{ b}$ norm.\ BN254) & Dynamic inputs; ms pairings; global SRS trust (\texttt{ix legacy}) \\
 \addlinespace[1.5pt]
-Standalone Ix zkSTARK (\texttt{CertiFRI} \texttt{v6} / \texttt{v6-zk}) & $402\text{--}474\text{ KiB}$ ($<100\text{ KiB}$ 1.0) & Deterministic from source (0 ceremony, 0 toxic waste) & $61.5\text{ b}$ QROM / $123.7\text{--}124\text{ b}$ ROM & Dynamic inputs; $2.9\text{--}3.1\text{ ms}$ Rust; zero shared state \\
+Standalone Ix zkSTARK (\texttt{CertiFRI} \texttt{v6} / \texttt{v6-zk}) & $401\text{--}474\text{ KiB}$ ($<100\text{ KiB}$ 1.0) & Deterministic from source (0 ceremony, 0 toxic waste) & $61.5\text{ b}$ QROM / $123.7\text{--}124\text{ b}$ ROM & Dynamic inputs; $2.9\text{--}3.8\text{ ms}$ Rust (\texttt{v6-zk}: model HVZK); 0 shared state \\
 \addlinespace[1.5pt]
 Coordinated STARK root + Merkle path (\texttt{Ix.Margin}) & \textbf{$257\text{ B}$} ($256$ thms) / \textbf{$2{,}056\text{ B}$} ($2^{64}$ thms) & Deterministic STARK VK + public 32-B epoch root $R$ & $61.5\text{ b}$ outer QROM ($83\text{--}84\text{ b}$ B3 PQ) / $123\text{--}124\text{ b}$ ROM & \textbf{Static batch}; $\mu$s ($8\text{--}64$ B3 hashes); shared root $R$ \& DA \\
 \bottomrule
@@ -3349,7 +3485,7 @@ can generate succinct proofs for \emph{new, dynamically chosen inputs} against
 the fixed SRS, whereas a STARK-certified Merkle root $R$ is \emph{static} once
 published, committing only to the fixed finite batch of claims aggregated in
 that epoch (proving a computation on fresh inputs requires a new standalone
-$402\text{--}474$\,KiB zkSTARK today, or $<100$\,KiB under Ix~1.0's
+$401\text{--}474$\,KiB zkSTARK today, or $<100$\,KiB under Ix~1.0's
 \texttt{Akita} lattice compression; \S\ref{sec:certifri-v7}). Mathematical
 theorems, however, have no dynamic runtime inputs: once proved inside an epoch
 catalog, a theorem's statement and truth value are fixed permanently. Where a
@@ -3659,10 +3795,11 @@ reserved codes (\texttt{08}, \texttt{09}) are rejected (\texttt{Ix/Claim.lean}).
 Recursive intermediate states inside \texttt{ix\_aggr}
 (\texttt{Ix/DynamicLink/Codec.lean}, \texttt{Ix/Aggr/Verification.lean}) use
 disjoint internal validator bytes rejected by top-level decoders:
-\texttt{10}/\texttt{11} for evaluation-assumed states, \texttt{12}/\texttt{13}
-for dynamically linked external circuits, \texttt{14}/\texttt{15} for Shape-18
-Mode-2 (\texttt{@Eq}) unlinked discharged outputs, and \texttt{16}/\texttt{17}
-for partially discharged Mode-2 states, paired with companion wire records
+\texttt{0A}/\texttt{0B} (decimal 10/11) for evaluation-assumed states,
+\texttt{0C}/\texttt{0D} (12/13) for dynamically linked external circuits,
+\texttt{0E}/\texttt{0F} (14/15) for Shape-18 Mode-2 (\texttt{@Eq}) unlinked
+discharged outputs, and \texttt{10}/\texttt{11} (16/17) for partially
+discharged Mode-2 states, paired with companion wire records
 \texttt{E8 0D} (\texttt{DynamicLinkStatement}, $51+$\,B; 315\,B for an
 8-word-in/8-word-out bridged instance), \texttt{E8 0E} (\texttt{EvalAssumption}),
 \texttt{E8 0F} (\texttt{LinkedCircuitEntry}, 210\,B), and \texttt{F8 01}
@@ -3708,23 +3845,32 @@ and $o \in \{1, 33\}$ for an optional trailing \texttt{Option(A)}:
   digest $H(\operatorname{putBinders}(B))$; revealing only that a definition is
   \texttt{safe} with $\texttt{binders} = \mathrm{none}$ occupies 39~bytes
   ($\mathtt{E6\;04\;00} \Vert c \Vert \mathtt{00\;02\;01\;00}$).
-  \item \textbf{Zero-framing Merkle margin paths (\texttt{Ix/Margin.lean}):}
-  Given a batch or \texttt{TruthLib} root $R_{\mathrm{batch}}$, a general
-  depth-$d$ inclusion path with a $w$-byte little-endian leaf index occupies
-  $w + 32d$ bytes ($1{,}028$\,B at $d = 32, w = 4$; $2{,}056$\,B at
-  $d = 64, w = 8$). For tables of up to $2^8 = 256$ theorems ($w = 1$),
-  \texttt{Ix.Margin} defines two 257-byte specializations
-  (\S\ref{sec:margin-paths}): path-only \texttt{MarginProof}
+  \item \textbf{Zero-framing Merkle margin and two-stage \texttt{Catalog} paths
+  (\texttt{Ix/Margin.lean}):} Given a single-environment \texttt{CheckEnv} root
+  $R_{\mathrm{batch}}$, a general depth-$d$ inclusion path with a $w$-byte
+  little-endian leaf index occupies $w + 32d$ bytes ($1{,}028$\,B at
+  $d = 32, w = 4$; $2{,}056$\,B at $d = 64, w = 8$). For tables of up to
+  $2^8 = 256$ theorems ($w = 1$), \texttt{Ix.Margin} defines two 257-byte
+  specializations (\S\ref{sec:margin-paths}): path-only \texttt{MarginProof}
   ($\texttt{[index:u8]} \Vert \texttt{sib}_0 \Vert \cdots \Vert \texttt{sib}_{d-1}$,
   $1 + 32d\text{ B} = 257\text{ B}$ at $d = 8$, checked by folding
   $h_0 = L(\mathrm{leaf})$ across $i = 0, \dots, d - 1$ as
   $h_{i+1} = J(h_i, \mathrm{sib}_i)$ when $(\texttt{index} \ggg i) \mathbin{\&} 1 = 0$
-  and $J(\mathrm{sib}_i, h_i)$ when $1$) and
-  inline-digest \texttt{MarginEmbeddedProof}
+  and $J(\mathrm{sib}_i, h_i)$ when $1$) and inline-digest
+  \texttt{MarginEmbeddedProof}
   ($\texttt{[index:u8]} \Vert \texttt{[leaf:32B]} \Vert \texttt{sib}_0 \Vert \cdots \Vert \texttt{sib}_{d-1}$,
-  $33 + 32d\text{ B} = 257\text{ B}$ at $d = 7$ across $\le 128$ theorems),
-  failing closed on mismatched byte lengths, invalid depths, or non-zero high
-  index bits $\ge 2^d$ before hashing.
+  $33 + 32d\text{ B} = 257\text{ B}$ at $d = 7$ across $\le 128$ theorems). For
+  multi-toolchain \texttt{TruthLib} \texttt{.ixc} catalogs
+  (\texttt{Claim.catalog($R_{\mathrm{cat}}$)}), \texttt{CatalogPath} prefixes a
+  16-byte header
+  $\mathtt{E8\;00} \Vert\allowbreak \texttt{validator:u8} \Vert\allowbreak \texttt{flags:u8} \Vert\allowbreak d_{\mathrm{const}}\texttt{:u8} \Vert\allowbreak d_{\mathrm{cat}}\texttt{:u8} \Vert\allowbreak \texttt{cat\_idx:u16 LE} \Vert\allowbreak \texttt{const\_idx:u64 LE}$
+  (\texttt{validator} $\in \{\mathtt{03}, \mathtt{05}\}$, \texttt{flags} bit~0
+  $=$ \texttt{has\_axioms}, bit~1 $=$ \texttt{padded\_64}) to the 32-byte slots
+  $\texttt{spec} \Vert\allowbreak \texttt{binding} \Vert\allowbreak \texttt{opt\_axioms} \Vert\allowbreak \texttt{const\_sibs}[d_{\mathrm{const}}] \Vert\allowbreak \texttt{cat\_sibs}[d_{\mathrm{cat}}]$
+  (zero-padded to 63 slots $= \VZeroFiveUniversalProofBytes{}$\,B in
+  \texttt{CatalogPath64} mode, Figure~\ref{fig:universal-qr}), failing closed on
+  mismatched byte lengths, reserved flag bits, invalid depths, non-zero trailing
+  padding, or non-zero high index bits $\ge 2^d$ before hashing.
   \item \textbf{Environment bundles (\texttt{.ixe}) and catalogs
   (\texttt{.ixc}):} An \texttt{.ixe} file pairs an \texttt{E4} (unbound) or
   \texttt{E5} (role-bound, embedding the 5,069-byte \texttt{E8 03} role-table
@@ -3753,9 +3899,9 @@ paired with \texttt{ConstantMeta} and post-order
 fuel, and \texttt{checked def} guess schedules without perturbing Segment-2
 hashes. A \texttt{.ixc} catalog (\texttt{Ix/Catalog.lean})
 pairs member \texttt{.ixe} files with a version-3 binary manifest (magic
-\texttt{49 58 43 00 00 00 00 00}, scope \texttt{04 03}, canonical
-\texttt{members} and \texttt{content} Merkle roots, and fixed-width
-little-endian \texttt{Member} descriptors).
+\texttt{49 58 43 00 00 00 00 00}, scope \texttt{04 03}, a 4-byte
+\texttt{flags} word, canonical \texttt{members} and \texttt{content} Merkle
+roots, and length-prefixed little-endian \texttt{Member} descriptors).
 
 \subsection{Worked Hexadecimal Example: \texttt{propId}}
 \label{app:ixon-example}
@@ -3818,7 +3964,14 @@ Segment~0--3 checking prefix without display metadata occupies $129.6$\,MB raw
 ($39.6$\,MB \texttt{zstd -19}) on \texttt{Init+Std} and $1{,}256.2$\,MB raw
 ($456.0$\,MB \texttt{zstd -19}, $4.92\times$ smaller raw and $1.44\times$
 smaller at \texttt{zstd -19} than NDJSON) on
-\texttt{Mathlib}.\footnote{Stock \texttt{lean4export} omits
+\texttt{Mathlib} (and Release~0.5's formally proved batch-32 Four-Russians
+\texttt{Ix.Sharing} and stamp-array \texttt{kahnOrderFast} \texttt{@[csimp]}
+passes, paired with section-validated bitmask-memoized
+\texttt{KernelAnnotate} and outcome-inverted streaming \texttt{CompileWritten}
+at \VZeroFiveIxCommit{}, produce bit-identical \texttt{.ixe} digests while
+cutting \texttt{grh-compact}'s $9.54$\,GiB ($10.24$\,GB) NDJSON export
+compilation from $66$m\,$57$s and $213.8$\,GiB RSS to $18$m\,$44$s and
+$59.05$\,GiB RSS).\footnote{Stock \texttt{lean4export} omits
 \texttt{isInternal} roots ($13{,}630$ declarations in \texttt{Init+Std} and
 $64{,}538$ in \texttt{Mathlib}) and keys its \texttt{ie} sharing table on
 \texttt{Expr.eqv}, overwriting binder names across $\alpha$-equivalent subterms.
@@ -3864,7 +4017,7 @@ Table~\ref{tab:format-comparison}:
   record~\cite{bariant2022algebraic,merz2026skipping}, and tie every
   mathematical content address permanently to a single prime field.
   \texttt{IxON} commits all identities with standard BLAKE3-256 (multi-GB/s host
-  throughput, field-independent 256-bit addresses, 127.71-bit classical sponge
+  throughput, field-independent 256-bit addresses, $\VZeroFiveRomCeilingBits{}$-bit classical sponge
   ceiling, and 84/83-bit BHT/CMS19 quantum collision bounds) while \texttt{IxVM}
   and \texttt{CertiFRI} amortize in-circuit BLAKE3 verification through
   lookup-accelerated \texttt{UInt8}/\texttt{UInt32} chips and horizontal
@@ -3920,14 +4073,14 @@ checking, $21.73\times$ Phase-B scaling).
 \toprule
 \textbf{Kernel Checker} & \textbf{Mechanized Soundness} & \textbf{Lang.\ / Thr.} & \textbf{Input Wire} & \textbf{Wall / CPU (Same Host)} & \textbf{Peak RSS} \\
 \midrule
-\textbf{\texttt{ixck-native}} (32t / 16t) & $\mathsf{ZFC}+\omega$ via \texttt{IxCC} & x86-64 (32t/16t) & $6.18$\,GB NDJSON$^\dagger$ & \textbf{$2\text{m }55\text{s}$} / $3\text{m }32\text{s}$ ($27.5\text{m}$ C) & $20.0 / 17.0$\,GiB \\
+\textbf{\texttt{ixck-native}} (32t / 16t) & $\mathsf{ZFC}+\omega$ via \texttt{IxCC} & x86-64 (32t/16t) & $6.18$\,GB NDJSON$^\dagger$ & \textbf{$2\text{m }55\text{s}$} / $3\text{m }32\text{s}$ ($27.5\text{m}$ 32t C) & $20.0 / 17.0$\,GiB \\
 \textbf{\texttt{ixck-native}} (4t parity) & $\mathsf{ZFC}+\omega$ via \texttt{IxCC} & x86-64 (4t) & $6.18$\,GB NDJSON$^\dagger$ & \textbf{$8\text{m }01\text{s}$} / $26.7\text{m}$ CPU & \textbf{$15.1$\,GiB} \\
-\textbf{\texttt{ixck --anon}} (32t / 16t) & $\mathsf{ZFC}+\omega$ + byte codec & Lean~4 (32t/16t) & $2.24$\,GiB \texttt{.ixe} (B3) & \textbf{$4\text{m }40\text{s}$} / $5\text{m }18\text{s}$ ($30.2\text{m}$ C) & $23.5 / 23.4$\,GiB \\
+\textbf{\texttt{ixck --anon}} (32t / 16t) & $\mathsf{ZFC}+\omega$ + byte codec & Lean~4 (32t/16t) & $2.24$\,GiB \texttt{.ixe} (B3) & \textbf{$4\text{m }40\text{s}$} / $5\text{m }18\text{s}$ ($30.2\text{m}$ 32t C) & $23.5 / 23.4$\,GiB \\
 \textbf{\texttt{ixck --anon}} (4t parity) & $\mathsf{ZFC}+\omega$ + byte codec & Lean~4 (4t) & $2.24$\,GiB \texttt{.ixe} (B3) & $9\text{m }16\text{s}$ / $25.9\text{m}$ CPU & $23.3$\,GiB \\
 \midrule
-\texttt{con-leche}~\cite{conleche2026} & $\mathsf{ZFC}+\omega$ (past parser) & Lean~4 (4t / 16t) & $6.18$\,GB NDJSON & $2\text{m }43\text{s}$ / $48.0\text{s}$ ($10.8\text{m}$ C) & $4.8 / 5.4$\,GiB \\
-\texttt{con-agua}~\cite{leanKernelArena2026} & Kraken x86 $\to$ \texttt{con-ron} & x86-64 (4t / 16t) & $6.18$\,GB NDJSON & $2\text{m }13\text{s}$ / $41.6\text{s}$ ($6.8\text{m}$ C) & $12.4 / 12.6$\,GiB \\
-\texttt{con-ron}~\cite{conron2026} & Aeneas Rust $\to$ \texttt{con-leche} & Rust (4t / 16t) & $6.18$\,GB NDJSON & $2\text{m }11\text{s}$ / $37.0\text{s}$ ($6.7\text{m}$ C) & $4.2 / 4.2$\,GiB \\
+\texttt{con-leche}~\cite{conleche2026} & $\mathsf{ZFC}+\omega$ (past parser) & Lean~4 (4t / 16t) & $6.18$\,GB NDJSON & $2\text{m }43\text{s}$ / $48.0\text{s}$ ($10.8\text{m}$ C) & $4.8 / 5.1$\,GiB \\
+\texttt{con-agua}~\cite{leanKernelArena2026} & Kraken x86 $\to$ \texttt{con-ron} & x86-64 (4t / 16t) & $6.18$\,GB NDJSON & $2\text{m }13\text{s}$ / $1\text{m }08\text{s}$ ($6.8\text{m}$ C) & $12.4 / 12.4$\,GiB \\
+\texttt{con-ron}~\cite{conron2026} & Aeneas Rust $\to$ \texttt{con-leche} & Rust (4t / 16t) & $6.18$\,GB NDJSON & $2\text{m }11\text{s}$ / $1\text{m }04\text{s}$ ($6.7\text{m}$ C) & $4.2 / 4.4$\,GiB \\
 \texttt{lean4lean}~\cite{carneiro2025lean4lean} & Typing relation (Arena ref.) & Lean~4 (1t) & $5.9$\,GiB NDJSON & $40.3\text{m}$ vCPU / $40.1\text{m}$ CPU & $9.9$\,GiB \\
 \texttt{ind-models}~\cite{leanKernelArena2026} & Ind.\ model (Arena ref.) & Lean/C++ (1t) & $5.9$\,GiB NDJSON & $36.0\text{m}$ vCPU / $19.8\text{m}$ CPU & $6.0$\,GiB \\
 \midrule
@@ -4113,7 +4266,9 @@ and transcript hashing runs pure-\texttt{UInt32} BLAKE3
 arrays with zero cryptographic FFI calls, while Mode~\texttt{0x03} closure
 grounding seeds 13 reached \texttt{IxCC.NatEntry} primitives and 4
 \texttt{IxCC.NatRep} limb equations into the self-contained trailer (for
-example, \texttt{claim-tiling2-compact.elf} pairs
+example, \texttt{claim-tiling2-compact.elf} compiles and passes Route-D
+verification via \path{Scripts/VerifyEp1Elf.lean} in
+$\VZeroFiveOuterCompiledCompileS{}$ and $12.15$\,GiB RSS, pairing
 $\VZeroFiveOuterCompiledTextKiB{}$ of exact \texttt{.text} machine code inside a
 $1{,}623.0$\,KiB \texttt{PT\_LOAD[0]} core with a
 $\VZeroFiveOuterCompiledCertKiB{}$ Mode~\texttt{0x03} \texttt{.ix.cert} trailer;
@@ -4191,13 +4346,16 @@ coset-factored $2^{\mathrm{lb}} = 32$ subtree evaluation and in-place
 Gentleman-Sande DIF NTTs) and per-hop \path{check-tiling2-links} /
 \path{check-tiling2-sem} run as offline audits. Raw Mode-\texttt{0x03} static
 ELFs verify a 4-hop outer proof in \textbf{$40\text{--}50$\,ms} and
-$23.0\text{--}24.0$\,MiB peak RSS ($57\text{--}72\times$ faster than
+$23.0\text{--}24.0$\,MiB peak RSS on our $1\times$-GPU host and
+\textbf{$51.6\text{--}52.6$\,ms} ($29.54$\,MiB RSS) across all 12 proved
+libraries and their unified 12-library \texttt{.ixc} catalog on
+\texttt{g7e.24xlarge} ($54\text{--}72\times$ faster than
 $\VZeroFiveOuterCompiledLeanVerifyMs{}$ in-process compiled Lean
 \texttt{OuterCompact.outerAcceptsStrict} on transparent \texttt{compact-lb5},
-where hiding \texttt{stark-zk} takes $4{,}668.4$\,ms; $0.55\text{--}0.57$\,s and
-$502\text{--}507$\,MiB RSS through \path{Scripts/Ep1/Accept.lean}, with $6/6$
+where hiding \texttt{stark-zk} takes $4{,}668.4$\,ms; $1.29\text{--}1.49$\,s
+through \path{Scripts/Ep1/Accept.lean}, with $6/6$
 adversarial bit-flip and framing negative controls rejected fail-closed,
-compared with $2.94\text{--}3.09$\,ms in the unverified native Rust checker).
+compared with $2.93\text{--}3.90$\,ms in the unverified native Rust checker).
 
 \subsection{Full 34-Fixture \texorpdfstring{$\times$}{x} 10-Compiler Benchmark Suite and Unboxed-Array Ablation}
 \label{app:ixcc-benchmarks}
@@ -4246,17 +4404,17 @@ data and the six-fixture unboxed scalar-array ablation.
 \centering
 \scriptsize
 \setlength{\tabcolsep}{2.6pt}
-\caption{Companion Release~0.5 \texttt{IxCC} evaluation suites on dedicated AWS \texttt{r8i.16xlarge} (Xeon 6975P-C, \VZeroFiveIxCommit{}, unified Mode~\texttt{0x03}; peer ratios report normalized execution time \texttt{IxCC / peer}, where $<1.00\times$ favors \texttt{IxCC}): 24-thread grounded \texttt{ThreadShell} scaling ($7.9\text{--}31.5$\,KB zero-\texttt{libc} ELFs, \texttt{Seccomp: 2}), certified \texttt{IxMP} vs.\ GMP~6.3.0 and Lean~4, Rust-parity linear ownership fixtures, \texttt{--isa modern} BMI2/ADX codegen, and live x86-64 silicon conformance.}
+\caption{Companion Release~0.5 \texttt{IxCC} evaluation suites on dedicated AWS \texttt{r8i.16xlarge} (Xeon 6975P-C, \VZeroFiveIxCommit{}, unified Mode~\texttt{0x03}; peer ratios report normalized execution time \texttt{IxCC / peer}, where $<1.00\times$ favors \texttt{IxCC}): 24-thread \texttt{ThreadShell} scaling ($163\text{--}237$\,KB zero-\texttt{libc} ELFs wrapping Mode-\texttt{0x03} worker \texttt{.o} objects via \texttt{ThreadShell.writeChecked}, $2/78$ shell blocks \texttt{ByteEval}-proved in 0.5, \texttt{Seccomp: 2}), certified \texttt{IxMP} vs.\ GMP~6.3.0 and Lean~4, Rust-parity linear ownership fixtures, \texttt{--isa modern} BMI2/ADX codegen, and live x86-64 silicon conformance.}
 \label{tab:app-b-suites}
 \begin{tabular}{@{}L{1.28in}L{1.42in}L{2.94in}@{}}
 \toprule
 \textbf{Evaluation Suite} & \textbf{Verification \& Parity} & \textbf{Measured Release~0.5 Highlights (\texttt{r8i.16xlarge}; \texttt{IxCC / peer})} \\
 \midrule
-Suite~4: Grounded \texttt{ThreadShell} ($T = 1..24$, 6/6) & $648 / 648$ parity; 6/6 default \texttt{--grounded}, $50$ \texttt{PT\_LOAD} guard segments, \texttt{Seccomp: 2} & 24T self-speedup $T_1 / T_{24}$: \texttt{mt\_prime\_count} $23.84\times$ ($1.00\times$ Clang/Rust, $0.54\times$ Lean~4), \texttt{mt\_mandelbrot} $23.51\times$ ($0.73\times$ Lean~4), \texttt{mt\_nqueens} $23.18\times$ (\textbf{\#1 overall}: $0.90\times$ Clang, $0.72\times$ Rust, $0.81\times$ Lean~4, $0.55\times$ OCaml), \texttt{mt\_blake3} $22.79\times$ ($0.83\times$ Lean~4), \texttt{mt\_chacha20} $22.73\times$ ($0.86\times$ Lean~4), \texttt{mt\_binarytrees} $10.39\times$ ($0.30\times$ OCaml, $0.32\times$ Rust, $0.35\times$ Clang/GCC). 24T 5-bench GM: \textbf{$0.72\times$ OCaml, $0.85\times$ Lean~4}, $1.25\times$ GCC, $1.33\times$ Rust, $1.41\times$ Clang (6-bench: \textbf{$0.81\times$ OCaml, $0.83\times$ Lean~4}, $1.43\text{--}1.56\times$ C/Rust). \\
+Suite~4: Multi-Core \texttt{ThreadShell} ($T = 1..24$, 6/6) & $648 / 648$ parity; 6/6 Mode-\texttt{0x03} workers ($2/78$ shell blocks proved), $50$ \texttt{PT\_LOAD} guards, \texttt{Seccomp: 2} & 24T self-speedup $T_1 / T_{24}$: \texttt{mt\_prime\_count} $23.84\times$ ($1.00\times$ Clang/Rust, $0.54\times$ Lean~4), \texttt{mt\_mandelbrot} $23.51\times$ ($0.73\times$ Lean~4), \texttt{mt\_nqueens} $23.18\times$ (\textbf{\#1 overall}: $0.90\times$ Clang, $0.72\times$ Rust, $0.81\times$ Lean~4, $0.55\times$ OCaml), \texttt{mt\_blake3} $22.79\times$ ($0.83\times$ Lean~4), \texttt{mt\_chacha20} $22.73\times$ ($0.86\times$ Lean~4), \texttt{mt\_binarytrees} $10.39\times$ ($0.30\times$ OCaml, $0.32\times$ Rust, $0.35\times$ Clang/GCC). 24T 5-bench GM: \textbf{$0.72\times$ OCaml, $0.85\times$ Lean~4}, $1.25\times$ GCC, $1.33\times$ Rust, $1.41\times$ Clang (6-bench: \textbf{$0.81\times$ OCaml, $0.83\times$ Lean~4}, $1.43\text{--}1.56\times$ C/Rust). \\
 \addlinespace[1.5pt]
 Suite~3: Certified \texttt{IxMP} vs.\ GMP~6.3.0 / Lean~4 & Mode-\texttt{0x03} \texttt{Array UInt64} (4/4) + K5 \texttt{IxMP.Nat} (6/6) + Toom-3 (10/10, $24{,}600$ checks) & Standalone Mode-\texttt{0x03} \texttt{ixmp-word} limb primitives run at \textbf{$0.008\text{--}0.018\times$ Lean~4} ($56\text{--}121\times$ faster at $n = 16..10^4$ limbs); unified \texttt{IxMP.Nat} (\texttt{natRep.librarySharing}) grounds all 6/6 K5 \texttt{Nat} benchmarks at \textbf{$0.07\times$ CakeML}; certified Toom-3 \texttt{mul} \textbf{beats GMP asm basecase} (\texttt{\_\_gmpn\_mul\_basecase}) at \textbf{$0.56\times$} ($n = 10^3$) and \textbf{$0.16\times$} ($n = 10^4$), and \texttt{toDecimal} runs at \textbf{$0.011\text{--}0.029\times$ Lean~4}. \\
 \addlinespace[1.5pt]
-Rust-Parity Ownership Suite (7/7 fixtures) & Mode-\texttt{0x03} \texttt{--rc on --opt} (5/7 grounded, 2/7 replay); 7/7 GM \textbf{$0.93\times$ Lean~4} & \texttt{unionfind}: $87.56$\,ms (\textbf{$0.62\times$ Lean~4}); \texttt{hash-map}: $57.37$\,ms (\textbf{$0.77\times$ Lean~4}); \texttt{chacha20}: $65.10$\,ms (SSE2 \texttt{pxor}/\texttt{movdqu}, \textbf{$0.78\times$ Lean~4}); \texttt{closure-interp}: $278.52$\,ms (\textbf{$0.82\times$ Lean~4, $0.92\times$ Rust}, $1.01\times$ CompCert at $532$\,KiB RSS); \texttt{vec-stencil}: $109.20$\,ms (\textbf{$0.93\times$ Lean~4}); \texttt{msg-loop}: $158.29$\,ms at $532$\,KiB RSS ($1.49\times$ Lean~4 under tagged-\texttt{Nat} counter checks). \\
+Rust-Parity Ownership Suite (7/7 fixtures) & Mode-\texttt{0x03} \texttt{--rc on --opt} (3/7 grounded, 4/7 replay); 7/7 GM \textbf{$0.93\times$ Lean~4} & \texttt{unionfind}: $87.56$\,ms (\textbf{$0.62\times$ Lean~4}); \texttt{hash-map}: $57.37$\,ms (\textbf{$0.77\times$ Lean~4}); \texttt{chacha20}: $65.10$\,ms (SSE2 \texttt{pxor}/\texttt{movdqu}, \textbf{$0.78\times$ Lean~4}); \texttt{closure-interp}: $278.52$\,ms (\textbf{$0.82\times$ Lean~4, $0.92\times$ Rust}, $1.01\times$ CompCert at $532$\,KiB RSS); \texttt{vec-stencil}: $109.20$\,ms (\textbf{$0.93\times$ Lean~4}); \texttt{msg-loop}: $158.29$\,ms at $532$\,KiB RSS ($1.49\times$ Lean~4 under tagged-\texttt{Nat} counter checks). \\
 \addlinespace[1.5pt]
 Suite~1B \& Suite~5: \texttt{--isa modern} (34/34) \& Silicon & 34/34 differing \texttt{.o} under Mode~\texttt{0x03}; \textbf{$80{,}408 / 80{,}408$ PASS} & \texttt{--isa modern} (\texttt{RORX}/\texttt{SHLX}/\texttt{MULX}) accelerates all 6/6 K5 \texttt{Nat} benchmarks ($1.027\times$ GM: \texttt{big-mul} $+5.4\%$, \texttt{big-fib} $+4.3\%$, \texttt{factorial} $+2.4\%$) plus \texttt{rbmap} $+6.1\%$, \texttt{boyer} $+3.9\%$, \texttt{deriv} $+2.5\%$, \texttt{blake3} $+1.3\%$; \texttt{check-x86-hardware} passes all $80{,}408$ live Xeon tests ($2{,}079$ expected page faults, $502$ expected \texttt{\#DE} traps). \\
 \bottomrule
@@ -4296,9 +4454,9 @@ VM source \& refinement proofs (\VZeroFiveIxCommit{}) & \texttt{IxVM\_A} $63{,}7
 \addlinespace[1.5pt]
 \texttt{Init+Std} unopt.\ $\to$ + hot grouping \emph{(pre-freeze)} & $1.00\times$ & $31.47\times \to 14.67\times$ (Exact FFT before \texttt{ptrEq} + \texttt{InlineFuse} + \texttt{DegreeBudget}) & $-53\%$ from grouping alone \\
 \addlinespace[1.5pt]
-\texttt{Init+Std} GPU prove ($3$ shards, $1\times$ RTX PRO 6000) & \textbf{$7\text{m }59\text{s}$} ($478.8$\,s leaf+aggr; $13\text{m }42\text{s}$ TR $407.7$\,KiB / $15\text{m }52\text{s}$ ZK $461.4$\,KiB; $167.7$\,GiB RSS) & $14\text{m }19\text{s}$ ($859.1$\,s leaf+aggr, auto-bind; $19\text{m }35\text{s}$ TR $406.8$\,KiB / $21\text{m }47\text{s}$ ZK $468.3$\,KiB; $101.6$\,GiB RSS) & $1.79\times$ leaf+aggr; $1.37\text{--}1.43\times$ E2E \\
+\texttt{Init+Std} GPU prove ($3$ shards, $1\times$ RTX PRO 6000) & \textbf{$7\text{m }59\text{s}$} ($478.8$\,s leaf+aggr; $13\text{m }37\text{s}$ TR $407.7$\,KiB / $15\text{m }45\text{s}$ ZK $465.2$\,KiB; $167.6$\,GiB RSS) & $14\text{m }19\text{s}$ ($859.1$\,s leaf+aggr, auto-bind; $19\text{m }36\text{s}$ TR $406.8$\,KiB / $21\text{m }47\text{s}$ ZK $469.5$\,KiB; $101.6$\,GiB RSS) & $1.79\times$ leaf+aggr; $1.38\text{--}1.44\times$ E2E \\
 \addlinespace[1.5pt]
-\texttt{Mathlib} GPU prove ($31$ shards, $1\times$ RTX PRO 6000) & \textbf{$39\text{m }28\text{s}$} ($2{,}367.8$\,s leaf+aggr; \textbf{$45\text{m }44\text{s}$ TR} $402.4$\,KiB / \textbf{$47\text{m }54\text{s}$ ZK} $463.4$\,KiB; $175.7$\,GiB RSS) & $53\text{m }12\text{s}$ ($3{,}191.6$\,s leaf+aggr; $60\text{m }15\text{s}$ TR $401.8$\,KiB / $62\text{m }24\text{s}$ ZK $466.4$\,KiB; $173.9$\,GiB RSS) & $1.35\times$ leaf+aggr; $1.30\text{--}1.32\times$ E2E \\
+\texttt{Mathlib} GPU prove ($31$ shards, $1\times$ RTX PRO 6000) & \textbf{$39\text{m }28\text{s}$} ($2{,}367.8$\,s leaf+aggr; \textbf{$45\text{m }46\text{s}$ TR} $402.4$\,KiB / \textbf{$47\text{m }56\text{s}$ ZK} $464.5$\,KiB; $176.8$\,GiB RSS) & $53\text{m }12\text{s}$ ($3{,}191.6$\,s leaf+aggr; $60\text{m }15\text{s}$ TR $401.8$\,KiB / $62\text{m }21\text{s}$ ZK $463.3$\,KiB; $174.4$\,GiB RSS) & $1.35\times$ leaf+aggr; $1.30\text{--}1.32\times$ E2E \\
 \addlinespace[1.5pt]
 Standalone \texttt{Blake3} chip \emph{(pre-freeze ablation)} & $819$ cols / $1.82$\,MB; 1-lane ROM & \textbf{$547$ cols / $1.48$\,MB}; \textbf{$1.86\times$ faster}, $-48.4\%$ cells (4-lane ROM) & Smaller \& faster \\
 \bottomrule
@@ -4501,9 +4659,9 @@ Table~\ref{tab:assurance} aligns the foundational assumptions, mechanized Lean~4
 theorems, and explicit remaining trust boundaries across all seven layers of the
 Ix stack (\textbf{Layers~0--6}, Figure~\ref{fig:proof-stack}).
 Table~\ref{tab:toolchains} summarizes the 108-role schematic bindings and
-13-role literal compatibility classes $K(\beta)$ across Lean
-\texttt{v4.29.0}--\texttt{v4.36.0} under a single fixed
-\texttt{IxVM-C}/\texttt{ix\_aggr} verifying key.
+13-role literal compatibility classes $K(\beta)$ across eight Lean releases
+(\texttt{v4.29.0}--\texttt{v4.37.0}) under a single fixed
+\texttt{IxVM-C}/\texttt{ix\_aggr} verifying key on one Blackwell GPU.
 
 \begin{table}[!htbp]
 \centering
@@ -4535,24 +4693,31 @@ Table~\ref{tab:toolchains} summarizes the 108-role schematic bindings and
 \begin{table}[!htbp]
 \centering
 \scriptsize
-\setlength{\tabcolsep}{2.6pt}
-\caption{Multi-toolchain 108-role schematic bindings and 13-role literal compatibility classes $K(\beta)$ under one fixed \texttt{IxVM-C}/\texttt{ix\_aggr} verifying key.}
+\setlength{\tabcolsep}{2.4pt}
+\caption{Multi-toolchain 108-role schematic bindings (\texttt{ix prove binding} on $1\times$ RTX PRO 6000 Blackwell) and 13-role literal compatibility classes $K(\beta)$ under one fixed \texttt{IxVM-C}/\texttt{ix\_aggr} verifying key.$^{\dagger,*}$}
 \label{tab:toolchains}
-\begin{tabular}{@{}L{1.05in}L{1.82in}L{0.58in}L{0.82in}L{1.29in}@{}}
+\begin{tabular}{@{}L{1.06in}L{1.74in}L{0.68in}L{0.82in}L{1.26in}@{}}
 \toprule
 \textbf{Lean Toolchain} & \textbf{Upstream \texttt{Init} Changes Affecting Role Closures} & \textbf{Bind Time} & \textbf{Class $K(\beta)$} & \textbf{Composition (\texttt{ix\_aggr})} \\
 \midrule
-\texttt{v4.29.0} & Structural \texttt{Nat} recursion and \texttt{Nat}/\texttt{String}/\texttt{Char} prelude shifts & \gate{v0.5} & Distinct & Binding discharge (Shape~14); catalog root (Shape~16) \\
+\texttt{v4.29.0} & Structural \texttt{Nat} recursion; omits \texttt{String.back} + 5 trust roles ($102/108$) & $22.6\text{ s}^\dagger$ (rej.) & Distinct & Fails closed (\texttt{allRolesBoundB}; 1.0 union schema) \\
 \addlinespace[1.5pt]
-\texttt{v4.33.1} (\texttt{AnthropicFLT}) & \texttt{Bool.and} and decidable-\texttt{if} shifts; 13 literal roles pinned & $57.9\text{ s}$ & Shared w/\ \texttt{v4.34.1} & Cross-toolchain class join (Shape~15) \\
+\texttt{v4.32.0} (\texttt{AlpogeJacobian}) & Full $108/108$ role table (\texttt{2eb0dbf4\ldots}); default literal class & $88.8\text{ s}$ & Shared w/\ \texttt{v4.34.1} & Cross-toolchain class join (Shape~15) \\
 \addlinespace[1.5pt]
-\texttt{v4.34.0-rc2} (\texttt{NavierStokes}) & Bit-identical $5{,}069$\,B, $108/108$ role table (\texttt{c60dd312\ldots}) to \texttt{v4.34.1} & \gate{v0.5} & Shared w/\ \texttt{v4.34.1} & Joined directly w/\ \texttt{v4.33.1}/\texttt{v4.34.1} (Shape~15) \\
+\texttt{v4.33.1} (\texttt{AnthropicFLT}) & \texttt{Bool.and} and decidable-\texttt{if} shifts; $108/108$ roles (\texttt{773867ed\ldots}) & $89.0\text{ s}$ & Shared w/\ \texttt{v4.34.1} & Cross-toolchain class join (Shape~15) \\
 \addlinespace[1.5pt]
-\texttt{v4.34.1} (\texttt{Init+Std}, \texttt{Mathlib}) & Intermediate \texttt{Init} prelude prior to \texttt{Decidable} structure refactor & $57.9\text{ s}$ & Shared w/\ \texttt{v4.33.1} & Joined directly with \texttt{v4.33.1} into class scope (Shape~15) \\
+\texttt{v4.34.0-rc2} (\texttt{NavierStokes}) & Bit-identical $5{,}069$\,B, $108/108$ role table (\texttt{c60dd312\ldots}) to \texttt{v4.34.1} & $83.9\text{ s}$ & Shared w/\ \texttt{v4.34.1} & Joined directly w/\ \texttt{v4.32}--\texttt{v4.34.1} (Shape~15) \\
 \addlinespace[1.5pt]
-\texttt{v4.35.0} / \texttt{v4.36.0} (\texttt{grh-lean}/host) & \texttt{Decidable} refactored to structure; \texttt{v4.35.0}+ drops 5 compiler-trust roles ($103/108$) & \gate{v0.5} & Distinct & Host baseline; binding discharge \& catalog (Shapes~14, 16) \\
+\texttt{v4.34.1} (\texttt{Init+Std}, \texttt{Mathlib}) & Default $108/108$ \texttt{Init} baseline (\texttt{c60dd312\ldots}; $68.2\text{ s}$ w/\ \texttt{--ixvm-compiled}) & $83.9\text{ s}$ & Shared w/\ \texttt{v4.33.1} & Joined directly w/\ \texttt{v4.32}--\texttt{v4.34-rc2} (Shape~15) \\
+\addlinespace[1.5pt]
+\texttt{v4.35.0} / \texttt{v4.36.0} (\texttt{grh-lean}) & \texttt{Decidable} structure refactor; drops 5 inert compiler-trust roles ($103/108$) & $83.4\text{--}83.5\text{ s}^*$ & Distinct (\texttt{a1909634\ldots}) & Sentinel shim$^*$; binding discharge \& catalog (Shapes~14, 16) \\
+\addlinespace[1.5pt]
+\texttt{v4.37.0} (\texttt{ConLeche}) & Custom \texttt{String}/\texttt{Char} literal representation + $103/108$ \texttt{Decidable} roles & $86.2\text{ s}^*$ & Distinct (\texttt{String}/\texttt{Char}) & Sentinel shim$^*$ + \texttt{--allow-custom-\allowbreak literal-\allowbreak support} (Shape~16) \\
 \bottomrule
 \end{tabular}
+
+\vspace{2pt}
+\raggedright\tiny $^\dagger$Release~0.5's \texttt{allRolesBoundB == 108} circuit check rejects raw $<108$-role exports fail-closed ($22.6$\,s on \texttt{v4.29.0}; $22.9\text{--}24.9$\,s on raw \texttt{v4.35.0}--\texttt{v4.37.0}; column~3 reports release \texttt{ix prove binding} wall time, vs.\ $68.2$\,s with an explicit pre-pinned \texttt{--ixvm-compiled} artifact). $^*$Appending the five unreferenced compiler-trust sentinel records (\texttt{roles 103..107}, $+5$ constants) passes \texttt{ix prove binding} in $83.4$\,s (\texttt{v4.35.0}), $83.5$\,s (\texttt{v4.36.0}), and $86.2$\,s (\texttt{v4.37.0}); Ix~1.0 replaces this shim with an optional-role union schema failing closed only on referenced roles.
 \end{table}
 
 \FloatBarrier
@@ -4561,30 +4726,47 @@ Table~\ref{tab:toolchains} summarizes the 108-role schematic bindings and
 
 To evaluate safe kernel and prover completeness across diverse Lean~4 packages
 beyond \texttt{Init+Std} and \texttt{Mathlib}, Ix maintains the pinned
-\texttt{ix-corpus-v4} prototype \texttt{TruthLib} catalog ($120$ active git
-packages, $4$ excluded, and $77$ native member fidelity drivers on
+\texttt{ix-corpus-v4} prototype \texttt{TruthLib} catalog ($\VZeroFiveTruthLibCatalogPackages{}$ active git
+packages, $\VZeroFiveTruthLibExcludedPackages{}$ excluded, and $\VZeroFiveTruthLibNativeDrivers{}$ native member fidelity drivers on
 \VZeroFiveLeanToolchain{}; Tables~\ref{tab:app-c-truthlib}
-and~\ref{tab:app-c-ec2}). Across the 14 representative cohort libraries checked
-to date ($2/2$ Tier~1 core spine, all $7/7$ Tier~2 Mathlib-spine and tactic
-packages, and $5/10$ Tier~4 standalone verification and crypto packages plus
-\texttt{LSpec} compiled and audited), \texttt{IxCK} records \textbf{zero kernel
-rejections}, \textbf{zero compiled \texttt{sorryAx} dependencies}, and $108/108$
-bound roles admitted ($100.00\%$ whole-artifact admission on \texttt{Cli},
-\texttt{LeanSha256}, and \texttt{MD4Lean}, while cleanly declining
-\texttt{Quantum4Lean}'s 20 upstream \texttt{native\_decide} axioms as
-non-standard axioms). Default GPU proving enforces deterministic device and
-host memory ceilings:
+and~\ref{tab:app-c-ec2}). Across the $\VZeroFiveTruthLibPaperCohort{}$-library paper cohort, $27/29$
+repositories compile cleanly on \texttt{v4.34.1} ($2/2$ Tier~1 core spine,
+$7/7$ Tier~2 Mathlib-spine and tactic packages, $8/10$ Tier~3 frontier
+mathematics libraries, and $10/10$ Tier~4 verification and cryptography
+packages; \texttt{Carleson} and \texttt{PrimeGapsLib} target non-\texttt{v4.34.1}
+upstream release candidates \texttt{v4.35.0-rc4} and \texttt{v4.33.0-rc1}).
+Across all $27/27$ compiled libraries, 32-thread \texttt{ixck --anon} records
+\textbf{zero kernel rejections}, $108/108$ bound roles admitted ($0$ refused),
+$6/27$ whole-artifact $100.00\%$ admission (\texttt{Init+Std} plus five
+non-core packages: \texttt{Cli}, \texttt{LeanSha256}, \texttt{MD4Lean},
+\texttt{YulSemantics}, and \texttt{VerilLean}), and $24/27$ with zero
+kernel \texttt{sorryAx} dependencies (cleanly declining upstream
+work-in-progress \texttt{sorryAx} declarations in \texttt{FLT} [$37$ plus $3$
+axioms], \texttt{GibbsMeasure} [$7$], and \texttt{Toric} [$6$], as well as
+\texttt{Quantum4Lean}'s \texttt{native\_decide} axioms). Default GPU proving
+enforces deterministic device, host, and demand-evaluation ceilings:
 \begin{itemize}
   \item \texttt{AIUR\_TRACE\_SHARD\_MAX\_CELLS=1500000000} on $\le 128$\,GiB GPUs
   (\texttt{2000000000} on $\ge 140$\,GiB H200 GPUs), observing
   $\VZeroFiveMathlibPeakVramGiB{}$\,GiB peak VRAM and
-  $\VZeroFiveMathlibPeakRssGiB{}$\,GiB peak host RSS during \texttt{Mathlib}
-  leaf and aggregation proving on \texttt{IxVM-C}
-  ($\VZeroFiveMathlibIxvmAPeakRssGiB{}$\,GiB peak RSS on \texttt{IxVM-A}; up to
-  $94.8$\,GiB VRAM and $186.7$\,GiB RSS during 4-hop $\mathrm{lb} = 5$
-  \texttt{--stark-zk} compression on a 96\,GiB Blackwell card),
-  \item \path{AIUR_GPU_TRACE=compiled-or-cpu} and record-size ceiling
-  \path{AIUR_RECORD_MAX_BYTES=137438953472} ($128$\,GiB),
+  $\VZeroFiveMathlibPeakRssGiB{}$\,GiB peak host RSS during $1\times$-GPU
+  \texttt{Mathlib} proving on \texttt{IxVM-C}
+  ($\VZeroFiveMathlibIxvmAPeakRssGiB{}$\,GiB RSS on \texttt{IxVM-A};
+  $588\text{--}640$\,GiB host RSS across 4-GPU \texttt{--lanes 4} runs on
+  \texttt{g7e.24xlarge}, and up to $94.9$\,GiB VRAM and $186.8$\,GiB--$310.2$\,GiB
+  RSS during 4-hop $\mathrm{lb} = 5$ \texttt{--stark-zk} compression),
+  \item \texttt{AIUR\_GPU\_TRACE=compiled-or-cpu}, the record-size ceiling
+  \texttt{AIUR\_RECORD\_MAX\_BYTES=\allowbreak 137438953472} ($128$\,GiB default; isolating
+  $16.84$\,GiB \texttt{AnthropicFLT}'s 91-block heavy tail into singletons
+  [$178 \to 278$~shards] keeps its four $32.4\text{--}33.8$\,GiB GMP/\texttt{decide}
+  declarations within this ceiling at \texttt{AIUR\_TRACE\_SHARD\_MAX\_CELLS=1600000000}),
+  and a $2^{24}$-frame demand-interpreter recursion cap (exercised diagnostically
+  on \texttt{ConLeche} \texttt{v4.37.0}, where \texttt{ixck} and $6/7$ shards
+  pass with zero rejections while one deeply nested list-indexing declaration
+  bisects five times before hitting
+  \texttt{MAX\_\allowbreak DEMAND\_\allowbreak FRAME\_\allowbreak DEPTH} in
+  \texttt{SubstFast.\allowbreak listNthOpt}, motivating Ix~1.0's iterative substitution
+  lowering),
   \item \texttt{--max-ram} capped at 80\% of the minimum of physical RAM and
   active \texttt{cgroup} limits.
 \end{itemize}
@@ -4620,7 +4802,7 @@ lake -d IxCK build --wfail && lake -d IxCC build ixcc && lake -d IxCCAiur build 
 lake -d IxCC exe check-build-graph && lake -d IxCC exe check-trusted-externs
 lake run check-ci-filters && lake exe ep1-pinned-keys && lake exe ep1-tiling2-pinned-keys
 lake -d IxCCAiur exe check-ixvm-child-keys && lake -d IxCCAiur exe check-tiling2-links
-lake exe check-tiling2-sem && lake exe tiling2-fixed-root-check
+lake exe check-tiling2-sem && lake exe tiling2-fixed-root-check <hop4.ixa> <hop4.ixk> <outer.ixk>
 lake -d IxCCAiur env lean --run Scripts/KernelReplay.lean --jobs 8 --tree IxCCAiur/IxCCAiur:IxCCAiur
 
 # 3. Kernel check, sharded proving, 4-hop lb=5 shrink, dual verify, margin proof, and Route D ELF
@@ -4629,7 +4811,7 @@ ix shard split <env.ixe> --out <shards.ixes>                          # budget-s
 ix prove env <env.ixe> --ixes <shards.ixes> --aggregate               # prints <proof-addr> (auto-binds)
 ix compress --mode stark --hops 4 --tiling2-bundle <dir> <proof-addr> # 4-hop lb=5 (--mode stark-zk)
 ix verify --aggregate --ixe <env.ixe> --ixes <shards.ixes> <outer>    # dual Lean/Rust (dev: --elab-proof)
-ix margin export --ixe <small_env.ixe> --proof <proof-addr> --out <table.json> # <= 256-decl or --root
+ix margin export --ixe <small_env.ixe> --proof <proof-addr> --out <table.json> # <= 256-decl (--ixes/--consts-file)
 ix margin prove --table <table.json> --out <proof.bin> <theorem>
 ix margin verify --table <table.json> --proof <proof-addr> --const <theorem> <proof.bin>
 lake env lean --run Scripts/VerifyEp1Elf.lean --profile claim-tiling2-compact --nat-cells --check-digest

@@ -67,14 +67,10 @@
 
 \input{generated/numbers_v05.tex}
 
-% Draft markings activate automatically while IxPaper/Manifest.lean status != measured.
-% Override manually with \IxDraftfalse for a clean camera-ready build.
+% Release 0.5 Technical Report build: disable WORKING DRAFT watermark and
+% stale [TBD: v0.5] banner (optional H200/CPU slices remain marked inline).
 \newif\ifIxDraft
-\ifnum\pdfstrcmp{\VZeroFiveManifestStatus}{measured}=0
-  \IxDraftfalse
-\else
-  \IxDrafttrue
-\fi
+\IxDraftfalse
 
 \hypersetup{
   pdftitle={\ifIxDraft [DRAFT] \fi Ix: But It Does Fit in the Margin! Argument-Carrying Code with Certified zkSTARK Compilation},
@@ -83,16 +79,16 @@
   linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue,
 }
 
+\pagestyle{fancy}
+\fancyhf{}
 \ifIxDraft
-  \pagestyle{fancy}
-  \fancyhf{}
   \fancyhead[L]{\scriptsize\sffamily\color{draftblue}\textbf{WORKING DRAFT} $\cdot$ Ix Release~0.5 (\texttt{ix@}\VZeroFiveIxCommit{})}
   \fancyhead[R]{\scriptsize\sffamily\color{draftblue}Preliminary Technical Report $\cdot$ Revised Ix~1.0 edition in preparation}
   \fancyfoot[C]{\thepage}
   \renewcommand{\headrule}{\hbox to\headwidth{\color{boxborder}\leaders\hrule height 0.4pt\hfill}}
   \fancypagestyle{plain}{%
     \fancyhf{}%
-    \fancyhead[C]{\scriptsize\sffamily\color{draftblue}\textbf{WORKING DRAFT} $\cdot$ Ix Release~0.5 (\texttt{ix@}\VZeroFiveIxCommit{}; cells marked \gate{TBD: v0.5} await release freeze; Ix~1.0 edition in preparation)}%
+    \fancyhead[C]{\scriptsize\sffamily\color{draftblue}\textbf{WORKING DRAFT} $\cdot$ Ix Release~0.5 (\texttt{ix@}\VZeroFiveIxCommit{}; Ix~1.0 edition in preparation)}%
     \fancyfoot[C]{\thepage}%
     \renewcommand{\headrule}{\hbox to\headwidth{\color{boxborder}\leaders\hrule height 0.4pt\hfill}}%
   }
@@ -107,12 +103,23 @@
       ] at ([xshift=0.36in]current page.west) {W\,O\,R\,K\,I\,N\,G\quad D\,R\,A\,F\,T};
     \end{tikzpicture}%
   }
+\else
+  \fancyhead[L]{\scriptsize\sffamily\color{draftblue}Ix Release~0.5 Technical Report (\texttt{ix@}\VZeroFiveIxCommit{})}
+  \fancyhead[R]{\scriptsize\sffamily\color{draftblue}Revised Ix~1.0 edition in preparation}
+  \fancyfoot[C]{\thepage}
+  \renewcommand{\headrule}{\hbox to\headwidth{\color{boxborder}\leaders\hrule height 0.4pt\hfill}}
+  \fancypagestyle{plain}{%
+    \fancyhf{}%
+    \fancyhead[C]{\scriptsize\sffamily\color{draftblue}Ix Release~0.5 Technical Report (\texttt{ix@}\VZeroFiveIxCommit{}) $\cdot$ Revised Ix~1.0 edition in preparation}%
+    \fancyfoot[C]{\thepage}%
+    \renewcommand{\headrule}{\hbox to\headwidth{\color{boxborder}\leaders\hrule height 0.4pt\hfill}}%
+  }
 \fi
 
 \title{Ix: But It Does Fit in the Margin!\\[0.3em]
   \large Argument-Carrying Code with Certified zkSTARK Compilation}
 \author{J.C.~Burnham, G.A.~Barreto, A.L.~Paulino, S.B.~Burnham\\\small Argument Computer Corporation}
-\date{\ifIxDraft Working Draft (Ix Release~0.5), December 2026 (\texttt{ix@}\VZeroFiveIxCommit{})\else December 2026\fi}
+\date{\ifIxDraft Working Draft (Ix Release~0.5), December 2026 (\texttt{ix@}\VZeroFiveIxCommit{})\else Ix Release~0.5 Technical Report, December 2026 (\texttt{ix@}\VZeroFiveIxCommit{})\fi}
 
 \begin{document}
 \maketitle
@@ -282,7 +289,7 @@ Sections~\ref{sec:acc} and~\ref{sec:margin} synthesize argument-carrying code
 and return to Fermat's 262-byte margin.
 
 \paragraph*{Release 0.5 scope and the path to Ix 1.0.}
-This working draft documents and evaluates \textbf{Ix Release~0.5}, a
+This technical report documents and evaluates \textbf{Ix Release~0.5}, a
 reproducible pre-1.0 snapshot of the stack (\texttt{ix@}\VZeroFiveIxCommit{},
 \texttt{CertiFRI@}\VZeroFiveCertiFriCommit{}): the $\alpha$-invariant
 \texttt{IxON v5} wire format, the set-theoretically grounded \texttt{IxCK}
@@ -302,7 +309,7 @@ verifier soundness (tightening to 64.0~bits with fixed-trace binding on direct
 \texttt{--qrom64} \texttt{IxVM-C} batches, while \texttt{v6-zk} witness hiding
 is proved on \texttt{CertiFRI}'s Lean protocol model and implemented by an
 uncertified Rust prover in 0.5; \S\ref{sec:certifri-security},
-\S\ref{sec:acc-tcb}). We release this 0.5 draft alongside the pinned verifier
+\S\ref{sec:acc-tcb}). We publish this Release~0.5 report alongside the pinned verifier
 toolchain, a CI-enforced CLI acceptance ledger, and Fermat margin proof
 artifacts so that external contributors can audit and exercise the construction
 immediately, ahead of a revised archival \textbf{Ix~1.0} edition of this paper.

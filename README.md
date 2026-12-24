@@ -5,12 +5,15 @@
 
 J.C. Burnham, G.A. Barreto, A.L. Paulino, S.B. Burnham
 
-This repository is the drafting home for the Release 0.5 Ix research paper
-(archival preprint). Numeric macros, tables, and
+**[Read the Paper (`ix_paper.pdf`)](https://github.com/argumentcomputer/ix-paper/blob/main/ix_paper.pdf)** · **[Launch Post (`argument.xyz/blog/ix-0-5/`)](https://argument.xyz/blog/ix-0-5/)** · **[Ix Repository (`argumentcomputer/ix`)](https://github.com/argumentcomputer/ix)**
+
+This repository is the home for the Release 0.5 Ix research paper
+(technical report / archival preprint). Numeric macros, tables, and
 scannable margin QR codes are generated deterministically from typed Lean 4 data
 in [IxPaper/Manifest.lean](IxPaper/Manifest.lean).
 
-Start with [paper.tex](paper.tex), [claims.md](claims.md), and
+Start with [ix_paper.pdf](https://github.com/argumentcomputer/ix-paper/blob/main/ix_paper.pdf),
+[paper.tex](paper.tex), [claims.md](claims.md), and
 [IxPaper/Manifest.lean](IxPaper/Manifest.lean).
 
 ## Release 0.5 Pin Status
@@ -32,8 +35,9 @@ Start with [paper.tex](paper.tex), [claims.md](claims.md), and
   `404.9 KiB` TR / `467.0 KiB` ZK STARKs], `NavierStokesAndEuler`,
   `AlpogeRiemannFull`, `grh-compact`, and 6 additional frontier formalizations,
   all 12/12 verified by `40–53 ms` Mode-`0x03` static verifier ELFs), frozen
-  Page-1 (`257 B`, $d=8$) and Figure-7 (`2,056 B`, $d=64$) `FLT.fermatLastTheorem`
-  Margin QR proofs ($R_8 = \texttt{5bec5c13…}$, $R_{64} = \texttt{e57ce26d…}$),
+  Page-1 (`257 B`, $d=8$, $R_8 = \texttt{5bec5c13…}$) `FLT.fermatLastTheorem`
+  and Figure-8 (`2,032 B`, two-stage `CatalogPath64`, catalog root
+  $\texttt{0a9a2e01…}$) `riemannHypothesis` Margin QR proofs,
   8-toolchain `ix prove binding` sweep, 27/29 `v4.34.1` `TruthLib` ecosystem
   verification (`0` rejections), dedicated `r8i.16xlarge` Lean Kernel Arena
   (`ixck-native` and direct-`.ixe` `ixck`) and complete 34/34 Mode-`0x03`
@@ -46,6 +50,7 @@ Start with [paper.tex](paper.tex), [claims.md](claims.md), and
 
 | Path | Purpose |
 |---|---|
+| [ix_paper.pdf](https://github.com/argumentcomputer/ix-paper/blob/main/ix_paper.pdf) | Compiled Release 0.5 technical report PDF (reproducible `FORCE_SOURCE_DATE=1` build from `paper.tex`) |
 | [paper.tex](paper.tex) | Complete Release 0.5 manuscript: abstract, Page-1 margin QR, sections, references, and Appendices A–C |
 | [claims.md](claims.md) | Claim-to-evidence ledger (`C01`–`C17`) anchored to `ix@773a7d2d50`, `CertiFRI@64a17ec8`, and `IxPaper/Manifest.lean` |
 | [IxPaper/Schema.lean](IxPaper/Schema.lean), [IxPaper/Manifest.lean](IxPaper/Manifest.lean) | Strongly typed Lean 4.34.1 measurement/QR schema, compile-time invariant guards, and manifest data (`IxPaper/Data/*.lean`) |
